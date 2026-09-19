@@ -183,6 +183,8 @@ client.on(Events.InteractionCreate, async interaction => {
         ],
       });
       await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, status: "open", createdAt: new Date().toISOString() });
+      // Re-rendering the original panel clears the user's selected menu value.
+      await interaction.message.edit(panel()).catch(() => {});
       await channel.send({
         content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`,
         embeds: [new EmbedBuilder().setColor(0x65a30d).setTitle(`Ticket #${number}`).setDescription(`Thanks for opening a **${topic}** ticket. Tell us how we can help.`)],
