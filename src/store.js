@@ -1,0 +1,64 @@
+const fs = require("node:fs/promises");
+const path = require("node:path");
+
+const dataFile = path.join(process.cwd(), "data", "tickets.json");
+let writeQueue = Promise.resolve();
+
+async function readData() {
+  try {
+    return JSON.parse(await fs.readFile(dataFile, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return { guilds: {}, tickets: {} };
+    throw error;
+  }
+}
+
+function save(data) {
+  writeQueue = writeQueue.then(async () => {
+    await fs.mkdir(path.dirname(dataFile), { recursive: true });
+    await fs.writeFile(dataFile, JSON.stringify(data, null, 2));
+  });
+  return writeQueue;
+}
+
+async function getGuild(guildId) {
+  const data = await readData();
+  return data.guilds[guildId] || null;
+}
+
+async function setGuild(guildId, config) {
+  const data = await readData();
+  data.guilds[guildId] = config;
+  await save(data);
+  return config;
+}
+
+async function getOpenTicket(guildId, ownerId) {
+  const data = await readData();
+  return Object.values(data.tickets).find(
+    ticket => ticket.guildId === guildId && ticket.ownerId === ownerId && ticket.status === "open"
+  ) || null;
+}
+
+async function saveTicket(ticket) {
+  const data = await readData();
+  data.tickets[ticket.channelId] = ticket;
+  await save(data);
+  return ticket;
+}
+
+async function getTicket(channelId) {
+  const data = await readData();
+  return data.tickets[channelId] || null;
+}
+
+async function closeTicket(channelId) {
+  const data = await readData();
+  if (!data.tickets[channelId]) return null;
+  data.tickets[channelId].status = "closed";
+  data.tickets[channelId].closedAt = new Date().toISOString();
+  await save(data);
+  return data.tickets[channelId];
+}
+
+module.exports = { getGuild, setGuild, getOpenTicket, saveTicket, getTicket, closeTicket };
