@@ -44,18 +44,58 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 function panel() {
   return {
     embeds: [new EmbedBuilder()
-      .setColor(0x65a30d)
-      .setTitle("Orchard Support")
-      .setDescription("Choose a topic below to open a private support ticket. Please create only one ticket at a time.")
-      .setFooter({ text: "Our team will be with you as soon as possible." })],
+      .setColor(0x5865f2)
+      .setTitle("Orchard Client Support")
+      .setDescription([
+        "**🎫 Support Ticket**",
+        "",
+        "**Need help? Select the ticket type that best matches your request.**",
+        "",
+        "**💰 Billing Ticket**",
+        "For billing, purchases, payments, or other payment-related questions.",
+        "",
+        "**🚨 Report Ticket**",
+        "Use this to report:",
+        "• Users claiming Orchard is malware",
+        "• Unofficial YouTube videos promoting fake Orchard clients containing malware",
+        "• Users asking to receive Orchard+, Booster Orchard, or other paid perks for free",
+        "",
+        "**❓ Miscellaneous Ticket**",
+        "For questions or issues that don't fit into the other ticket categories.",
+        "",
+        "**🛠️ Support Ticket**",
+        "For general support, server help, or questions that require assistance.",
+        "",
+        "---",
+        "",
+        "### ⚠️ Before Opening a Ticket",
+        "",
+        "**Please choose the appropriate ticket type and TELL US WHY you are making the ticket.**",
+        "",
+        "Before opening a ticket, please check:",
+        "<#1492282757059969035>",
+        "<#1453587959298265262>",
+        "",
+        "**Please do not ask for a download if you cannot find the file in <#1453587959298265262>.**",
+        "If the file isn't there, it means it is currently down for testing or updating.",
+        "",
+        "**Configs can be found in:**",
+        "<#1512710879559553116>",
+        "",
+        "Please **do not open a ticket asking for configs** if they are already available there.",
+        "",
+        "**Please select the appropriate ticket type below to get started!**",
+      ].join("\\n"))
+      .setFooter({ text: "Please open only one ticket at a time." })],
     components: [new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId("ticket:create")
-        .setPlaceholder("How can we help?")
+        .setPlaceholder("Select a ticket type")
         .addOptions(
-          { label: "General support", value: "support", description: "Questions or help with the server", emoji: "💬" },
-          { label: "Report a player", value: "report", description: "Report a rule violation", emoji: "🛡️" },
-          { label: "Appeal", value: "appeal", description: "Request a review of an action", emoji: "📨" },
+          { label: "Support Ticket", value: "support", description: "General support or server help", emoji: "🎫" },
+          { label: "Report Ticket", value: "report", description: "Report a person or suspicious content", emoji: "🆘" },
+          { label: "Billing Ticket", value: "billing", description: "Billing for Orchard Nitro and Orchard+", emoji: "💵" },
+          { label: "Miscellaneous Ticket", value: "miscellaneous", description: "Questions that don't fit another category", emoji: "❓" },
         )
     )],
   };
