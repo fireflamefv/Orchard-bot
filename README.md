@@ -1,1 +1,37 @@
-# Orchard-bot
+# Orchard ticket bot
+
+A self-hosted Discord ticket system inspired by polished support bots: a dropdown ticket panel, private channels, staff access, member controls, close confirmation, and text transcripts.
+
+## Features
+
+- A friendly Support / Report / Appeal panel
+- One active ticket per member, preventing duplicates
+- Private ticket channels visible only to the opener and the designated staff role
+- Staff can add and remove participants
+- Close confirmation and optional transcript archive channel
+- Slash commands registered automatically at startup
+- File-backed persistence with no database service required
+
+## Setup
+
+1. Install **Node.js 20 or newer**.
+2. Clone the repository, then run `npm install`.
+3. Copy `.env.example` to `.env`, and set `DISCORD_TOKEN`.
+4. In the [Discord Developer Portal](https://discord.com/developers/applications), create a bot, enable the **Message Content Intent**, and invite it with the `bot` and `applications.commands` scopes.
+5. Give the bot a role above the roles it must manage, with **Manage Channels**, **View Channels**, **Send Messages**, **Read Message History**, and **Manage Roles** permissions.
+6. Run `npm start`.
+7. In Discord, run `/ticket setup`, select your staff role, ticket category, panel channel, and optionally a private transcript channel.
+
+For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwise, global slash commands can take up to an hour to appear.
+
+## Commands
+
+- `/ticket setup` — configure the system and publish a panel
+- `/ticket panel` — publish another panel
+- `/ticket close` — close the current ticket
+- `/ticket add` and `/ticket remove` — manage participants (staff)
+- `/ticket transcript` — download the current ticket transcript
+
+## Hosting
+
+The bot stores its configuration and ticket state in `data/tickets.json`. Use persistent disk storage if deploying to a host such as Railway, Render, or a VPS.
