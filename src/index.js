@@ -85,7 +85,7 @@ function panel() {
         "Please **do not open a ticket asking for configs** if they are already available there.",
         "",
         "**Please select the appropriate ticket type below to get started!**",
-      ].join("\\n"))
+      ].join("\n"))
       .setFooter({ text: "Please open only one ticket at a time." })],
     components: [new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
