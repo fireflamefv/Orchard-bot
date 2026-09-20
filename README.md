@@ -5,6 +5,7 @@ A self-hosted Discord ticket system inspired by polished support bots: a dropdow
 ## Features
 
 - A friendly Support / Report / Appeal panel
+- An Appy-style application system with modal forms and staff Accept / Deny review buttons
 - One active ticket per member, preventing duplicates
 - Private ticket channels visible only to the opener and the designated staff role
 - Staff can add and remove participants
@@ -21,7 +22,8 @@ A self-hosted Discord ticket system inspired by polished support bots: a dropdow
 4. In the [Discord Developer Portal](https://discord.com/developers/applications), create a bot, enable the **Message Content Intent**, and invite it with the `bot` and `applications.commands` scopes.
 5. Give the bot a role above the roles it must manage, with **Manage Channels**, **View Channels**, **Send Messages**, **Read Message History**, and **Manage Roles** permissions.
 6. Run `npm start`.
-7. In Discord, run `/ticket setup`, select your staff role, default ticket category, panel channel, and optionally a private transcript channel.\n8. To send each ticket type to a different category, run `/setup` and choose the ticket type and target category. Repeat for Support, Report, Billing, and Miscellaneous.
+7. In Discord, run `/ticket setup`, select your staff role, default ticket category, panel channel, and optionally a private transcript channel.
+8. Run `/application setup` to configure application reviews. Applicants use the panel to open a modal, and staff can accept or deny submissions from the review channel.\n8. To send each ticket type to a different category, run `/setup` and choose the ticket type and target category. Repeat for Support, Report, Billing, and Miscellaneous.
 
 For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwise, global slash commands can take up to an hour to appear.
 
@@ -32,6 +34,9 @@ For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwis
 - `/close` — close the current ticket
 - `/add` and `/remove` — manage participants (staff)
 - `/ticket transcript` — download the current ticket transcript
+- `/application setup` — configure the application review role and channels and publish the panel
+- `/application panel` — publish another application panel
+- `/application list` — list configured application types
 
 ## Hosting
 
