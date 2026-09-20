@@ -28,7 +28,7 @@ async function getGuild(guildId) {
 
 async function setGuild(guildId, config) {
   const data = await readData();
-  data.guilds[guildId] = config;
+  data.guilds[guildId] = {\n    ...config,\n    ticketCounters: config.ticketCounters || data.guilds[guildId]?.ticketCounters || {},\n  };
   await save(data);
   return config;
 }
