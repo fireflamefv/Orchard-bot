@@ -35,6 +35,7 @@ const {
 const {
   DEFAULT_APPLICATIONS, getApplications, getApplicationForm, applicationPanel,
   applicationReviewMessage, buildDecisionMessage, buildApplicationModal, canReviewApplication,
+  handleApplicationInteraction,
 } = require("./applications");
 
 if (!process.env.DISCORD_TOKEN) {
@@ -609,51 +610,8 @@ client.once(Events.ClientReady, async readyClient => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    if (interaction.isStringSelectMenu() && interaction.customId === "application:create") {
-      const config = await getGuild(interaction.guildId);
-      if (!config?.applicationReviewChannelId) return interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true });
-      const type = interaction.values[0];
-      const form = getApplicationForm(config, type);
-      if (!form) return interaction.reply({ content: "That application type is unavailable.", ephemeral: true });
-      const existing = await getOpenApplication(interaction.guildId, interaction.user.id);
-      if (existing) return interaction.reply({ content: "You already have an application under review: **" + existing.id + "**.", ephemeral: true });
-      return interaction.showModal(buildApplicationModal(type, form));
-    }
-
-    if (interaction.isModalSubmit() && interaction.customId.startsWith("application:form:")) {
-      const [, , type] = interaction.customId.split(":");
-      const config = await getGuild(interaction.guildId);
-      const form = getApplicationForm(config, type);
-      if (!config?.applicationReviewChannelId || !form) return interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true });
-      const existing = await getOpenApplication(interaction.guildId, interaction.user.id);
-      if (existing) return interaction.reply({ content: "You already have an application under review: **" + existing.id + "**.", ephemeral: true });
-      await interaction.deferReply({ ephemeral: true });
-      const id = "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4);
-      const application = { id, guildId: interaction.guildId, userId: interaction.user.id, type, status: "pending", createdAt: new Date().toISOString(),
-        answers: form.questions.slice(0, 5).map(question => ({ question: question.label, value: interaction.fields.getTextInputValue(question.id) })) };
-      const reviewChannel = await interaction.guild.channels.fetch(config.applicationReviewChannelId).catch(() => null);
-      if (!reviewChannel?.isTextBased()) return interaction.editReply({ content: "The configured application review channel could not be found." });
-      const reviewMessage = await reviewChannel.send(applicationReviewMessage(application, form));
-      await saveApplication({ ...application, reviewChannelId: reviewChannel.id, reviewMessageId: reviewMessage.id });
-      return interaction.editReply({ content: "Your **" + form.name + "** has been submitted. Your application ID is **" + id + "**." });
-    }
-
-    if (interaction.isButton() && interaction.customId.startsWith("application:")) {
-      const [, action, applicationId] = interaction.customId.split(":");
-      if (!["accept", "deny"].includes(action)) return;
-      const config = await getGuild(interaction.guildId);
-      if (!config || !canReviewApplication(interaction.member, config)) return interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true });
-      const application = await getApplication(applicationId);
-      if (!application || application.guildId !== interaction.guildId) return interaction.reply({ content: "That application could not be found.", ephemeral: true });
-      if (application.status !== "pending") return interaction.reply({ content: "This application has already been **" + application.status + "**.", ephemeral: true });
-      const form = getApplicationForm(config, application.type) || { name: application.type };
-      const accepted = action === "accept";
-      const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString() });
-      await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id));
-      const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-      if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(accepted ? 0x57f287 : 0xed4245).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
-      return;
-    }
+    const applicationHandled = await handleApplicationInteraction(interaction);
+    if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
       const config = await getGuild(interaction.guildId);
@@ -834,7 +792,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
     const standaloneCommands = ["close", "add", "remove", "setup"];
-    if (interaction.commandName !== "ticket" && !standaloneCommands.includes(interaction.commandName)) return;
+    if (interaction.commandName !== "ticket" && interaction.commandName !== "application" && !standaloneCommands.includes(interaction.commandName)) return;
 
     if (interaction.commandName === "application") {
       const subcommand = interaction.options.getSubcommand();
