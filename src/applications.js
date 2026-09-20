@@ -51,7 +51,7 @@ function applicationPanel(config) {
     emoji: form.emoji || "📝",
   }));
   return {
-    embeds: [new EmbedBuilder().setColor(0x5865f2).setTitle("Orchard Applications").setDescription([
+    embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Applications").setDescription([
       "**Want to apply for a position?**", "", "Select an application below and complete the form.", "",
       "Please answer every question honestly and provide enough detail for staff to review your application.", "",
       "**Do not use AI.**",
@@ -66,7 +66,7 @@ function applicationPanel(config) {
 
 function applicationQuestionMessage(application, form, index) {
   const question = form.questions[index];
-  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle(form.name).setDescription([
+  const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription([
     `${index + 1}/${form.questions.length}. ${question.label}`, "",
     question.type === "choice"
       ? "To answer this question please select an option from the dropdown below."
@@ -105,7 +105,7 @@ function applicationReviewMessage(application, form) {
     const field = { name: `${index + 1}. ${answer.question}`, value: answer.value?.slice(0, 1024) || "No answer provided", inline: false };
     const fieldLength = field.name.length + field.value.length;
     if (fields.length && length + fieldLength > 5000) {
-      embeds.push(new EmbedBuilder().setColor(0x202225).setTitle(title).addFields(fields));
+      embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields));
       fields = []; length = 0;
     }
     fields.push(field); length += fieldLength;
@@ -121,12 +121,12 @@ function applicationReviewMessage(application, form) {
     `Submitted: <t:${Math.floor(submittedAt.getTime() / 1000)}:R>`,
   ].join("\n");
   if (length + details.length + 20 > 5000 && fields.length) {
-    embeds.push(new EmbedBuilder().setColor(0x202225).setTitle(title).addFields(fields));
+    embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields));
     fields = [];
   }
   fields.push({ name: "Submission Details", value: details, inline: false });
-  if (fields.length) embeds.push(new EmbedBuilder().setColor(0x202225).setTitle(title).addFields(fields));
-  if (!embeds.length) embeds.push(new EmbedBuilder().setColor(0x202225).setTitle(title));
+  if (fields.length) embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields));
+  if (!embeds.length) embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title));
   embeds[embeds.length - 1].setFooter({ text: "Application Review" });
   if (application.avatarUrl) embeds[0].setThumbnail(application.avatarUrl);
   return {
@@ -141,7 +141,7 @@ function applicationReviewMessage(application, form) {
 }
 
 function buildDecisionMessage(application, form, accepted, reviewerId, reason = null) {
-  return { embeds: [new EmbedBuilder().setColor(accepted ? 0x57f287 : 0xed4245).setTitle(`${form.name} • ${accepted ? "Accepted" : "Denied"}`).setDescription([
+  return { embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle(`${form.name} • ${accepted ? "Accepted" : "Denied"}`).setDescription([
     `Applicant: <@${application.userId}>`, `Application ID: \`${application.id}\``, `Reviewed by: <@${reviewerId}>`, reason ? `Reason: ${reason}` : null,
   ].filter(Boolean).join("\n")).setTimestamp()], components: [] };
 }
@@ -247,7 +247,7 @@ async function handleApplicationInteraction(interaction) {
     const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString() });
     await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id));
     const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-    if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(accepted ? 0x57f287 : 0xed4245).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
+    if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
     return true;
   }
   return false;
