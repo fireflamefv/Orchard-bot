@@ -8,6 +8,7 @@ A self-hosted Discord ticket system inspired by polished support bots: a dropdow
 - One active ticket per member, preventing duplicates
 - Private ticket channels visible only to the opener and the designated staff role
 - Staff can add and remove participants
+- A ticket form gathers the right information before opening each ticket, then pins it for staff
 - Close confirmation and optional transcript archive channel
 - Slash commands registered automatically at startup
 - File-backed persistence with no database service required
