@@ -28,8 +28,8 @@ For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwis
 
 - `/ticket setup` — configure the system and publish a panel
 - `/ticket panel` — publish another panel
-- `/ticket close` — close the current ticket
-- `/ticket add` and `/ticket remove` — manage participants (staff)
+- `/close` — close the current ticket
+- `/add` and `/remove` — manage participants (staff)
 - `/ticket transcript` — download the current ticket transcript
 
 ## Hosting
