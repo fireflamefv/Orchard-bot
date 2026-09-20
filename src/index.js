@@ -140,7 +140,7 @@ const client = new Client({
 function panel() {
   return {
     embeds: [new EmbedBuilder()
-      .setColor(0x5865f2)
+      .setColor(0xA435FF)
       .setTitle("Orchard Client Support")
       .setDescription([
         "**🎫 Support Ticket**",
@@ -568,7 +568,7 @@ async function closeTicketChannel(channel, config, closedBy) {
 
       const logMessage = await logChannel.send({
         embeds: [new EmbedBuilder()
-          .setColor(0x57f287)
+          .setColor(0xA435FF)
           .setAuthor({
             name: channel.guild.members.me?.user?.tag || "Orchard Ticket System",
             iconURL: channel.guild.members.me?.user?.displayAvatarURL({ extension: "png" }),
@@ -732,13 +732,13 @@ client.on(Events.InteractionCreate, async interaction => {
         content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`,
         embeds: [
           new EmbedBuilder()
-            .setColor(0x65a30d)
+            .setColor(0xA435FF)
             .setTitle(`Ticket ${number} - ${form.title}`)
             .setDescription(
               `Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`,
             ),
           new EmbedBuilder()
-            .setColor(0x5865f2)
+            .setColor(0xA435FF)
             .setTitle("Submitted ticket details")
             .addFields(answers)
             .setFooter({ text: "Pinned for staff." }),
