@@ -229,7 +229,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!form) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
 
       const modal = new ModalBuilder()
-        .setCustomId(`ticket:form:${topic}`)
+        .setCustomId(`ticket:form:${topic}:${interaction.message.id}`)
         .setTitle(form.title)
         .addComponents(form.fields.map(field => new ActionRowBuilder().addComponents(
           new TextInputBuilder()
@@ -244,7 +244,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
-      const topic = interaction.customId.slice("ticket:form:".length);
+      const [, , topic, panelMessageId] = interaction.customId.split(":");
       const form = ticketForm(topic);
       const config = await getGuild(interaction.guildId);
       if (!form || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
@@ -270,7 +270,10 @@ client.on(Events.InteractionCreate, async interaction => {
       });
       await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, status: "open", createdAt: new Date().toISOString() });
 
-      if (interaction.message) await interaction.message.edit(panel()).catch(() => {});
+      if (panelMessageId && interaction.channel?.isTextBased()) {
+        const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null);
+        if (panelMessage) await panelMessage.edit(panel()).catch(() => {});
+      }
       const openingMessage = await channel.send({
         content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`,
         embeds: [new EmbedBuilder()
