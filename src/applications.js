@@ -54,6 +54,8 @@ function applicationPanel(config) {
     embeds: [new EmbedBuilder().setColor(0x5865f2).setTitle("Orchard Applications").setDescription([
       "**Want to apply for a position?**", "", "Select an application below and complete the form.", "",
       "Please answer every question honestly and provide enough detail for staff to review your application.", "",
+      "**Do not use AI.**",
+      "**Do not open troll applications.**", "",
       "You can only have one application under review at a time.",
     ].join("\n")).setFooter({ text: "Orchard Applications" })],
     components: options.length ? [new ActionRowBuilder().addComponents(
