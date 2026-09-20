@@ -20,7 +20,7 @@ const DEFAULT_APPLICATIONS = {
       { id: "q8", label: "What is your greatest strength?", type: "text", placeholder: "Describe your greatest strength." },
       { id: "q9", label: "What is your greatest weakness?", type: "text", placeholder: "Describe your greatest weakness." },
       { id: "q10", label: "Can you promise to be active and handle all tickets professionally and with composure?", type: "text", placeholder: "Answer honestly." },
-      { id: "q11", label: "Did you use AI? AI is strictly prohibited and will result in an ecosystem blacklist.", type: "text", placeholder: "Answer honestly." },
+      { id: "q11", label: "Did you use AI? AI is strictly prohibited and will result in an blacklist from all Orchard products. .", type: "text", placeholder: "Answer honestly." },
       { id: "q12", label: "Did you lie in this application?", type: "text", placeholder: "Answer honestly." },
       { id: "q13", label: "Would you also like to be a chat moderator?", type: "text", placeholder: "Answer honestly." },
     ],
