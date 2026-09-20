@@ -31,12 +31,20 @@ const commands = [
       .addChannelOption(option => option.setName("panel_channel").setDescription("Channel for the public panel").addChannelTypes(ChannelType.GuildText).setRequired(true))
       .addChannelOption(option => option.setName("transcript_channel").setDescription("Optional private channel for transcripts").addChannelTypes(ChannelType.GuildText)))
     .addSubcommand(sub => sub.setName("panel").setDescription("Post another ticket panel"))
-    .addSubcommand(sub => sub.setName("close").setDescription("Close the current ticket"))
-    .addSubcommand(sub => sub.setName("add").setDescription("Give a member access to this ticket")
-      .addUserOption(option => option.setName("member").setDescription("Member to add").setRequired(true)))
-    .addSubcommand(sub => sub.setName("remove").setDescription("Remove a member from this ticket")
-      .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)))
     .addSubcommand(sub => sub.setName("transcript").setDescription("Download a transcript of this ticket")),
+  new SlashCommandBuilder()
+    .setName("close")
+    .setDescription("Close the current ticket"),
+  new SlashCommandBuilder()
+    .setName("add")
+    .setDescription("Give a member access to the current ticket")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .addUserOption(option => option.setName("member").setDescription("Member to add").setRequired(true)),
+  new SlashCommandBuilder()
+    .setName("remove")
+    .setDescription("Remove a member from the current ticket")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
 ].map(command => command.toJSON());
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
@@ -219,8 +227,12 @@ client.on(Events.InteractionCreate, async interaction => {
       return close(interaction.channel, config, interaction.user.id);
     }
 
-    if (!interaction.isChatInputCommand() || interaction.commandName !== "ticket") return;
-    const subcommand = interaction.options.getSubcommand();
+    if (!interaction.isChatInputCommand()) return;
+    const standaloneCommands = ["close", "add", "remove"];
+    if (interaction.commandName !== "ticket" && !standaloneCommands.includes(interaction.commandName)) return;
+    const subcommand = interaction.commandName === "ticket"
+      ? interaction.options.getSubcommand()
+      : interaction.commandName;
 
     if (subcommand === "setup") {
       const config = {
