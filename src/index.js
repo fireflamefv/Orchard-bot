@@ -276,12 +276,17 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       const openingMessage = await channel.send({
         content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`,
-        embeds: [new EmbedBuilder()
-          .setColor(0x65a30d)
-          .setTitle(`Ticket #${number}`)
-          .setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`)
-          .addFields(answers)
-          .setFooter({ text: "Submitted ticket details — pinned for staff." })],
+        embeds: [
+          new EmbedBuilder()
+            .setColor(0x65a30d)
+            .setTitle(`Ticket #${number}`)
+            .setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
+          new EmbedBuilder()
+            .setColor(0x5865f2)
+            .setTitle("Submitted ticket details")
+            .addFields(answers)
+            .setFooter({ text: "Pinned for staff." }),
+        ],
         components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:close").setLabel("Close ticket").setStyle(ButtonStyle.Danger).setEmoji("🔒"))],
       });
       await openingMessage.pin().catch(() => {});
