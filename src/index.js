@@ -10,11 +10,14 @@ const {
   EmbedBuilder,
   Events,
   GatewayIntentBits,
+  ModalBuilder,
   PermissionFlagsBits,
   REST,
   Routes,
   SlashCommandBuilder,
   StringSelectMenuBuilder,
+  TextInputBuilder,
+  TextInputStyle,
 } = require("discord.js");
 const { getGuild, setGuild, getOpenTicket, saveTicket, getTicket, closeTicket } = require("./store");
 
@@ -128,6 +131,32 @@ function panel() {
   };
 }
 
+const ticketForms = {
+  support: {
+    title: "Support Ticket",
+    fields: [{ id: "details", label: "What can we help you with?", placeholder: "Tell us what you need help with." }],
+  },
+  report: {
+    title: "Report Ticket",
+    fields: [
+      { id: "reported_username", label: "Username of the person you're reporting", placeholder: "Username" },
+      { id: "reported_reason", label: "What did they do?", placeholder: "Describe what happened." },
+    ],
+  },
+  billing: {
+    title: "Billing Ticket",
+    fields: [{ id: "billing_issue", label: "What's your Billing issue?", placeholder: "Describe your billing issue." }],
+  },
+  miscellaneous: {
+    title: "Miscellaneous Ticket",
+    fields: [{ id: "details", label: "What can we help you with?", placeholder: "Tell us what you need help with." }],
+  },
+};
+
+function ticketForm(topic) {
+  return ticketForms[topic];
+}
+
 function isStaff(member, config) {
   return member.permissions.has(PermissionFlagsBits.ManageChannels) || member.roles.cache.has(config.staffRoleId);
 }
@@ -195,9 +224,39 @@ client.on(Events.InteractionCreate, async interaction => {
       const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
       if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
 
+      const topic = interaction.values[0];
+      const form = ticketForm(topic);
+      if (!form) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
+
+      const modal = new ModalBuilder()
+        .setCustomId(`ticket:form:${topic}`)
+        .setTitle(form.title)
+        .addComponents(form.fields.map(field => new ActionRowBuilder().addComponents(
+          new TextInputBuilder()
+            .setCustomId(field.id)
+            .setLabel(field.label)
+            .setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder(field.placeholder)
+            .setRequired(true)
+            .setMaxLength(1000)
+        )));
+      return interaction.showModal(modal);
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
+      const topic = interaction.customId.slice("ticket:form:".length);
+      const form = ticketForm(topic);
+      const config = await getGuild(interaction.guildId);
+      if (!form || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
+      const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
+      if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
+
       await interaction.deferReply({ ephemeral: true });
       const number = String(Date.now()).slice(-6);
-      const topic = interaction.values[0];
+      const answers = form.fields.map(field => ({
+        name: field.label,
+        value: interaction.fields.getTextInputValue(field.id),
+      }));
       const channel = await interaction.guild.channels.create({
         name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90),
         type: ChannelType.GuildText,
@@ -210,13 +269,19 @@ client.on(Events.InteractionCreate, async interaction => {
         ],
       });
       await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, status: "open", createdAt: new Date().toISOString() });
-      // Re-rendering the original panel clears the user's selected menu value.
-      await interaction.message.edit(panel()).catch(() => {});
-      await channel.send({
+
+      if (interaction.message) await interaction.message.edit(panel()).catch(() => {});
+      const openingMessage = await channel.send({
         content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`,
-        embeds: [new EmbedBuilder().setColor(0x65a30d).setTitle(`Ticket #${number}`).setDescription(`Thanks for opening a **${topic}** ticket. Tell us how we can help.`)],
+        embeds: [new EmbedBuilder()
+          .setColor(0x65a30d)
+          .setTitle(`Ticket #${number}`)
+          .setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`)
+          .addFields(answers)
+          .setFooter({ text: "Submitted ticket details — pinned for staff." })],
         components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:close").setLabel("Close ticket").setStyle(ButtonStyle.Danger).setEmoji("🔒"))],
       });
+      await openingMessage.pin().catch(() => {});
       return interaction.editReply({ content: `Your ticket is ready: ${channel}` });
     }
 
