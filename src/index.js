@@ -371,7 +371,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (subcommand === "transcript") {
       const text = await transcript(interaction.channel);
-      return interaction.reply({ ephemeral: true, files: [new AttachmentBuilder(Buffer.from(text || "(no messages)"), { name: `ticket-${ticket.number}.txt` })] });
+      return interaction.reply({ ephemeral: true, files: [new AttachmentBuilder(Buffer.from(text || "(no messages)"), { name: `ticket-${ticket.type}-${ticket.number}.txt` })] });
     }
 
     const member = interaction.options.getMember("member");
