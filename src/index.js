@@ -27,7 +27,15 @@ const {
   saveTicket,
   getTicket,
   closeTicket,
+  getOpenApplication,
+  saveApplication,
+  getApplication,
+  updateApplication,
 } = require("./store");
+const {
+  DEFAULT_APPLICATIONS, getApplications, getApplicationForm, applicationPanel,
+  applicationReviewMessage, buildDecisionMessage, buildApplicationModal, canReviewApplication,
+} = require("./applications");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -65,6 +73,17 @@ const commands = [
     .addSubcommand(sub => sub
       .setName("transcript")
       .setDescription("Download an HTML transcript of this ticket")),
+
+  new SlashCommandBuilder()
+    .setName("application")
+    .setDescription("Manage Orchard applications")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .addSubcommand(sub => sub.setName("setup").setDescription("Configure the application system")
+      .addRoleOption(option => option.setName("staff_role").setDescription("Role allowed to review applications").setRequired(true))
+      .addChannelOption(option => option.setName("review_channel").setDescription("Channel where applications are sent for review").addChannelTypes(ChannelType.GuildText).setRequired(true))
+      .addChannelOption(option => option.setName("panel_channel").setDescription("Channel where the application panel is posted").addChannelTypes(ChannelType.GuildText).setRequired(true)))
+    .addSubcommand(sub => sub.setName("panel").setDescription("Post the application panel"))
+    .addSubcommand(sub => sub.setName("list").setDescription("List configured application types")),
 
   new SlashCommandBuilder()
     .setName("close")
@@ -590,6 +609,52 @@ client.once(Events.ClientReady, async readyClient => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    if (interaction.isStringSelectMenu() && interaction.customId === "application:create") {
+      const config = await getGuild(interaction.guildId);
+      if (!config?.applicationReviewChannelId) return interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true });
+      const type = interaction.values[0];
+      const form = getApplicationForm(config, type);
+      if (!form) return interaction.reply({ content: "That application type is unavailable.", ephemeral: true });
+      const existing = await getOpenApplication(interaction.guildId, interaction.user.id);
+      if (existing) return interaction.reply({ content: "You already have an application under review: **" + existing.id + "**.", ephemeral: true });
+      return interaction.showModal(buildApplicationModal(type, form));
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("application:form:")) {
+      const [, , type] = interaction.customId.split(":");
+      const config = await getGuild(interaction.guildId);
+      const form = getApplicationForm(config, type);
+      if (!config?.applicationReviewChannelId || !form) return interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true });
+      const existing = await getOpenApplication(interaction.guildId, interaction.user.id);
+      if (existing) return interaction.reply({ content: "You already have an application under review: **" + existing.id + "**.", ephemeral: true });
+      await interaction.deferReply({ ephemeral: true });
+      const id = "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4);
+      const application = { id, guildId: interaction.guildId, userId: interaction.user.id, type, status: "pending", createdAt: new Date().toISOString(),
+        answers: form.questions.slice(0, 5).map(question => ({ question: question.label, value: interaction.fields.getTextInputValue(question.id) })) };
+      const reviewChannel = await interaction.guild.channels.fetch(config.applicationReviewChannelId).catch(() => null);
+      if (!reviewChannel?.isTextBased()) return interaction.editReply({ content: "The configured application review channel could not be found." });
+      const reviewMessage = await reviewChannel.send(applicationReviewMessage(application, form));
+      await saveApplication({ ...application, reviewChannelId: reviewChannel.id, reviewMessageId: reviewMessage.id });
+      return interaction.editReply({ content: "Your **" + form.name + "** has been submitted. Your application ID is **" + id + "**." });
+    }
+
+    if (interaction.isButton() && interaction.customId.startsWith("application:")) {
+      const [, action, applicationId] = interaction.customId.split(":");
+      if (!["accept", "deny"].includes(action)) return;
+      const config = await getGuild(interaction.guildId);
+      if (!config || !canReviewApplication(interaction.member, config)) return interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true });
+      const application = await getApplication(applicationId);
+      if (!application || application.guildId !== interaction.guildId) return interaction.reply({ content: "That application could not be found.", ephemeral: true });
+      if (application.status !== "pending") return interaction.reply({ content: "This application has already been **" + application.status + "**.", ephemeral: true });
+      const form = getApplicationForm(config, application.type) || { name: application.type };
+      const accepted = action === "accept";
+      const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString() });
+      await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id));
+      const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
+      if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(accepted ? 0x57f287 : 0xed4245).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
+      return;
+    }
+
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
       const config = await getGuild(interaction.guildId);
       if (!config) {
@@ -770,6 +835,28 @@ client.on(Events.InteractionCreate, async interaction => {
 
     const standaloneCommands = ["close", "add", "remove", "setup"];
     if (interaction.commandName !== "ticket" && !standaloneCommands.includes(interaction.commandName)) return;
+
+    if (interaction.commandName === "application") {
+      const subcommand = interaction.options.getSubcommand();
+      if (subcommand === "setup") {
+        const config = await getGuild(interaction.guildId) || {};
+        const updatedConfig = { ...config, staffRoleId: interaction.options.getRole("staff_role", true).id,
+          applicationReviewChannelId: interaction.options.getChannel("review_channel", true).id,
+          applicationPanelChannelId: interaction.options.getChannel("panel_channel", true).id,
+          applications: { ...getApplications(config), ...DEFAULT_APPLICATIONS } };
+        await setGuild(interaction.guildId, updatedConfig);
+        const panelChannel = interaction.options.getChannel("panel_channel", true);
+        await panelChannel.send(applicationPanel(updatedConfig));
+        return interaction.reply({ content: "Application system configured and panel posted in " + panelChannel + ".", ephemeral: true });
+      }
+      const config = await getGuild(interaction.guildId);
+      if (!config?.applicationReviewChannelId) return interaction.reply({ content: "Run /application setup first.", ephemeral: true });
+      if (subcommand === "panel") {
+        await interaction.channel.send(applicationPanel(config));
+        return interaction.reply({ content: "Application panel posted.", ephemeral: true });
+      }
+      return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });
+    }
 
     if (interaction.commandName === "setup") {
       const config = await getGuild(interaction.guildId);

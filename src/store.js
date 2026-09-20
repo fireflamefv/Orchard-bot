@@ -65,6 +65,32 @@ async function getTicket(channelId) {
   return data.tickets[channelId] || null;
 }
 
+async function getOpenApplication(guildId, userId) {
+  const data = await readData();
+  return Object.values(data.applications || {}).find(application => application.guildId === guildId && application.userId === userId && application.status === "pending") || null;
+}
+
+async function saveApplication(application) {
+  const data = await readData();
+  data.applications ||= {};
+  data.applications[application.id] = application;
+  await save(data);
+  return application;
+}
+
+async function getApplication(applicationId) {
+  const data = await readData();
+  return data.applications?.[applicationId] || null;
+}
+
+async function updateApplication(applicationId, updates) {
+  const data = await readData();
+  if (!data.applications?.[applicationId]) return null;
+  data.applications[applicationId] = { ...data.applications[applicationId], ...updates };
+  await save(data);
+  return data.applications[applicationId];
+}
+
 async function closeTicket(channelId) {
   const data = await readData();
   if (!data.tickets[channelId]) return null;
@@ -74,4 +100,4 @@ async function closeTicket(channelId) {
   return data.tickets[channelId];
 }
 
-module.exports = { getGuild, setGuild, getOpenTicket, nextTicketNumber, saveTicket, getTicket, closeTicket };
+module.exports = { getGuild, setGuild, getOpenTicket, nextTicketNumber, saveTicket, getTicket, closeTicket, getOpenApplication, saveApplication, getApplication, updateApplication };
