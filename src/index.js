@@ -19,7 +19,7 @@ const {
   TextInputBuilder,
   TextInputStyle,
 } = require("discord.js");
-const { getGuild, setGuild, getOpenTicket, saveTicket, getTicket, closeTicket } = require("./store");
+const { getGuild, setGuild, getOpenTicket, nextTicketNumber, saveTicket, getTicket, closeTicket } = require("./store");
 
 if (!process.env.DISCORD_TOKEN) throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
 
@@ -198,8 +198,8 @@ async function close(channel, config, closedBy) {
     const logChannel = await channel.guild.channels.fetch(config.transcriptChannelId).catch(() => null);
     if (logChannel?.isTextBased()) {
       await logChannel.send({
-        content: `Ticket **#${ticket.number}** closed by <@${closedBy}>.`,
-        files: [new AttachmentBuilder(Buffer.from(text || "(no messages)"), { name: `ticket-${ticket.number}.txt` })],
+        content: `Ticket **${ticket.number} - ${ticketForm(ticket.type)?.title || ticket.type}** closed by <@${closedBy}>.`,
+        files: [new AttachmentBuilder(Buffer.from(text || "(no messages)"), { name: `ticket-${ticket.type}-${ticket.number}.txt` })],
       });
     }
   }
@@ -252,7 +252,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
 
       await interaction.deferReply({ ephemeral: true });
-      const number = String(Date.now()).slice(-6);
+      const number = await nextTicketNumber(interaction.guildId, topic);
       const answers = form.fields.map(field => ({
         name: field.label,
         value: interaction.fields.getTextInputValue(field.id),
@@ -261,7 +261,7 @@ client.on(Events.InteractionCreate, async interaction => {
         name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90),
         type: ChannelType.GuildText,
         parent: config.categoryIds?.[topic] || config.categoryId,
-        topic: `Ticket #${number} | owner:${interaction.user.id} | type:${topic}`,
+        topic: `Ticket ${number} - ${form.title} | owner:${interaction.user.id} | type:${topic}`,
         permissionOverwrites: [
           { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
           { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
@@ -279,7 +279,7 @@ client.on(Events.InteractionCreate, async interaction => {
         embeds: [
           new EmbedBuilder()
             .setColor(0x65a30d)
-            .setTitle(`Ticket #${number}`)
+            .setTitle(`Ticket ${number} - ${form.title}`)
             .setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
           new EmbedBuilder()
             .setColor(0x5865f2)
