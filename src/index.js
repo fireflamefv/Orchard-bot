@@ -447,8 +447,66 @@ async function createTranscript(channel, ticket, closedBy) {
   const ticketName = `closed-${String(ticket.number).padStart(4, "0")}`;
   return {
     html,
+    messages,
     fileName: `transcript-${ticketName}.html`,
   };
+}
+
+function buildTranscriptUserList(messages, ticket, guild) {
+  const users = new Map();
+
+  if (ticket.ownerId) {
+    const owner = guild.members.cache.get(ticket.ownerId)?.user;
+    if (owner) users.set(owner.id, owner);
+  }
+
+  for (const message of messages) {
+    if (message.author) users.set(message.author.id, message.author);
+  }
+
+  if (guild.members.me?.user) {
+    users.set(guild.members.me.user.id, guild.members.me.user);
+  }
+
+  return [...users.values()].map((user, index) => {
+    const tag = user.tag || user.username || user.id;
+    return `${index + 1} - <@${user.id}> - ${tag}`;
+  });
+}
+
+function buildDiscordUserFields(userList) {
+  if (!userList.length) {
+    return [{ name: "Users in transcript", value: "No users found.", inline: false }];
+  }
+
+  const fields = [];
+  let current = "";
+  let fieldNumber = 1;
+
+  for (const user of userList) {
+    const next = current ? `${current}\n${user}` : user;
+    if (next.length > 1024) {
+      fields.push({
+        name: fieldNumber === 1 ? "Users in transcript" : `Users in transcript (${fieldNumber})`,
+        value: current,
+        inline: false,
+      });
+      fieldNumber += 1;
+      current = user;
+    } else {
+      current = next;
+    }
+  }
+
+  if (current) {
+    fields.push({
+      name: fieldNumber === 1 ? "Users in transcript" : `Users in transcript (${fieldNumber})`,
+      value: current,
+      inline: false,
+    });
+  }
+
+  return fields;
 }
 
 async function closeTicketChannel(channel, config, closedBy) {
@@ -475,6 +533,9 @@ async function closeTicketChannel(channel, config, closedBy) {
       const form = ticketForm(ticket.type) || { title: ticket.type, panelName: "Support Panel" };
       const ticketName = `closed-${String(ticket.number).padStart(4, "0")}`;
       const owner = `<@${ticket.ownerId}>`;
+      const userFields = buildDiscordUserFields(
+        buildTranscriptUserList(transcriptData.messages, ticket, channel.guild),
+      );
       const directButton = attachment?.url
         ? new ActionRowBuilder().addComponents(
           new ButtonBuilder()
@@ -498,7 +559,7 @@ async function closeTicketChannel(channel, config, closedBy) {
             { name: "Ticket Name", value: ticketName, inline: false },
             { name: "Panel Name", value: form.panelName, inline: false },
             { name: "Direct Transcript", value: "Use Button", inline: false },
-            { name: "Users in transcript", value: "See the attached HTML transcript", inline: false },
+            ...userFields,
           )
           .setTimestamp()
           .setFooter({ text: `${form.title} • ${ticketName}` })],
