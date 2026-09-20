@@ -1,5 +1,5 @@
 const {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, EmbedBuilder, Events,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
   ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
 } = require("discord.js");
 const { getGuild, getOpenApplication, saveApplication, getApplication, updateApplication } = require("./store");
@@ -265,21 +265,14 @@ async function submitCompletedApplication(interaction, application, form, update
   return true;
 }
 
-function installApplicationInteractionHandler() {
-  if (Client.prototype.__orchardApplicationHandlerInstalled) return;
-  const originalOn = Client.prototype.on;
-  Client.prototype.on = function orchardInteractionListener(event, listener) {
-    if (event !== Events.InteractionCreate || listener.__orchardApplicationWrapped) return originalOn.call(this, event, listener);
-    const wrapped = async interaction => {
-      const handled = await handleApplicationInteraction(interaction).catch(error => { console.error(error); return false; });
-      if (!handled) return listener(interaction);
-    };
-    wrapped.__orchardApplicationWrapped = true;
-    return originalOn.call(this, event, wrapped);
-  };
-  Client.prototype.__orchardApplicationHandlerInstalled = true;
-}
-
-installApplicationInteractionHandler();
-
-module.exports = { DEFAULT_APPLICATIONS, getApplications, getApplicationForm, applicationPanel, applicationReviewMessage, buildDecisionMessage, buildApplicationModal, canReviewApplication };
+module.exports = {
+  DEFAULT_APPLICATIONS,
+  getApplications,
+  getApplicationForm,
+  applicationPanel,
+  applicationReviewMessage,
+  buildDecisionMessage,
+  buildApplicationModal,
+  canReviewApplication,
+  handleApplicationInteraction,
+};
