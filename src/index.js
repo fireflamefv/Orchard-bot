@@ -10,11 +10,14 @@ const {
   EmbedBuilder,
   Events,
   GatewayIntentBits,
+  ModalBuilder,
   PermissionFlagsBits,
   REST,
   Routes,
   SlashCommandBuilder,
   StringSelectMenuBuilder,
+  TextInputBuilder,
+  TextInputStyle,
 } = require("discord.js");
 const { getGuild, setGuild, getOpenTicket, saveTicket, getTicket, closeTicket } = require("./store");
 
@@ -45,6 +48,25 @@ const commands = [
     .setDescription("Remove a member from the current ticket")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
+  new SlashCommandBuilder()
+    .setName("setup")
+    .setDescription("Configure individual ticket categories")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .addStringOption(option => option
+      .setName("ticket_type")
+      .setDescription("Ticket type to configure")
+      .setRequired(true)
+      .addChoices(
+        { name: "Support Ticket", value: "support" },
+        { name: "Report Ticket", value: "report" },
+        { name: "Billing Ticket", value: "billing" },
+        { name: "Miscellaneous Ticket", value: "miscellaneous" },
+      ))
+    .addChannelOption(option => option
+      .setName("category")
+      .setDescription("Category where this ticket type should be created")
+      .addChannelTypes(ChannelType.GuildCategory)
+      .setRequired(true)),
 ].map(command => command.toJSON());
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
@@ -107,6 +129,32 @@ function panel() {
         )
     )],
   };
+}
+
+const ticketForms = {
+  support: {
+    title: "Support Ticket",
+    fields: [{ id: "details", label: "What can we help you with?", placeholder: "Tell us what you need help with." }],
+  },
+  report: {
+    title: "Report Ticket",
+    fields: [
+      { id: "reported_username", label: "Username of the person you're reporting", placeholder: "Username" },
+      { id: "reported_reason", label: "What did they do?", placeholder: "Describe what happened." },
+    ],
+  },
+  billing: {
+    title: "Billing Ticket",
+    fields: [{ id: "billing_issue", label: "What's your Billing issue?", placeholder: "Describe your billing issue." }],
+  },
+  miscellaneous: {
+    title: "Miscellaneous Ticket",
+    fields: [{ id: "details", label: "What can we help you with?", placeholder: "Tell us what you need help with." }],
+  },
+};
+
+function ticketForm(topic) {
+  return ticketForms[topic];
 }
 
 function isStaff(member, config) {
@@ -176,13 +224,43 @@ client.on(Events.InteractionCreate, async interaction => {
       const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
       if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
 
+      const topic = interaction.values[0];
+      const form = ticketForm(topic);
+      if (!form) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
+
+      const modal = new ModalBuilder()
+        .setCustomId(`ticket:form:${topic}`)
+        .setTitle(form.title)
+        .addComponents(form.fields.map(field => new ActionRowBuilder().addComponents(
+          new TextInputBuilder()
+            .setCustomId(field.id)
+            .setLabel(field.label)
+            .setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder(field.placeholder)
+            .setRequired(true)
+            .setMaxLength(1000)
+        )));
+      return interaction.showModal(modal);
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
+      const topic = interaction.customId.slice("ticket:form:".length);
+      const form = ticketForm(topic);
+      const config = await getGuild(interaction.guildId);
+      if (!form || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
+      const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
+      if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
+
       await interaction.deferReply({ ephemeral: true });
       const number = String(Date.now()).slice(-6);
-      const topic = interaction.values[0];
+      const answers = form.fields.map(field => ({
+        name: field.label,
+        value: interaction.fields.getTextInputValue(field.id),
+      }));
       const channel = await interaction.guild.channels.create({
         name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90),
         type: ChannelType.GuildText,
-        parent: config.categoryId,
+        parent: config.categoryIds?.[topic] || config.categoryId,
         topic: `Ticket #${number} | owner:${interaction.user.id} | type:${topic}`,
         permissionOverwrites: [
           { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -191,13 +269,19 @@ client.on(Events.InteractionCreate, async interaction => {
         ],
       });
       await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, status: "open", createdAt: new Date().toISOString() });
-      // Re-rendering the original panel clears the user's selected menu value.
-      await interaction.message.edit(panel()).catch(() => {});
-      await channel.send({
+
+      if (interaction.message) await interaction.message.edit(panel()).catch(() => {});
+      const openingMessage = await channel.send({
         content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`,
-        embeds: [new EmbedBuilder().setColor(0x65a30d).setTitle(`Ticket #${number}`).setDescription(`Thanks for opening a **${topic}** ticket. Tell us how we can help.`)],
+        embeds: [new EmbedBuilder()
+          .setColor(0x65a30d)
+          .setTitle(`Ticket #${number}`)
+          .setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`)
+          .addFields(answers)
+          .setFooter({ text: "Submitted ticket details — pinned for staff." })],
         components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:close").setLabel("Close ticket").setStyle(ButtonStyle.Danger).setEmoji("🔒"))],
       });
+      await openingMessage.pin().catch(() => {});
       return interaction.editReply({ content: `Your ticket is ready: ${channel}` });
     }
 
@@ -228,8 +312,23 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     if (!interaction.isChatInputCommand()) return;
-    const standaloneCommands = ["close", "add", "remove"];
+    const standaloneCommands = ["close", "add", "remove", "setup"];
     if (interaction.commandName !== "ticket" && !standaloneCommands.includes(interaction.commandName)) return;
+
+    if (interaction.commandName === "setup") {
+      const config = await getGuild(interaction.guildId);
+      if (!config) {
+        return interaction.reply({ content: "Run /ticket setup first to configure the staff role and panel.", ephemeral: true });
+      }
+      const ticketType = interaction.options.getString("ticket_type", true);
+      const category = interaction.options.getChannel("category", true);
+      await setGuild(interaction.guildId, {
+        ...config,
+        categoryIds: { ...(config.categoryIds || {}), [ticketType]: category.id },
+      });
+      return interaction.reply({ content: `New **${ticketType}** tickets will be created in ${category}.`, ephemeral: true });
+    }
+
     const subcommand = interaction.commandName === "ticket"
       ? interaction.options.getSubcommand()
       : interaction.commandName;
