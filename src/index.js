@@ -45,6 +45,25 @@ const commands = [
     .setDescription("Remove a member from the current ticket")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
+  new SlashCommandBuilder()
+    .setName("setup")
+    .setDescription("Configure individual ticket categories")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+    .addStringOption(option => option
+      .setName("ticket_type")
+      .setDescription("Ticket type to configure")
+      .setRequired(true)
+      .addChoices(
+        { name: "Support Ticket", value: "support" },
+        { name: "Report Ticket", value: "report" },
+        { name: "Billing Ticket", value: "billing" },
+        { name: "Miscellaneous Ticket", value: "miscellaneous" },
+      ))
+    .addChannelOption(option => option
+      .setName("category")
+      .setDescription("Category where this ticket type should be created")
+      .addChannelTypes(ChannelType.GuildCategory)
+      .setRequired(true)),
 ].map(command => command.toJSON());
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
@@ -182,7 +201,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const channel = await interaction.guild.channels.create({
         name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90),
         type: ChannelType.GuildText,
-        parent: config.categoryId,
+        parent: config.categoryIds?.[topic] || config.categoryId,
         topic: `Ticket #${number} | owner:${interaction.user.id} | type:${topic}`,
         permissionOverwrites: [
           { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
@@ -228,8 +247,23 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     if (!interaction.isChatInputCommand()) return;
-    const standaloneCommands = ["close", "add", "remove"];
+    const standaloneCommands = ["close", "add", "remove", "setup"];
     if (interaction.commandName !== "ticket" && !standaloneCommands.includes(interaction.commandName)) return;
+
+    if (interaction.commandName === "setup") {
+      const config = await getGuild(interaction.guildId);
+      if (!config) {
+        return interaction.reply({ content: "Run /ticket setup first to configure the staff role and panel.", ephemeral: true });
+      }
+      const ticketType = interaction.options.getString("ticket_type", true);
+      const category = interaction.options.getChannel("category", true);
+      await setGuild(interaction.guildId, {
+        ...config,
+        categoryIds: { ...(config.categoryIds || {}), [ticketType]: category.id },
+      });
+      return interaction.reply({ content: `New **${ticketType}** tickets will be created in ${category}.`, ephemeral: true });
+    }
+
     const subcommand = interaction.commandName === "ticket"
       ? interaction.options.getSubcommand()
       : interaction.commandName;
