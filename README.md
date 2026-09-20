@@ -20,14 +20,14 @@ A self-hosted Discord ticket system inspired by polished support bots: a dropdow
 4. In the [Discord Developer Portal](https://discord.com/developers/applications), create a bot, enable the **Message Content Intent**, and invite it with the `bot` and `applications.commands` scopes.
 5. Give the bot a role above the roles it must manage, with **Manage Channels**, **View Channels**, **Send Messages**, **Read Message History**, and **Manage Roles** permissions.
 6. Run `npm start`.
-7. In Discord, run `/ticket setup`, select your staff role, ticket category, panel channel, and optionally a private transcript channel.
+7. In Discord, run `/ticket setup`, select your staff role, default ticket category, panel channel, and optionally a private transcript channel.\n8. To send each ticket type to a different category, run `/setup` and choose the ticket type and target category. Repeat for Support, Report, Billing, and Miscellaneous.
 
 For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwise, global slash commands can take up to an hour to appear.
 
 ## Commands
 
 - `/ticket setup` — configure the system and publish a panel
-- `/ticket panel` — publish another panel
+- `/ticket panel` — publish another panel\n- `/setup` — select a category for one ticket type (Support, Report, Billing, or Miscellaneous)
 - `/close` — close the current ticket
 - `/add` and `/remove` — manage participants (staff)
 - `/ticket transcript` — download the current ticket transcript
