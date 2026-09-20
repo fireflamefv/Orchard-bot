@@ -40,6 +40,16 @@ async function getOpenTicket(guildId, ownerId) {
   ) || null;
 }
 
+async function nextTicketNumber(guildId, ticketType) {
+  const data = await readData();
+  const guild = data.guilds[guildId] || {};
+  guild.ticketCounters ||= {};
+  guild.ticketCounters[ticketType] = Number(guild.ticketCounters[ticketType] || 0) + 1;
+  data.guilds[guildId] = guild;
+  await save(data);
+  return guild.ticketCounters[ticketType];
+}
+
 async function saveTicket(ticket) {
   const data = await readData();
   data.tickets[ticket.channelId] = ticket;
@@ -61,4 +71,4 @@ async function closeTicket(channelId) {
   return data.tickets[channelId];
 }
 
-module.exports = { getGuild, setGuild, getOpenTicket, saveTicket, getTicket, closeTicket };
+module.exports = { getGuild, setGuild, getOpenTicket, nextTicketNumber, saveTicket, getTicket, closeTicket };
