@@ -1,6 +1,6 @@
 const {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
-  ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+  PermissionFlagsBits, StringSelectMenuBuilder,
 } = require("discord.js");
 const { getGuild, getOpenApplication, saveApplication, getApplication, updateApplication } = require("./store");
 
@@ -70,7 +70,7 @@ function applicationQuestionMessage(application, form, index) {
     `${index + 1}/${form.questions.length}. ${question.label}`, "",
     question.type === "choice"
       ? "To answer this question please select an option from the dropdown below."
-      : "To answer this question please click the button below.",
+      : "To answer this question please reply to this DM with your answer.",
   ].join("\n"));
   if (question.type === "choice") {
     return { embeds: [embed], components: [new ActionRowBuilder().addComponents(
@@ -80,19 +80,17 @@ function applicationQuestionMessage(application, form, index) {
         .addOptions(question.options.map(option => ({ label: option, value: option.toLowerCase() }))),
     )] };
   }
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`application:answer:${application.id}:${index}`).setLabel("Answer question").setStyle(ButtonStyle.Primary),
-  )] };
+  return { embeds: [embed], components: [] };
 }
 
-function buildApplicationAnswerModal(application, form, index) {
-  const question = form.questions[index];
-  return new ModalBuilder().setCustomId(`application:question:${application.id}:${index}`).setTitle(form.name.slice(0, 45)).addComponents(
-    new ActionRowBuilder().addComponents(
-      new TextInputBuilder().setCustomId("answer").setLabel("Your answer").setStyle(TextInputStyle.Paragraph)
-        .setPlaceholder((question.placeholder || "Your answer").slice(0, 100)).setRequired(true).setMaxLength(1000),
-    ),
-  );
+async function sendApplicationQuestion(user, application, form, index) {
+  const message = await user.send(applicationQuestionMessage(application, form, index));
+  await updateApplication(application.id, {
+    currentQuestionIndex: index,
+    dmChannelId: message.channel.id,
+    dmMessageId: message.id,
+  });
+  return message;
 }
 
 function applicationReviewMessage(application, form) {
@@ -122,7 +120,7 @@ function applicationReviewMessage(application, form) {
   ].join("\n");
   if (length + details.length + 20 > 5000 && fields.length) {
     embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields));
-    fields = [];
+    fields = []; length = 0;
   }
   fields.push({ name: "Submission Details", value: details, inline: false });
   if (fields.length) embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields));
@@ -146,15 +144,58 @@ function buildDecisionMessage(application, form, accepted, reviewerId, reason = 
   ].filter(Boolean).join("\n")).setTimestamp()], components: [] };
 }
 
-function buildApplicationModal(type, form) { return buildApplicationAnswerModal({ id: `new-${Date.now().toString(36)}` }, form, 0); }
+function buildApplicationModal(type, form) { return null; }
 function canReviewApplication(member, config) {
   return Boolean(member?.permissions?.has(PermissionFlagsBits.ManageChannels) || member?.roles?.cache?.has(config?.staffRoleId));
 }
 
-async function handleApplicationInteraction(interaction) {
-  if (!interaction.guildId) return false;
+async function completeApplication(interaction, application, form) {
+  const guild = interaction.client.guilds.cache.get(application.guildId)
+    || await interaction.client.guilds.fetch(application.guildId).catch(() => null);
+  const config = await getGuild(application.guildId);
+  const reviewChannel = await guild?.channels.fetch(config?.applicationReviewChannelId).catch(() => null);
+  if (!reviewChannel?.isTextBased()) {
+    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+      await interaction.reply({ content: "The configured application review channel could not be found." }).catch(() => {});
+    }
+    return false;
+  }
 
+  const reviewMessage = await reviewChannel.send(applicationReviewMessage(application, form));
+  const saved = await updateApplication(application.id, {
+    reviewChannelId: reviewChannel.id,
+    reviewMessageId: reviewMessage.id,
+    completedAt: new Date().toISOString(),
+    currentQuestionIndex: null,
+  });
+  const confirmation = `Your **${form.name}** has been submitted. Your application ID is **${saved.id}**.`;
+  if (interaction.isMessageComponent()) {
+    await interaction.update({ content: confirmation, embeds: [], components: [] }).catch(async () => {
+      await interaction.followUp({ content: confirmation }).catch(() => {});
+    });
+  } else if (interaction.isRepliable()) {
+    if (interaction.deferred || interaction.replied) await interaction.followUp({ content: confirmation }).catch(() => {});
+    else await interaction.reply({ content: confirmation }).catch(() => {});
+  }
+  return true;
+}
+
+async function startApplicationDM(interaction, application, form) {
+  try {
+    await sendApplicationQuestion(interaction.user, application, form, 0);
+    await interaction.reply({ content: `Your application has started. I've sent the questions to your DMs. Please answer them there.`, ephemeral: true });
+    return true;
+  } catch (error) {
+    await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString() });
+    console.error("Unable to start application DM:", error);
+    await interaction.reply({ content: "I couldn't send you a DM. Please enable DMs from server members and try again.", ephemeral: true });
+    return false;
+  }
+}
+
+async function handleApplicationInteraction(interaction) {
   if (interaction.isStringSelectMenu() && interaction.customId === "application:create") {
+    if (!interaction.guildId) return false;
     const config = await getGuild(interaction.guildId);
     if (!config?.applicationReviewChannelId) {
       await interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true }); return true;
@@ -168,44 +209,11 @@ async function handleApplicationInteraction(interaction) {
       id: "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4),
       guildId: interaction.guildId, userId: interaction.user.id, username: interaction.user.username,
       avatarUrl: interaction.user.displayAvatarURL({ extension: "png", size: 128 }), type, status: "pending",
-      createdAt: new Date().toISOString(), answers: [],
+      createdAt: new Date().toISOString(), answers: [], currentQuestionIndex: 0,
     };
     await saveApplication(application);
-    await interaction.reply({ ...applicationQuestionMessage(application, form, 0), ephemeral: true });
+    await startApplicationDM(interaction, application, form);
     return true;
-  }
-
-  if (interaction.isButton() && interaction.customId.startsWith("application:answer:")) {
-    const [, , applicationId, indexText] = interaction.customId.split(":");
-    const index = Number(indexText);
-    const application = await getApplication(applicationId);
-    if (!application || application.userId !== interaction.user.id || application.status !== "pending") {
-      await interaction.reply({ content: "That application is no longer available.", ephemeral: true }); return true;
-    }
-    const form = getApplicationForm(await getGuild(interaction.guildId), application.type);
-    if (!form?.questions[index]) { await interaction.reply({ content: "That application question is unavailable.", ephemeral: true }); return true; }
-    await interaction.showModal(buildApplicationAnswerModal(application, form, index));
-    return true;
-  }
-
-  if (interaction.isModalSubmit() && interaction.customId.startsWith("application:question:")) {
-    const [, , applicationId, indexText] = interaction.customId.split(":");
-    const index = Number(indexText);
-    const application = await getApplication(applicationId);
-    if (!application || application.userId !== interaction.user.id || application.status !== "pending") {
-      await interaction.reply({ content: "That application is no longer available.", ephemeral: true }); return true;
-    }
-    const form = getApplicationForm(await getGuild(interaction.guildId), application.type);
-    const question = form?.questions[index];
-    if (!question) { await interaction.reply({ content: "That application question is unavailable.", ephemeral: true }); return true; }
-    const answers = [...(application.answers || [])];
-    answers[index] = { question: question.label, value: interaction.fields.getTextInputValue("answer") };
-    const updated = await updateApplication(application.id, { answers });
-    const nextIndex = index + 1;
-    if (nextIndex < form.questions.length) {
-      await interaction.reply({ ...applicationQuestionMessage(updated, form, nextIndex), ephemeral: true }); return true;
-    }
-    return submitCompletedApplication(interaction, updated, form, false);
   }
 
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith("application:choice:")) {
@@ -213,22 +221,35 @@ async function handleApplicationInteraction(interaction) {
     const index = Number(indexText);
     const application = await getApplication(applicationId);
     if (!application || application.userId !== interaction.user.id || application.status !== "pending") {
-      await interaction.reply({ content: "That application is no longer available.", ephemeral: true }); return true;
+      await interaction.reply({ content: "That application is no longer available." }).catch(() => {}); return true;
     }
-    const form = getApplicationForm(await getGuild(interaction.guildId), application.type);
+    if (application.dmChannelId && interaction.channelId !== application.dmChannelId) {
+      await interaction.reply({ content: "That application question is no longer active." }).catch(() => {}); return true;
+    }
+    if (application.currentQuestionIndex !== index) {
+      await interaction.reply({ content: "Please answer the current application question first." }).catch(() => {}); return true;
+    }
+    const form = getApplicationForm(await getGuild(application.guildId), application.type);
     const question = form?.questions[index];
-    if (!question || question.type !== "choice") { await interaction.reply({ content: "That application question is unavailable.", ephemeral: true }); return true; }
+    if (!question || question.type !== "choice") { await interaction.reply({ content: "That application question is unavailable." }).catch(() => {}); return true; }
     const answers = [...(application.answers || [])];
     answers[index] = { question: question.label, value: interaction.values[0] === "yes" ? "Yes" : "No" };
     const updated = await updateApplication(application.id, { answers });
     const nextIndex = index + 1;
     if (nextIndex < form.questions.length) {
-      await interaction.update(applicationQuestionMessage(updated, form, nextIndex)); return true;
+      try {
+        await interaction.update({ content: "", embeds: applicationQuestionMessage(updated, form, nextIndex).embeds, components: applicationQuestionMessage(updated, form, nextIndex).components });
+        await updateApplication(application.id, { currentQuestionIndex: nextIndex });
+      } catch (error) {
+        console.error("Unable to send next application question:", error);
+      }
+      return true;
     }
-    return submitCompletedApplication(interaction, updated, form, true);
+    return completeApplication(interaction, updated, form);
   }
 
   if (interaction.isButton() && interaction.customId.startsWith("application:")) {
+    if (!interaction.guildId) return false;
     const [, action, applicationId] = interaction.customId.split(":");
     if (!["accept", "deny"].includes(action)) return false;
     const config = await getGuild(interaction.guildId);
@@ -250,21 +271,56 @@ async function handleApplicationInteraction(interaction) {
     if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
     return true;
   }
+
   return false;
 }
 
-async function submitCompletedApplication(interaction, application, form, updateExisting) {
-  const config = await getGuild(interaction.guildId);
-  const reviewChannel = await interaction.guild.channels.fetch(config?.applicationReviewChannelId).catch(() => null);
-  if (!reviewChannel?.isTextBased()) {
-    await interaction.reply({ content: "The configured application review channel could not be found.", ephemeral: true }); return true;
+async function handleApplicationMessage(message) {
+  if (!message || message.author?.bot || message.guildId || !message.channel?.isDMBased()) return false;
+
+  const applications = await getOpenApplicationsForDM(message.author.id, message.channel.id);
+  const application = applications[0];
+  if (!application) return false;
+
+  const form = getApplicationForm(await getGuild(application.guildId), application.type);
+  const index = Number(application.currentQuestionIndex);
+  const question = form?.questions[index];
+  if (!question || question.type !== "text") {
+    await message.reply("Please use the dropdown on the current application question to answer it.").catch(() => {});
+    return true;
   }
-  const reviewMessage = await reviewChannel.send(applicationReviewMessage(application, form));
-  const saved = await updateApplication(application.id, { reviewChannelId: reviewChannel.id, reviewMessageId: reviewMessage.id, completedAt: new Date().toISOString() });
-  const content = "Your **" + form.name + "** has been submitted. Your application ID is **" + saved.id + "**.";
-  if (updateExisting) await interaction.update({ content, embeds: [], components: [] });
-  else await interaction.reply({ content, ephemeral: true });
+  if (message.content.length > 1000) {
+    await message.reply("Your answer is too long. Please keep your answer under 1000 characters and send it again.").catch(() => {});
+    return true;
+  }
+  const value = message.content.trim();
+  if (!value) {
+    await message.reply("Please provide an answer before continuing.").catch(() => {});
+    return true;
+  }
+
+  const answers = [...(application.answers || [])];
+  answers[index] = { question: question.label, value };
+  const updated = await updateApplication(application.id, { answers });
+  const nextIndex = index + 1;
+  if (nextIndex < form.questions.length) {
+    try {
+      await sendApplicationQuestion(message.author, updated, form, nextIndex);
+      await message.reply(`Answer received. Moving to question ${nextIndex + 1}/${form.questions.length}.`).catch(() => {});
+    } catch (error) {
+      console.error("Unable to send next application DM:", error);
+      await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {});
+    }
+    return true;
+  }
+
+  await completeApplication(message, updated, form);
   return true;
+}
+
+async function getOpenApplicationsForDM(userId, dmChannelId) {
+  const { getOpenApplicationsByUser } = require("./store");
+  return getOpenApplicationsByUser(userId, dmChannelId);
 }
 
 module.exports = {
@@ -277,4 +333,5 @@ module.exports = {
   buildApplicationModal,
   canReviewApplication,
   handleApplicationInteraction,
+  handleApplicationMessage,
 };
