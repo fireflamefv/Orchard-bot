@@ -117,7 +117,7 @@ async function handleApplicationInteraction(interaction) {
     const answers = [...(application.answers || [])]; answers[index] = { question: question.label, value: interaction.values[0] === "yes" ? "Yes" : "No" };
     const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
     if (nextIndex < form.questions.length) {
-      try { await sendApplicationQuestion(interaction.user, updated, form, nextIndex); await interaction.update({ content: "Answer received.", embeds: [], components: [] }); }
+      try { await interaction.deferUpdate(); await sendApplicationQuestion(interaction.user, updated, form, nextIndex); }
       catch (error) { console.error("Unable to send next application question:", error); }
       return true;
     }
