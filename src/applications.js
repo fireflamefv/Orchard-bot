@@ -150,7 +150,7 @@ async function handleApplicationMessage(message) {
   const answers = [...(application.answers || [])]; answers[index] = { question: question.label, value };
   const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
   if (nextIndex < form.questions.length) {
-    try { await sendApplicationQuestion(message.author, updated, form, nextIndex); await message.reply(`Answer received. Moving to question ${nextIndex + 1}/${form.questions.length}.`).catch(() => {}); }
+    try { await sendApplicationQuestion(message.author, updated, form, nextIndex); }
     catch (error) { console.error("Unable to send next application DM:", error); await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {}); }
     return true;
   }
