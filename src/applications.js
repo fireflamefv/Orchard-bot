@@ -17,10 +17,10 @@ const DEFAULT_APPLICATIONS = {
       { id: "q7", label: "What skills would you say make you a good support staff?", type: "text", placeholder: "Tell us about your relevant skills." },
       { id: "q8", label: "What is your greatest strength?", type: "text", placeholder: "Describe your greatest strength." },
       { id: "q9", label: "What is your greatest weakness?", type: "text", placeholder: "Describe your greatest weakness." },
-      { id: "q10", label: "Can you promise to be active and handle all tickets professionally and with composure?", type: "choice", options: ["Yes", "No"] },
-      { id: "q11", label: "Did you use AI? AI is strictly prohibited and will result in an blacklist from all Orchard products.", type: "choice", options: ["Yes", "No"] },
-      { id: "q12", label: "Did you lie in this application?", type: "choice", options: ["Yes", "No"] },
-      { id: "q13", label: "Would you also like to be a chat moderator?", type: "choice", options: ["Yes", "No"] },
+      { id: "q10", label: "Can you promise to be active and handle all tickets professionally and with composure?", type: "choice", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }] },
+      { id: "q11", label: "Did you use AI? AI is strictly prohibited and will result in an blacklist from all Orchard products.", type: "choice", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }] },
+      { id: "q12", label: "Did you lie in this application?", type: "choice", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }] },
+      { id: "q13", label: "Would you also like to be a chat moderator?", type: "choice", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }] },
     ],
   },
   media: {
@@ -45,7 +45,7 @@ function applicationPanel(config) {
 function applicationQuestionMessage(application, form, index) {
   const question = form.questions[index];
   const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription([`${index + 1}/${form.questions.length}. ${question.label}`, "", question.type === "choice" ? "To answer this question please select an option from the dropdown below." : "To answer this question please reply to this DM with your answer."].join("\n"));
-  if (question.type === "choice") return { embeds: [embed], components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`application:choice:${application.id}:${index}`).setPlaceholder("Select an option...").addOptions(question.options.map(option => ({ label: option, value: option.toLowerCase() }))))] };
+  if (question.type === "choice") return { embeds: [embed], components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`application:choice:${application.id}:${index}`).setPlaceholder("Select an option...").addOptions(question.options.map(option => typeof option === "string" ? { label: option, value: option.toLowerCase() } : option)))] };
   return { embeds: [embed], components: [] };
 }
 async function sendApplicationQuestion(user, application, form, index) {
