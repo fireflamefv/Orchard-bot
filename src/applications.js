@@ -87,7 +87,7 @@ async function completeApplication(source, application, form) {
   }
   const reviewMessage = await reviewChannel.send(applicationReviewMessage(application, form));
   const saved = await updateApplication(application.id, { reviewChannelId: reviewChannel.id, reviewMessageId: reviewMessage.id, completedAt: new Date().toISOString(), currentQuestionIndex: null });
-  const confirmation = `Your **${form.name}** has been submitted. Your application ID is **${saved.id}**.`;
+  const confirmation = `Your **${form.name}** has been submitted.`;
   if (source.isMessageComponent?.()) await source.update({ content: confirmation, embeds: [], components: [] }).catch(async () => source.followUp({ content: confirmation }).catch(() => {}));
   else if (source.reply) await source.reply(confirmation).catch(() => {});
   return true;
@@ -117,7 +117,7 @@ async function handleApplicationInteraction(interaction) {
     const answers = [...(application.answers || [])]; answers[index] = { question: question.label, value: interaction.values[0] === "yes" ? "Yes" : "No" };
     const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
     if (nextIndex < form.questions.length) {
-      try { const next = applicationQuestionMessage(updated, form, nextIndex); await interaction.update({ content: "", embeds: next.embeds, components: next.components }); await updateApplication(application.id, { currentQuestionIndex: nextIndex }); }
+      try { await interaction.deferUpdate(); await sendApplicationQuestion(interaction.user, updated, form, nextIndex); }
       catch (error) { console.error("Unable to send next application question:", error); }
       return true;
     }
@@ -150,7 +150,7 @@ async function handleApplicationMessage(message) {
   const answers = [...(application.answers || [])]; answers[index] = { question: question.label, value };
   const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
   if (nextIndex < form.questions.length) {
-    try { await sendApplicationQuestion(message.author, updated, form, nextIndex); await message.reply(`Answer received. Moving to question ${nextIndex + 1}/${form.questions.length}.`).catch(() => {}); }
+    try { await sendApplicationQuestion(message.author, updated, form, nextIndex); }
     catch (error) { console.error("Unable to send next application DM:", error); await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {}); }
     return true;
   }
