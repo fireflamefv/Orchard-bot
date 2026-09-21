@@ -61,7 +61,7 @@ function applicationReviewMessage(application, form) {
     if (fields.length && length + fieldLength > 5000) { embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields)); fields = []; length = 0; }
     fields.push(field); length += fieldLength;
   }
-  const submittedAt = new Date(application.createdAt), joinedAt = application.joinedAt ? new Date(application.joinedAt) : null;
+  const submittedAt = new Date(application.completedAt || application.createdAt), joinedAt = application.joinedAt ? new Date(application.joinedAt) : null;
   const joinedText = joinedAt && !Number.isNaN(joinedAt.getTime()) ? `<t:${Math.floor(joinedAt.getTime() / 1000)}:R>` : "Unknown";
   const details = [`User ID: ${application.userId}`, `Username: ${application.username || `<@${application.userId}>`}`, `Duration: ${application.duration || "0s"}`, `Joined guild: ${joinedText}`, `Submitted: <t:${Math.floor(submittedAt.getTime() / 1000)}:R>`].join("\n");
   if (length + details.length + 20 > 5000 && fields.length) { embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields)); fields = []; }
