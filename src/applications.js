@@ -87,7 +87,7 @@ async function completeApplication(source, application, form) {
   }
   const reviewMessage = await reviewChannel.send(applicationReviewMessage(application, form));
   const saved = await updateApplication(application.id, { reviewChannelId: reviewChannel.id, reviewMessageId: reviewMessage.id, completedAt: new Date().toISOString(), currentQuestionIndex: null });
-  const confirmation = `Your **${form.name}** has been submitted. Your application ID is **${saved.id}**.`;
+  const confirmation = `Your **${form.name}** has been submitted.`;
   if (source.isMessageComponent?.()) await source.update({ content: confirmation, embeds: [], components: [] }).catch(async () => source.followUp({ content: confirmation }).catch(() => {}));
   else if (source.reply) await source.reply(confirmation).catch(() => {});
   return true;
