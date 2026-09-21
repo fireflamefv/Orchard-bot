@@ -2,7 +2,7 @@ const {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
   PermissionFlagsBits, StringSelectMenuBuilder,
 } = require("discord.js");
-const { getGuild, getOpenApplication, saveApplication, getApplication, updateApplication, getOpenApplicationsByUser } = require("./store");
+const { getGuild, saveApplication, getApplication, updateApplication, getOpenApplicationsByUser } = require("./store");
 
 const DEFAULT_APPLICATIONS = {
   staff: {
@@ -40,7 +40,7 @@ function getApplications(config) { return config?.applications || DEFAULT_APPLIC
 function getApplicationForm(config, type) { return getApplications(config)[type] || null; }
 function applicationPanel(config) {
   const options = Object.entries(getApplications(config)).slice(0, 25).map(([value, form]) => ({ label: form.name.slice(0, 100), value, description: (form.description || "Submit an application.").slice(0, 100), emoji: form.emoji || "📝" }));
-  return { embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Applications").setDescription(["**Want to apply for a position?**", "", "Select an application below and complete the form.", "", "Please answer every question honestly and provide enough detail for staff to review your application.", "", "**Do not use AI.**", "**Do not open troll applications.**", "", "You can only have one application under review at a time."].join("\n")).setFooter({ text: "Orchard Applications" })], components: options.length ? [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("application:create").setPlaceholder("Select an application").addOptions(options))] : [] };
+  return { embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Applications").setDescription(["**Want to apply for a position?**", "", "Select an application below and complete the form.", "", "Please answer every question honestly and provide enough detail for staff to review your application.", "", "**Do not use AI.**", "**Do not open troll applications.**"].join("\n")).setFooter({ text: "Orchard Applications" })], components: options.length ? [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("application:create").setPlaceholder("Select an application").addOptions(options))] : [] };
 }
 function applicationQuestionMessage(application, form, index) {
   const question = form.questions[index];
@@ -103,7 +103,6 @@ async function handleApplicationInteraction(interaction) {
     if (!interaction.guildId) return false;
     const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId) { await interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true }); return true; }
     const type = interaction.values[0], form = getApplicationForm(config, type); if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; }
-    const existing = await getOpenApplication(interaction.guildId, interaction.user.id); if (existing) { await interaction.reply({ content: "You already have an application under review: **" + existing.id + "**.", ephemeral: true }); return true; }
     const application = { id: "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4), guildId: interaction.guildId, userId: interaction.user.id, username: interaction.user.username, avatarUrl: interaction.user.displayAvatarURL({ extension: "png", size: 128 }), type, status: "pending", createdAt: new Date().toISOString(), answers: [], currentQuestionIndex: 0 };
     await saveApplication(application); await startApplicationDM(interaction, application, form); return true;
   }
