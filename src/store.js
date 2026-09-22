@@ -8,7 +8,7 @@ async function readData() {
   try {
     return JSON.parse(await fs.readFile(dataFile, "utf8"));
   } catch (error) {
-    if (error.code === "ENOENT") return { guilds: {}, tickets: {} };
+    if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {} };
     throw error;
   }
 }
@@ -55,7 +55,7 @@ async function nextTicketNumber(guildId, ticketType) {
 
 async function saveTicket(ticket) {
   const data = await readData();
-  data.tickets[ticket.channelId] = ticket;
+  data.tickets[channelId = ticket.channelId] = ticket;
   await save(data);
   return ticket;
 }
@@ -79,6 +79,11 @@ async function getOpenApplicationsByUser(userId, dmChannelId = null) {
       && application.status === "pending"
       && (!dmChannelId || application.dmChannelId === dmChannelId)
   );
+}
+
+async function getPendingApplications() {
+  const data = await readData();
+  return Object.values(data.applications || {}).filter(application => application.status === "pending");
 }
 
 async function saveApplication(application) {
@@ -121,6 +126,7 @@ module.exports = {
   closeTicket,
   getOpenApplication,
   getOpenApplicationsByUser,
+  getPendingApplications,
   saveApplication,
   getApplication,
   updateApplication,
