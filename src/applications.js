@@ -15,7 +15,7 @@ const DEFAULT_APPLICATIONS = {
   staff: {
     name: "Support Staff Application", description: "Apply to join the Orchard staff team.", emoji: "🛡️",
     questions: [
-      { id: "q1", label: "How old are you? Do not lie.", type: "text", placeholder: "Enter your age." },
+      { id: "q1", label: "How old are you? Do not lie.", type: "choice", options: ["10-12", "13-14", "15-16", "17-18", "19+"] },
       { id: "q2", label: "Do you, at the time of applying, have a functioning microphone?", type: "choice", options: ["Yes", "No"] },
       { id: "q3", label: "Will you be able to speak using that microphone to verify your age?", type: "choice", options: ["Yes", "No"] },
       { id: "q4", label: "How much experience do you have with Orchard Client?", type: "text", placeholder: "Describe your experience with Orchard Client." },
@@ -392,7 +392,9 @@ async function handleApplicationInteraction(interaction) {
       return true;
     }
     const answers = [...(application.answers || [])];
-    answers[index] = { question: question.label, value: interaction.values[0] === "yes" ? "Yes" : "No" };
+    const selectedValue = interaction.values[0];
+    const selectedOption = question.options?.find(option => (typeof option === "string" ? option.toLowerCase() : option.value) === selectedValue);
+    answers[index] = { question: question.label, value: typeof selectedOption === "string" ? selectedOption : (selectedOption?.label || selectedValue) };
     const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
     if (nextIndex < form.questions.length) {
       try {
