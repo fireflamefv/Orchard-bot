@@ -469,6 +469,24 @@ async function handleApplicationInteraction(interaction) {
       return true;
     }
     const form = getApplicationForm(config, application.type) || { name: application.type }, accepted = action === "accept";
+
+    // When a staff application is accepted, give the member the staff role configured by /application setup.
+    if (accepted) {
+      const guild = interaction.guild;
+      const applicantMember = await guild.members.fetch(application.userId).catch(() => null);
+      if (!applicantMember) {
+        await interaction.reply({ content: "I could not find the applicant in this server, so the application was not accepted.", ephemeral: true });
+        return true;
+      }
+      try {
+        await applicantMember.roles.add(config.staffRoleId, "Staff application accepted");
+      } catch (error) {
+        console.error("Unable to assign the configured staff role:", error);
+        await interaction.reply({ content: "I could not give the configured staff role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the staff role.", ephemeral: true });
+        return true;
+      }
+    }
+
     clearApplicationTimeout(application.id);
     const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString() });
     await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id));
