@@ -387,7 +387,6 @@ async function handleApplicationInteraction(interaction) {
     }
     if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) {
       await timeoutApplication(interaction.client, application.id);
-      await interaction.reply({ content: "Your application has timed out and was automatically cancelled." }).catch(() => {});
       return true;
     }
     if (application.dmChannelId && interaction.channelId !== application.dmChannelId) {
