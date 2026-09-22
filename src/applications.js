@@ -67,8 +67,7 @@ function applicationPanel(config) {
 
 function applicationStartMessage(application, form) {
   const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription([
-    "Are you sure you want to apply?",
-    "",
+    "Are you sure you want to apply?", "",
     "Once you start the application I will send you a series of questions. You will have 3 hours to complete the application. If you do not complete the application in time, you will have to restart. If you wish to stop the application feel free to click the cancel button at any time.",
   ].join("\n"));
   return {
@@ -83,8 +82,7 @@ function applicationStartMessage(application, form) {
 function applicationQuestionMessage(application, form, index) {
   const question = form.questions[index];
   const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription([
-    `${index + 1}/${form.questions.length}. ${question.label}`,
-    "",
+    `${index + 1}/${form.questions.length}. ${question.label}`, "",
     question.type === "choice" ? "To answer this question please select an option from the dropdown below." : "To answer this question please reply to this DM with your answer.",
   ].join("\n"));
   const cancelRow = new ActionRowBuilder().addComponents(
@@ -112,7 +110,7 @@ function clearApplicationTimeout(applicationId) {
 async function timeoutApplication(client, applicationId) {
   clearApplicationTimeout(applicationId);
   const application = await getApplication(applicationId);
-  if (!application || application.status !== "pending" || !application.startedAt) return;
+  if (!application || application.status !== "pending" || !application.startedAt || application.completedAt) return;
 
   const startedAt = Date.parse(application.startedAt);
   if (Number.isNaN(startedAt)) return;
@@ -122,7 +120,11 @@ async function timeoutApplication(client, applicationId) {
     return;
   }
 
-  await updateApplication(application.id, {
+  // Re-check immediately before cancelling so a submission that completed at the timeout boundary cannot be cancelled.
+  const latestApplication = await getApplication(applicationId);
+  if (!latestApplication || latestApplication.status !== "pending" || latestApplication.completedAt) return;
+
+  await updateApplication(latestApplication.id, {
     status: "cancelled",
     timedOutAt: new Date().toISOString(),
     currentQuestionIndex: null,
@@ -134,13 +136,13 @@ async function timeoutApplication(client, applicationId) {
     .setDescription("Your application timed out because it was not submitted within 3 hours. Your application has been automatically cancelled. You can start a new application from the application panel when you are ready.");
 
   try {
-    const channel = application.dmChannelId
-      ? await client.channels.fetch(application.dmChannelId)
+    const channel = latestApplication.dmChannelId
+      ? await client.channels.fetch(latestApplication.dmChannelId)
       : null;
     if (channel?.isTextBased()) {
       await channel.send({ embeds: [timeoutEmbed] });
-      if (application.dmMessageId) {
-        const message = await channel.messages.fetch(application.dmMessageId).catch(() => null);
+      if (latestApplication.dmMessageId) {
+        const message = await channel.messages.fetch(latestApplication.dmMessageId).catch(() => null);
         await message?.edit({ embeds: [timeoutEmbed], components: [] }).catch(() => {});
       }
     }
@@ -151,7 +153,7 @@ async function timeoutApplication(client, applicationId) {
 
 function scheduleApplicationTimeout(client, application) {
   clearApplicationTimeout(application.id);
-  if (application.status !== "pending" || !application.startedAt) return;
+  if (application.status !== "pending" || !application.startedAt || application.completedAt) return;
   const startedAt = Date.parse(application.startedAt);
   if (Number.isNaN(startedAt)) return;
   const remaining = startedAt + APPLICATION_TIMEOUT_MS - Date.now();
@@ -284,13 +286,19 @@ async function completeApplication(source, application, form) {
   }
   const completedAt = new Date().toISOString();
   const duration = application.startedAt ? formatDuration(Date.parse(completedAt) - Date.parse(application.startedAt)) : "0s";
+
+  // Persist completion before sending the review message so the timeout worker can never cancel a submitted application.
+  const markedComplete = await updateApplication(application.id, {
+    completedAt,
+    duration,
+    currentQuestionIndex: null,
+  });
+  if (!markedComplete) return false;
+
   const reviewMessage = await reviewChannel.send(applicationReviewMessage({ ...application, completedAt, duration }, form));
   const saved = await updateApplication(application.id, {
     reviewChannelId: reviewChannel.id,
     reviewMessageId: reviewMessage.id,
-    completedAt,
-    duration,
-    currentQuestionIndex: null,
   });
   const confirmation = `Your **${form.name}** has been submitted.`;
   if (source.isMessageComponent?.()) await source.update({ content: confirmation, embeds: [], components: [] }).catch(async () => source.followUp({ content: confirmation }).catch(() => {}));
@@ -371,6 +379,10 @@ async function handleApplicationInteraction(interaction) {
     const [, , applicationId, indexText] = interaction.customId.split(":"), index = Number(indexText), application = await getApplication(applicationId);
     if (!application || application.userId !== interaction.user.id || application.status !== "pending") {
       await interaction.reply({ content: "That application is no longer available." }).catch(() => {});
+      return true;
+    }
+    if (application.completedAt) {
+      await interaction.reply({ content: "That application has already been submitted." }).catch(() => {});
       return true;
     }
     if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) {
@@ -461,7 +473,7 @@ async function handleApplicationInteraction(interaction) {
     const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString() });
     await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id));
     const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-    if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
+    if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\\n\\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
     return true;
   }
   return false;
@@ -472,6 +484,7 @@ async function handleApplicationMessage(message) {
   await initializeApplicationTimeouts(message.client);
   const applications = await getOpenApplicationsByUser(message.author.id, message.channel.id), application = applications[0];
   if (!application) return false;
+  if (application.completedAt) return false;
   if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) {
     await timeoutApplication(message.client, application.id);
     return true;
@@ -497,7 +510,7 @@ async function handleApplicationMessage(message) {
     try {
       await sendApplicationQuestion(message.author, updated, form, nextIndex);
     } catch (error) {
-      console.error("Unable to send next application DM:", error);
+      console.error("Unable to send next application question:", error);
       await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {});
     }
     return true;
