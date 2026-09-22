@@ -100,7 +100,13 @@ function buildCancellationConfirmation(applicationId) {
 async function cancelApplicationFromMessage(interaction, application) {
   await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString(), currentQuestionIndex: null });
   const cancelledEmbed = new EmbedBuilder().setColor(0xA435FF).setTitle("Application Cancelled").setDescription("Your application has been cancelled. You can start a new application from the application panel when you are ready.");
-  await interaction.message.edit({ embeds: [cancelledEmbed], components: [] }).catch(() => {});
+  try {
+    const channel = await interaction.client.channels.fetch(application.dmChannelId);
+    const message = await channel?.messages?.fetch(application.dmMessageId);
+    await message?.edit({ embeds: [cancelledEmbed], components: [] });
+  } catch (error) {
+    console.error("Unable to update cancelled application message:", error);
+  }
   await interaction.update({ content: "Your application has been cancelled.", components: [] }).catch(() => {});
 }
 
@@ -173,8 +179,14 @@ async function handleApplicationInteraction(interaction) {
       if (action === "start") {
         const form = getApplicationForm(await getGuild(application.guildId), application.type);
         if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; }
-        await interaction.deferUpdate();
-        await startApplicationDM(interaction, application, form).catch(error => console.error("Unable to start application:", error));
+        try {
+          await sendApplicationQuestion(interaction.user, application, form, 0);
+          await interaction.update({ content: "Your application has started. The first question has been sent below.", embeds: [], components: [] });
+        } catch (error) {
+          console.error("Unable to start application:", error);
+          await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString() });
+          await interaction.update({ content: "I couldn't start your application. Please make sure your DMs are enabled and try again.", embeds: [], components: [] }).catch(() => {});
+        }
         return true;
       }
 
