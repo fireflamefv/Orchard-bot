@@ -55,7 +55,7 @@ async function nextTicketNumber(guildId, ticketType) {
 
 async function saveTicket(ticket) {
   const data = await readData();
-  data.tickets[channelId = ticket.channelId] = ticket;
+  data.tickets[ticket.channelId] = ticket;
   await save(data);
   return ticket;
 }
