@@ -42,15 +42,26 @@ function applicationPanel(config) {
   const options = Object.entries(getApplications(config)).slice(0, 25).map(([value, form]) => ({ label: form.name.slice(0, 100), value, description: (form.description || "Submit an application.").slice(0, 100), emoji: form.emoji || "📝" }));
   return { embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Applications").setDescription(["**Want to apply for a position?**", "", "Select an application below and complete the form.", "", "Please answer every question honestly and provide enough detail for staff to review your application.", "", "**Do not use AI.**", "**Do not open troll applications.**"].join("\n")).setFooter({ text: "Orchard Applications" })], components: options.length ? [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("application:create").setPlaceholder("Select an application").addOptions(options))] : [] };
 }
+function applicationStartMessage(application, form) {
+  const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription(["Your application is ready to start.", "", "Please make sure you are ready to complete the application before continuing.", "", "Click **Start Application** to begin receiving the questions in this DM.", "", "**Do not use AI.**", "**Do not open troll applications.**"].join("\n"));
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`application:start:${application.id}`).setLabel("Start Application").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`application:cancel:${application.id}`).setLabel("Cancel").setStyle(ButtonStyle.Danger),
+    )],
+  };
+}
 function applicationQuestionMessage(application, form, index) {
   const question = form.questions[index];
   const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription([`${index + 1}/${form.questions.length}. ${question.label}`, "", question.type === "choice" ? "To answer this question please select an option from the dropdown below." : "To answer this question please reply to this DM with your answer."].join("\n"));
-  if (question.type === "choice") return { embeds: [embed], components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`application:choice:${application.id}:${index}`).setPlaceholder("Select an option...").addOptions(question.options.map(option => typeof option === "string" ? { label: option, value: option.toLowerCase() } : option)))] };
-  return { embeds: [embed], components: [] };
+  const cancelRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`application:cancel:${application.id}`).setLabel("Cancel").setStyle(ButtonStyle.Danger));
+  if (question.type === "choice") return { embeds: [embed], components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`application:choice:${application.id}:${index}`).setPlaceholder("Select an option...").addOptions(question.options.map(option => typeof option === "string" ? { label: option, value: option.toLowerCase() } : option))), cancelRow] };
+  return { embeds: [embed], components: [cancelRow] };
 }
 async function sendApplicationQuestion(user, application, form, index) {
   const message = await user.send(applicationQuestionMessage(application, form, index));
-  await updateApplication(application.id, { currentQuestionIndex: index, dmChannelId: message.channel.id, dmMessageId: message.id });
+  await updateApplication(application.id, { currentQuestionIndex: index, dmChannelId: message.channel.id, dmMessageId: message.id, startedAt: application.startedAt || new Date().toISOString() });
   return message;
 }
 function applicationReviewMessage(application, form) {
@@ -74,6 +85,24 @@ function applicationReviewMessage(application, form) {
 function buildDecisionMessage(application, form, accepted, reviewerId, reason = null) { return { embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle(`${form.name} • ${accepted ? "Accepted" : "Denied"}`).setDescription([`Applicant: <@${application.userId}>`, `Application ID: \`${application.id}\``, `Reviewed by: <@${reviewerId}>`, reason ? `Reason: ${reason}` : null].filter(Boolean).join("\n")).setTimestamp()], components: [] }; }
 function buildApplicationModal() { return null; }
 function canReviewApplication(member, config) { return Boolean(member?.permissions?.has(PermissionFlagsBits.ManageChannels) || member?.roles?.cache?.has(config?.staffRoleId)); }
+
+function buildCancellationConfirmation(applicationId) {
+  return {
+    content: "Are you sure you want to cancel this application? Your progress will be lost.",
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`application:cancel_confirm:${applicationId}`).setLabel("Yes, Cancel Application").setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`application:cancel_keep:${applicationId}`).setLabel("No, Keep Application").setStyle(ButtonStyle.Secondary),
+    )],
+    ephemeral: true,
+  };
+}
+
+async function cancelApplicationFromMessage(interaction, application) {
+  await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString(), currentQuestionIndex: null });
+  const cancelledEmbed = new EmbedBuilder().setColor(0xA435FF).setTitle("Application Cancelled").setDescription("Your application has been cancelled. You can start a new application from the application panel when you are ready.");
+  await interaction.message.edit({ embeds: [cancelledEmbed], components: [] }).catch(() => {});
+  await interaction.update({ content: "Your application has been cancelled.", components: [] }).catch(() => {});
+}
 
 async function completeApplication(source, application, form) {
   const client = source.client;
@@ -103,8 +132,18 @@ async function handleApplicationInteraction(interaction) {
     if (!interaction.guildId) return false;
     const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId) { await interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true }); return true; }
     const type = interaction.values[0], form = getApplicationForm(config, type); if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; }
-    const application = { id: "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4), guildId: interaction.guildId, userId: interaction.user.id, username: interaction.user.username, avatarUrl: interaction.user.displayAvatarURL({ extension: "png", size: 128 }), type, status: "pending", createdAt: new Date().toISOString(), answers: [], currentQuestionIndex: 0 };
-    await saveApplication(application); await startApplicationDM(interaction, application, form); return true;
+    const application = { id: "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4), guildId: interaction.guildId, userId: interaction.user.id, username: interaction.user.username, avatarUrl: interaction.user.displayAvatarURL({ extension: "png", size: 128 }), type, status: "pending", createdAt: new Date().toISOString(), answers: [], currentQuestionIndex: null };
+    await saveApplication(application);
+    try {
+      const dmMessage = await interaction.user.send(applicationStartMessage(application, form));
+      await updateApplication(application.id, { dmChannelId: dmMessage.channel.id, dmMessageId: dmMessage.id });
+      await interaction.reply({ content: "I've sent you a DM with the application start screen. Your application will not begin until you click **Start Application**.", ephemeral: true });
+    } catch (error) {
+      await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString() });
+      console.error("Unable to send application start DM:", error);
+      await interaction.reply({ content: "I couldn't send you a DM. Please enable DMs from server members and try again.", ephemeral: true });
+    }
+    return true;
   }
 
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith("application:choice:")) {
@@ -125,10 +164,38 @@ async function handleApplicationInteraction(interaction) {
   }
 
   if (interaction.isButton() && interaction.customId.startsWith("application:")) {
+    const [, action, applicationId] = interaction.customId.split(":");
+    const application = await getApplication(applicationId);
+
+    if (["start", "cancel", "cancel_confirm", "cancel_keep"].includes(action)) {
+      if (!application || application.userId !== interaction.user.id || application.status !== "pending") { await interaction.reply({ content: "That application is no longer available.", ephemeral: true }).catch(() => {}); return true; }
+
+      if (action === "start") {
+        const form = getApplicationForm(await getGuild(application.guildId), application.type);
+        if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; }
+        await interaction.deferUpdate();
+        await startApplicationDM(interaction, application, form).catch(error => console.error("Unable to start application:", error));
+        return true;
+      }
+
+      if (action === "cancel") {
+        await interaction.reply(buildCancellationConfirmation(application.id));
+        return true;
+      }
+
+      if (action === "cancel_keep") {
+        await interaction.update({ content: "Application cancellation cancelled. Your application is still active.", components: [] }).catch(() => {});
+        return true;
+      }
+
+      await cancelApplicationFromMessage(interaction, application);
+      return true;
+    }
+
     if (!interaction.guildId) return false;
-    const [, action, applicationId] = interaction.customId.split(":"); if (!["accept", "deny"].includes(action)) return false;
+    if (!["accept", "deny"].includes(action)) return false;
     const config = await getGuild(interaction.guildId); if (!config || !canReviewApplication(interaction.member, config)) { await interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true }); return true; }
-    const application = await getApplication(applicationId); if (!application || application.guildId !== interaction.guildId) { await interaction.reply({ content: "That application could not be found.", ephemeral: true }); return true; }
+    if (!application || application.guildId !== interaction.guildId) { await interaction.reply({ content: "That application could not be found.", ephemeral: true }); return true; }
     if (application.status !== "pending") { await interaction.reply({ content: "This application has already been **" + application.status + "**.", ephemeral: true }); return true; }
     const form = getApplicationForm(config, application.type) || { name: application.type }, accepted = action === "accept";
     const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString() });
