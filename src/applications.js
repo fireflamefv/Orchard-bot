@@ -15,7 +15,7 @@ const DEFAULT_APPLICATIONS = {
   staff: {
     name: "Support Staff Application", description: "Apply to join the Orchard staff team.", emoji: "🛡️",
     questions: [
-      { id: "q1", label: "How old are you? Do not lie.", type: "choice", options: ["10-12", "13-14", "15-16", "17-18", "19+"] },
+      { id: "q1", label: "How old are you? Do not lie.", type: "choice", options: [{ label: "10-12", value: "10-12" }, { label: "13-14", value: "13-14" }, { label: "15-16", value: "15-16" }, { label: "17-18", value: "17-18" }, { label: "19+", value: "19+" }] },
       { id: "q2", label: "Do you, at the time of applying, have a functioning microphone?", type: "choice", options: ["Yes", "No"] },
       { id: "q3", label: "Will you be able to speak using that microphone to verify your age?", type: "choice", options: ["Yes", "No"] },
       { id: "q4", label: "How much experience do you have with Orchard Client?", type: "text", placeholder: "Describe your experience with Orchard Client." },
@@ -43,7 +43,23 @@ const DEFAULT_APPLICATIONS = {
   },
 };
 
-function getApplications(config) { return config?.applications || DEFAULT_APPLICATIONS; }
+function getApplications(config) {
+  const applications = config?.applications || DEFAULT_APPLICATIONS;
+  if (applications.staff?.questions?.[0]) {
+    applications.staff.questions[0] = {
+      ...applications.staff.questions[0],
+      type: "choice",
+      options: [
+        { label: "10-12", value: "10-12" },
+        { label: "13-14", value: "13-14" },
+        { label: "15-16", value: "15-16" },
+        { label: "17-18", value: "17-18" },
+        { label: "19+", value: "19+" },
+      ],
+    };
+  }
+  return applications;
+}
 function getApplicationForm(config, type) { return getApplications(config)[type] || null; }
 
 function applicationPanel(config) {
@@ -111,34 +127,16 @@ async function timeoutApplication(client, applicationId) {
   clearApplicationTimeout(applicationId);
   const application = await getApplication(applicationId);
   if (!application || application.status !== "pending" || !application.startedAt || application.completedAt) return;
-
   const startedAt = Date.parse(application.startedAt);
   if (Number.isNaN(startedAt)) return;
   const remaining = startedAt + APPLICATION_TIMEOUT_MS - Date.now();
-  if (remaining > 0) {
-    scheduleApplicationTimeout(client, application);
-    return;
-  }
-
-  // Re-check immediately before cancelling so a submission that completed at the timeout boundary cannot be cancelled.
+  if (remaining > 0) { scheduleApplicationTimeout(client, application); return; }
   const latestApplication = await getApplication(applicationId);
   if (!latestApplication || latestApplication.status !== "pending" || latestApplication.completedAt) return;
-
-  await updateApplication(latestApplication.id, {
-    status: "cancelled",
-    timedOutAt: new Date().toISOString(),
-    currentQuestionIndex: null,
-  });
-
-  const timeoutEmbed = new EmbedBuilder()
-    .setColor(0xA435FF)
-    .setTitle("Application Timed Out")
-    .setDescription("Your application timed out because it was not submitted within 3 hours. Your application has been automatically cancelled. You can start a new application from the application panel when you are ready.");
-
+  await updateApplication(latestApplication.id, { status: "cancelled", timedOutAt: new Date().toISOString(), currentQuestionIndex: null });
+  const timeoutEmbed = new EmbedBuilder().setColor(0xA435FF).setTitle("Application Timed Out").setDescription("Your application timed out because it was not submitted within 3 hours. Your application has been automatically cancelled. You can start a new application from the application panel when you are ready.");
   try {
-    const channel = latestApplication.dmChannelId
-      ? await client.channels.fetch(latestApplication.dmChannelId)
-      : null;
+    const channel = latestApplication.dmChannelId ? await client.channels.fetch(latestApplication.dmChannelId) : null;
     if (channel?.isTextBased()) {
       await channel.send({ embeds: [timeoutEmbed] });
       if (latestApplication.dmMessageId) {
@@ -146,9 +144,7 @@ async function timeoutApplication(client, applicationId) {
         await message?.edit({ embeds: [timeoutEmbed], components: [] }).catch(() => {});
       }
     }
-  } catch (error) {
-    console.error("Unable to send application timeout message:", error);
-  }
+  } catch (error) { console.error("Unable to send application timeout message:", error); }
 }
 
 function scheduleApplicationTimeout(client, application) {
@@ -267,9 +263,7 @@ async function cancelApplicationFromMessage(interaction, application) {
     const channel = await interaction.client.channels.fetch(application.dmChannelId);
     const message = await channel?.messages?.fetch(application.dmMessageId);
     await message?.edit({ embeds: [cancelledEmbed], components: [] });
-  } catch (error) {
-    console.error("Unable to update cancelled application message:", error);
-  }
+  } catch (error) { console.error("Unable to update cancelled application message:", error); }
   await interaction.update({ content: "Your application has been cancelled.", components: [] }).catch(() => {});
 }
 
@@ -286,20 +280,10 @@ async function completeApplication(source, application, form) {
   }
   const completedAt = new Date().toISOString();
   const duration = application.startedAt ? formatDuration(Date.parse(completedAt) - Date.parse(application.startedAt)) : "0s";
-
-  // Persist completion before sending the review message so the timeout worker can never cancel a submitted application.
-  const markedComplete = await updateApplication(application.id, {
-    completedAt,
-    duration,
-    currentQuestionIndex: null,
-  });
+  const markedComplete = await updateApplication(application.id, { completedAt, duration, currentQuestionIndex: null });
   if (!markedComplete) return false;
-
   const reviewMessage = await reviewChannel.send(applicationReviewMessage({ ...application, completedAt, duration }, form));
-  const saved = await updateApplication(application.id, {
-    reviewChannelId: reviewChannel.id,
-    reviewMessageId: reviewMessage.id,
-  });
+  const saved = await updateApplication(application.id, { reviewChannelId: reviewChannel.id, reviewMessageId: reviewMessage.id });
   const confirmation = `Your **${form.name}** has been submitted.`;
   if (source.isMessageComponent?.()) await source.update({ content: confirmation, embeds: [], components: [] }).catch(async () => source.followUp({ content: confirmation }).catch(() => {}));
   else if (source.reply) await source.reply(confirmation).catch(() => {});
@@ -337,7 +321,6 @@ async function startApplicationDM(interaction, application, form) {
 
 async function handleApplicationInteraction(interaction) {
   await initializeApplicationTimeouts(interaction.client);
-
   if (interaction.isStringSelectMenu() && interaction.customId === "application:create") {
     if (!interaction.guildId) return false;
     const config = await getGuild(interaction.guildId);
@@ -346,21 +329,12 @@ async function handleApplicationInteraction(interaction) {
       return true;
     }
     const type = interaction.values[0], form = getApplicationForm(config, type);
-    if (!form) {
-      await interaction.reply({ content: "That application type is unavailable.", ephemeral: true });
-      return true;
-    }
+    if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; }
     const application = {
       id: "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4),
-      guildId: interaction.guildId,
-      userId: interaction.user.id,
-      username: interaction.user.username,
-      avatarUrl: interaction.user.displayAvatarURL({ extension: "png", size: 128 }),
-      type,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-      answers: [],
-      currentQuestionIndex: null,
+      guildId: interaction.guildId, userId: interaction.user.id, username: interaction.user.username,
+      avatarUrl: interaction.user.displayAvatarURL({ extension: "png", size: 128 }), type, status: "pending",
+      createdAt: new Date().toISOString(), answers: [], currentQuestionIndex: null,
     };
     await saveApplication(application);
     try {
@@ -374,118 +348,53 @@ async function handleApplicationInteraction(interaction) {
     }
     return true;
   }
-
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith("application:choice:")) {
     const [, , applicationId, indexText] = interaction.customId.split(":"), index = Number(indexText), application = await getApplication(applicationId);
-    if (!application || application.userId !== interaction.user.id || application.status !== "pending") {
-      await interaction.reply({ content: "That application is no longer available." }).catch(() => {});
-      return true;
-    }
-    if (application.completedAt) {
-      await interaction.reply({ content: "That application has already been submitted." }).catch(() => {});
-      return true;
-    }
-    if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) {
-      await timeoutApplication(interaction.client, application.id);
-      return true;
-    }
-    if (application.dmChannelId && interaction.channelId !== application.dmChannelId) {
-      await interaction.reply({ content: "That application question is no longer active." }).catch(() => {});
-      return true;
-    }
-    if (application.currentQuestionIndex !== index) {
-      await interaction.reply({ content: "Please answer the current application question first." }).catch(() => {});
-      return true;
-    }
+    if (!application || application.userId !== interaction.user.id || application.status !== "pending") { await interaction.reply({ content: "That application is no longer available." }).catch(() => {}); return true; }
+    if (application.completedAt) { await interaction.reply({ content: "That application has already been submitted." }).catch(() => {}); return true; }
+    if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) { await timeoutApplication(interaction.client, application.id); return true; }
+    if (application.dmChannelId && interaction.channelId !== application.dmChannelId) { await interaction.reply({ content: "That application question is no longer active." }).catch(() => {}); return true; }
+    if (application.currentQuestionIndex !== index) { await interaction.reply({ content: "Please answer the current application question first." }).catch(() => {}); return true; }
     const form = getApplicationForm(await getGuild(application.guildId), application.type), question = form?.questions[index];
-    if (!question || question.type !== "choice") {
-      await interaction.reply({ content: "That application question is unavailable." }).catch(() => {});
-      return true;
-    }
-    const answers = [...(application.answers || [])];
-    const selectedValue = interaction.values[0];
+    if (!question || question.type !== "choice") { await interaction.reply({ content: "That application question is unavailable." }).catch(() => {}); return true; }
+    const answers = [...(application.answers || [])], selectedValue = interaction.values[0];
     const selectedOption = question.options?.find(option => (typeof option === "string" ? option.toLowerCase() : option.value) === selectedValue);
     answers[index] = { question: question.label, value: typeof selectedOption === "string" ? selectedOption : (selectedOption?.label || selectedValue) };
     const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
     if (nextIndex < form.questions.length) {
-      try {
-        await interaction.deferUpdate();
-        await sendApplicationQuestion(interaction.user, updated, form, nextIndex);
-      } catch (error) {
-        console.error("Unable to send next application question:", error);
-      }
+      try { await interaction.deferUpdate(); await sendApplicationQuestion(interaction.user, updated, form, nextIndex); }
+      catch (error) { console.error("Unable to send next application question:", error); }
       return true;
     }
     return completeApplication(interaction, updated, form);
   }
-
   if (interaction.isButton() && interaction.customId.startsWith("application:")) {
-    const [, action, applicationId] = interaction.customId.split(":");
-    const application = await getApplication(applicationId);
-
+    const [, action, applicationId] = interaction.customId.split(":"), application = await getApplication(applicationId);
     if (["start", "cancel", "cancel_confirm", "cancel_keep"].includes(action)) {
-      if (!application || application.userId !== interaction.user.id || application.status !== "pending") {
-        await interaction.reply({ content: "That application is no longer available.", ephemeral: true }).catch(() => {});
-        return true;
-      }
-
+      if (!application || application.userId !== interaction.user.id || application.status !== "pending") { await interaction.reply({ content: "That application is no longer available.", ephemeral: true }).catch(() => {}); return true; }
       if (action === "start") {
         const form = getApplicationForm(await getGuild(application.guildId), application.type);
-        if (!form) {
-          await interaction.reply({ content: "That application type is unavailable.", ephemeral: true });
-          return true;
-        }
+        if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; }
         return startApplicationDM(interaction, application, form);
       }
-
-      if (action === "cancel") {
-        await interaction.reply(buildCancellationConfirmation(application.id));
-        return true;
-      }
-
-      if (action === "cancel_keep") {
-        await interaction.update({ content: "Application cancellation cancelled. Your application is still active.", components: [] }).catch(() => {});
-        return true;
-      }
-
-      await cancelApplicationFromMessage(interaction, application);
-      return true;
+      if (action === "cancel") { await interaction.reply(buildCancellationConfirmation(application.id)); return true; }
+      if (action === "cancel_keep") { await interaction.update({ content: "Application cancellation cancelled. Your application is still active.", components: [] }).catch(() => {}); return true; }
+      await cancelApplicationFromMessage(interaction, application); return true;
     }
-
     if (!interaction.guildId) return false;
     if (!["accept", "deny"].includes(action)) return false;
     const config = await getGuild(interaction.guildId);
-    if (!config || !canReviewApplication(interaction.member, config)) {
-      await interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true });
-      return true;
-    }
-    if (!application || application.guildId !== interaction.guildId) {
-      await interaction.reply({ content: "That application could not be found.", ephemeral: true });
-      return true;
-    }
-    if (application.status !== "pending") {
-      await interaction.reply({ content: "This application has already been **" + application.status + "**.", ephemeral: true });
-      return true;
-    }
+    if (!config || !canReviewApplication(interaction.member, config)) { await interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true }); return true; }
+    if (!application || application.guildId !== interaction.guildId) { await interaction.reply({ content: "That application could not be found.", ephemeral: true }); return true; }
+    if (application.status !== "pending") { await interaction.reply({ content: "This application has already been **" + application.status + "**.", ephemeral: true }); return true; }
     const form = getApplicationForm(config, application.type) || { name: application.type }, accepted = action === "accept";
-
-    // When a staff application is accepted, give the member the staff role configured by /application setup.
     if (accepted) {
       const guild = interaction.guild;
       const applicantMember = await guild.members.fetch(application.userId).catch(() => null);
-      if (!applicantMember) {
-        await interaction.reply({ content: "I could not find the applicant in this server, so the application was not accepted.", ephemeral: true });
-        return true;
-      }
-      try {
-        await applicantMember.roles.add(config.staffRoleId, "Staff application accepted");
-      } catch (error) {
-        console.error("Unable to assign the configured staff role:", error);
-        await interaction.reply({ content: "I could not give the configured staff role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the staff role.", ephemeral: true });
-        return true;
-      }
+      if (!applicantMember) { await interaction.reply({ content: "I could not find the applicant in this server, so the application was not accepted.", ephemeral: true }); return true; }
+      try { await applicantMember.roles.add(config.staffRoleId, "Staff application accepted"); }
+      catch (error) { console.error("Unable to assign the configured staff role:", error); await interaction.reply({ content: "I could not give the configured staff role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the staff role.", ephemeral: true }); return true; }
     }
-
     clearApplicationTimeout(application.id);
     const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString() });
     await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id));
@@ -502,34 +411,18 @@ async function handleApplicationMessage(message) {
   const applications = await getOpenApplicationsByUser(message.author.id, message.channel.id), application = applications[0];
   if (!application) return false;
   if (application.completedAt) return false;
-  if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) {
-    await timeoutApplication(message.client, application.id);
-    return true;
-  }
+  if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) { await timeoutApplication(message.client, application.id); return true; }
   const form = getApplicationForm(await getGuild(application.guildId), application.type), index = Number(application.currentQuestionIndex), question = form?.questions[index];
-  if (!question || question.type !== "text") {
-    await message.reply("Please use the dropdown on the current application question to answer it.").catch(() => {});
-    return true;
-  }
-  if (message.content.length > 1000) {
-    await message.reply("Your answer is too long. Please keep your answer under 1000 characters and send it again.").catch(() => {});
-    return true;
-  }
+  if (!question || question.type !== "text") { await message.reply("Please use the dropdown on the current application question to answer it.").catch(() => {}); return true; }
+  if (message.content.length > 1000) { await message.reply("Your answer is too long. Please keep your answer under 1000 characters and send it again.").catch(() => {}); return true; }
   const value = message.content.trim();
-  if (!value) {
-    await message.reply("Please provide an answer before continuing.").catch(() => {});
-    return true;
-  }
+  if (!value) { await message.reply("Please provide an answer before continuing.").catch(() => {}); return true; }
   const answers = [...(application.answers || [])];
   answers[index] = { question: question.label, value };
   const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
   if (nextIndex < form.questions.length) {
-    try {
-      await sendApplicationQuestion(message.author, updated, form, nextIndex);
-    } catch (error) {
-      console.error("Unable to send next application question:", error);
-      await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {});
-    }
+    try { await sendApplicationQuestion(message.author, updated, form, nextIndex); }
+    catch (error) { console.error("Unable to send next application question:", error); await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {}); }
     return true;
   }
   await completeApplication(message, updated, form);
