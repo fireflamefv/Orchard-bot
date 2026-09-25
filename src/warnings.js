@@ -43,7 +43,6 @@ function targetError(staffMember, targetMember, config, botId) {
   if (targetMember.roles.highest.position >= staffMember.roles.highest.position) {
     return "You cannot warn someone with an equal or higher role than your highest role.";
   }
-  if (!targetMember.moderatable) return "I cannot moderate that member because their highest role is equal to or higher than mine.";
   return null;
 }
 
@@ -89,7 +88,7 @@ async function handleWarnCommand(message, args) {
   await cleanupExpiredWarnings(message.guild.id);
   const issuedAt = new Date().toISOString();
   const warning = {
-    id: warningId(await nextWarningNumber(message.guild.id)),
+    id: warningId(await nextWarningNumber()),
     guildId: message.guild.id,
     userId: target.id,
     staffId: message.author.id,
