@@ -430,7 +430,7 @@ client.on(Events.InteractionCreate, async interaction => {
       ticket.closeRequest = { requesterId: interaction.user.id, reason, messageId: null, createdAt: new Date().toISOString() };
       try {
         await saveTicket(ticket);
-        const message = await interaction.channel.send(closeRequestMessage(ticket, reason));
+        const message = await interaction.channel.send({ content: `<@${ticket.ownerId}>`, ...closeRequestMessage(ticket, reason) });
         ticket.closeRequest.messageId = message.id;
         await saveTicket(ticket);
         return interaction.reply({ content: "Close request sent.", ephemeral: true });
