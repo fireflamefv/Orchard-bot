@@ -371,7 +371,14 @@ client.on(Events.InteractionCreate, async interaction => {
 
     const subcommand = interaction.commandName === "ticket" ? interaction.options.getSubcommand() : interaction.commandName;
     if (subcommand === "setup") {
-      const config = { staffRoleId: interaction.options.getRole("staff_role", true).id, categoryId: interaction.options.getChannel("category", true).id, panelChannelId: interaction.options.getChannel("panel_channel", true).id, transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null };
+      const existingGuildConfig = await getGuild(interaction.guildId) || {};
+      const config = {
+        ...existingGuildConfig,
+        staffRoleId: interaction.options.getRole("staff_role", true).id,
+        categoryId: interaction.options.getChannel("category", true).id,
+        panelChannelId: interaction.options.getChannel("panel_channel", true).id,
+        transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null,
+      };
       await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel());
       return interaction.reply({ content: `Ticket system configured and panel posted in ${target}.`, ephemeral: true });
     }
