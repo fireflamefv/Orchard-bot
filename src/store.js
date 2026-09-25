@@ -6,7 +6,10 @@ let writeQueue = Promise.resolve();
 
 async function readData() {
   try {
-    const data = JSON.parse(await fs.readFile(dataFile, "utf8"));\n    data.warnings ||= {};\n    data.warningCounters ||= {};\n    return data;
+    const data = JSON.parse(await fs.readFile(dataFile, "utf8"));
+    data.warnings ||= {};
+    data.warningCounters ||= {};
+    return data;
   } catch (error) {
     if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {}, warnings: {}, warningCounters: {} };
     throw error;
