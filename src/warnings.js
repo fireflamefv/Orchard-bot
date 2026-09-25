@@ -9,7 +9,10 @@ function formatDate(value) {
 }
 function warningId(number) { return "WARN-" + String(number).padStart(4, "0"); }
 function hasRole(member, roleId) { return Boolean(roleId && member?.roles?.cache?.has(roleId)); }
-function isStaff(member, config) { return hasRole(member, config.warningStaffRoleId); }
+function isStaffOrAbove(member, config) {
+  const staffRole = member?.guild?.roles?.cache?.get(config.warningStaffRoleId);
+  return Boolean(staffRole && member?.roles?.highest?.position >= staffRole.position);
+}
 function isHighStaff(member, config) { return hasRole(member, config.highStaffRoleId); }
 
 async function cleanupExpiredWarnings(guildId) {
@@ -26,7 +29,6 @@ function targetError(staffMember, targetMember, config, botId) {
   if (!targetMember) return "Please select a valid server member to warn.";
   if (targetMember.id === staffMember.id) return "You cannot warn yourself.";
   if (targetMember.id === botId || targetMember.user?.bot) return "You cannot warn a bot.";
-  if (hasRole(targetMember, config.warningStaffRoleId)) return "You cannot warn a member with the configured Staff Role.";
   if (targetMember.roles.highest.position >= staffMember.roles.highest.position) return "You cannot warn someone with an equal or higher role than your highest role.";
   return null;
 }
@@ -47,8 +49,8 @@ async function handleWarnInteraction(interaction) {
   const config = await getGuild(interaction.guildId);
   if (!config?.warningStaffRoleId || !config.warningLogChannelId || !config.warningAlertChannelId || !config.highStaffRoleId)
     return interaction.reply({ content: "The warning system has not been configured yet. Ask an administrator to run /setupwarns.", ephemeral: true });
-  if (!isStaff(interaction.member, config))
-    return interaction.reply({ content: "You do not have permission to use /warn. Only members with the configured Staff Role can use it.", ephemeral: true });
+  if (!isStaffOrAbove(interaction.member, config))
+    return interaction.reply({ content: "You do not have permission to use /warn. You must have the configured Staff Role or a role above it.", ephemeral: true });
 
   const target = interaction.options.getMember("user");
   const reason = interaction.options.getString("reason", true).trim();
@@ -119,8 +121,8 @@ async function handleUnwarnInteraction(interaction) {
   const config = await getGuild(interaction.guildId);
   if (!config?.warningStaffRoleId || !config.warningLogChannelId || !config.warningAlertChannelId || !config.highStaffRoleId)
     return interaction.reply({ content: "The warning system has not been configured yet. Ask an administrator to run /setupwarns.", ephemeral: true });
-  if (!isHighStaff(interaction.member, config))
-    return interaction.reply({ content: "You do not have permission to use /unwarn. Only members with the configured High Staff Role can use it.", ephemeral: true });
+  if (!isStaffOrAbove(interaction.member, config))
+    return interaction.reply({ content: "You do not have permission to use /unwarn. You must have the configured Staff Role or a role above it.", ephemeral: true });
 
   const target = interaction.options.getMember("user");
   const id = interaction.options.getString("warning_id", true).trim().toUpperCase();
@@ -162,7 +164,7 @@ function warningCommands() {
 
 function warningSetupCommand() {
   return new SlashCommandBuilder().setName("setupwarns").setDescription("Configure the Discord warning system")
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
+    .setDMPermission(false)
     .addChannelOption(option => option.setName("warning_log_channel").setDescription("Channel where every warning is logged").addChannelTypes(ChannelType.GuildText).setRequired(true))
     .addChannelOption(option => option.setName("warning_alert_channel").setDescription("Channel for high warning count alerts").addChannelTypes(ChannelType.GuildText).setRequired(true))
     .addRoleOption(option => option.setName("staff_role").setDescription("Role allowed to use /warn").setRequired(true))
@@ -171,8 +173,8 @@ function warningSetupCommand() {
 
 async function handleWarningSetup(interaction) {
   if (!interaction.isChatInputCommand() || interaction.commandName !== "setupwarns") return false;
-  if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
-    await interaction.reply({ content: "Only server administrators can use /setupwarns.", ephemeral: true }); return true;
+  if (!isHighStaff(interaction.member, await getGuild(interaction.guildId) || {})) {
+    await interaction.reply({ content: "Only members with the configured High Staff Role can use /setupwarns.", ephemeral: true }); return true;
   }
   const current = await getGuild(interaction.guildId) || {};
   const config = { ...current,
