@@ -264,7 +264,8 @@ async function cancelApplicationFromMessage(interaction, application) {
     const message = await channel?.messages?.fetch(application.dmMessageId);
     await message?.edit({ embeds: [cancelledEmbed], components: [] });
   } catch (error) { console.error("Unable to update cancelled application message:", error); }
-  await interaction.update({ content: "Your application has been cancelled.", components: [] }).catch(() => {});
+  if (interaction.deferred || interaction.replied) await interaction.editReply({ content: "Your application has been cancelled.", embeds: [], components: [] }).catch(() => {});
+  else await interaction.update({ content: "Your application has been cancelled.", components: [] }).catch(() => {});
 }
 
 async function completeApplication(source, application, form) {
@@ -274,8 +275,8 @@ async function completeApplication(source, application, form) {
   const config = await getGuild(application.guildId);
   const reviewChannel = await guild?.channels.fetch(config?.applicationReviewChannelId).catch(() => null);
   if (!reviewChannel?.isTextBased()) {
-    if (source.isRepliable?.() && !source.replied && !source.deferred) await source.reply({ content: "The configured application review channel could not be found." }).catch(() => {});
-    else if (source.reply) await source.reply("The configured application review channel could not be found.").catch(() => {});
+    if (source.isRepliable?.() && (source.deferred || source.replied)) await source.editReply({ content: "The configured application review channel could not be found.", embeds: [], components: [] }).catch(() => {});
+    else if (source.isRepliable?.()) await source.reply({ content: "The configured application review channel could not be found.", ephemeral: true }).catch(() => {});
     return false;
   }
   const completedAt = new Date().toISOString();
@@ -285,7 +286,8 @@ async function completeApplication(source, application, form) {
   const reviewMessage = await reviewChannel.send(applicationReviewMessage({ ...application, completedAt, duration }, form));
   const saved = await updateApplication(application.id, { reviewChannelId: reviewChannel.id, reviewMessageId: reviewMessage.id });
   const confirmation = `Your **${form.name}** has been submitted.`;
-  if (source.isMessageComponent?.()) await source.update({ content: confirmation, embeds: [], components: [] }).catch(async () => source.followUp({ content: confirmation }).catch(() => {}));
+  if (source.isMessageComponent?.() && (source.deferred || source.replied)) await source.editReply({ content: confirmation, embeds: [], components: [] }).catch(async () => source.followUp({ content: confirmation, ephemeral: true }).catch(() => {}));
+  else if (source.isMessageComponent?.()) await source.update({ content: confirmation, embeds: [], components: [] }).catch(async () => source.followUp({ content: confirmation, ephemeral: true }).catch(() => {}));
   else if (source.reply) await source.reply(confirmation).catch(() => {});
   return Boolean(saved);
 }
@@ -304,32 +306,35 @@ function formatDuration(ms) {
 
 async function startApplicationDM(interaction, application, form) {
   try {
+    if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ ephemeral: true });
     const startedAt = new Date().toISOString();
     const startedApplication = await updateApplication(application.id, { startedAt });
     await sendApplicationQuestion(interaction.user, startedApplication || { ...application, startedAt }, form, 0);
     scheduleApplicationTimeout(interaction.client, startedApplication || { ...application, startedAt });
-    await interaction.reply({ content: "Your application has started. I've sent the questions to your DMs. Please answer them there.", ephemeral: true });
+    await interaction.editReply({ content: "Your application has started. I've sent the questions to your DMs. Please answer them there.", embeds: [], components: [] });
     return true;
   } catch (error) {
     clearApplicationTimeout(application.id);
     await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString() });
     console.error("Unable to start application DM:", error);
-    await interaction.reply({ content: "I couldn't send you a DM. Please enable DMs from server members and try again.", ephemeral: true });
+    if (interaction.deferred || interaction.replied) await interaction.editReply({ content: "I couldn't send you a DM. Please enable DMs from server members and try again.", embeds: [], components: [] }).catch(() => {});
+    else await interaction.reply({ content: "I couldn't send you a DM. Please enable DMs from server members and try again.", ephemeral: true }).catch(() => {});
     return false;
   }
 }
 
 async function handleApplicationInteraction(interaction) {
-  await initializeApplicationTimeouts(interaction.client);
+  initializeApplicationTimeouts(interaction.client).catch(error => console.error("Application timeout recovery error:", error));
   if (interaction.isStringSelectMenu() && interaction.customId === "application:create") {
     if (!interaction.guildId) return false;
+    if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ ephemeral: true });
     const config = await getGuild(interaction.guildId);
     if (!config?.applicationReviewChannelId) {
-      await interaction.reply({ content: "The application system has not been configured yet.", ephemeral: true });
+      await interaction.editReply({ content: "The application system has not been configured yet.", embeds: [], components: [] });
       return true;
     }
     const type = interaction.values[0], form = getApplicationForm(config, type);
-    if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; }
+    if (!form) { await interaction.editReply({ content: "That application type is unavailable.", embeds: [], components: [] }); return true; }
     const application = {
       id: "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4),
       guildId: interaction.guildId, userId: interaction.user.id, username: interaction.user.username,
@@ -340,11 +345,11 @@ async function handleApplicationInteraction(interaction) {
     try {
       const dmMessage = await interaction.user.send(applicationStartMessage(application, form));
       await updateApplication(application.id, { dmChannelId: dmMessage.channel.id, dmMessageId: dmMessage.id });
-      await interaction.reply({ content: "I've sent you a DM with the application start screen. Your application will not begin until you click **Start application**.", ephemeral: true });
+      await interaction.editReply({ content: "I've sent you a DM with the application start screen. Your application will not begin until you click **Start application**.", embeds: [], components: [] });
     } catch (error) {
       await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString() });
       console.error("Unable to send application start DM:", error);
-      await interaction.reply({ content: "I couldn't send you a DM. Please enable DMs from server members and try again.", ephemeral: true });
+      await interaction.editReply({ content: "I couldn't send you a DM. Please enable DMs from server members and try again.", embeds: [], components: [] }).catch(() => {});
     }
     return true;
   }
@@ -360,9 +365,10 @@ async function handleApplicationInteraction(interaction) {
     const answers = [...(application.answers || [])], selectedValue = interaction.values[0];
     const selectedOption = question.options?.find(option => (typeof option === "string" ? option.toLowerCase() : option.value) === selectedValue);
     answers[index] = { question: question.label, value: typeof selectedOption === "string" ? selectedOption : (selectedOption?.label || selectedValue) };
+    await interaction.deferUpdate();
     const updated = await updateApplication(application.id, { answers }), nextIndex = index + 1;
     if (nextIndex < form.questions.length) {
-      try { await interaction.deferUpdate(); await sendApplicationQuestion(interaction.user, updated, form, nextIndex); }
+      try { await sendApplicationQuestion(interaction.user, updated, form, nextIndex); }
       catch (error) { console.error("Unable to send next application question:", error); }
       return true;
     }
