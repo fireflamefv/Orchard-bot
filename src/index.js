@@ -32,6 +32,12 @@ const {
   DEFAULT_APPLICATIONS, getApplications, applicationPanel,
   handleApplicationInteraction, handleApplicationMessage,
 } = require("./applications");
+const {
+  cleanupAllExpiredWarnings,
+  handleWarningMessage,
+  warningSetupCommand,
+  handleWarningSetup,
+} = require("./warnings");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -74,6 +80,8 @@ const commands = [
   new SlashCommandBuilder().setName("remove").setDescription("Remove a member from the current ticket")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
+  warningSetupCommand(),
+
   new SlashCommandBuilder().setName("setup").setDescription("Configure an individual ticket category")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addStringOption(option => option.setName("ticket_type").setDescription("Ticket type to configure").setRequired(true).addChoices(
@@ -252,17 +260,27 @@ async function closeTicketChannel(channel, config, closedBy) {
 }
 
 client.once(Events.ClientReady, async readyClient => {
+  await cleanupAllExpiredWarnings(readyClient);
+  setInterval(() => cleanupAllExpiredWarnings(readyClient), 60_000).unref();
   const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
   const route = process.env.GUILD_ID ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID) : Routes.applicationCommands(readyClient.user.id);
   await rest.put(route, { body: commands }); console.log(`Ready as ${readyClient.user.tag}`);
 });
 
 client.on(Events.MessageCreate, async message => {
-  try { await handleApplicationMessage(message); } catch (error) { console.error("Application DM error:", error); }
+  try {
+    const warningHandled = await handleWarningMessage(message);
+    if (warningHandled) return;
+    await handleApplicationMessage(message);
+  } catch (error) {
+    console.error("Message handling error:", error);
+  }
 });
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    const warningSetupHandled = await handleWarningSetup(interaction);
+    if (warningSetupHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
