@@ -279,7 +279,18 @@ client.once(Events.ClientReady, async readyClient => {
   setInterval(() => cleanupAllExpiredWarnings(readyClient), 60_000).unref();
   const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
   const route = process.env.GUILD_ID ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID) : Routes.applicationCommands(readyClient.user.id);
-  await rest.put(route, { body: commands }); console.log(`Ready as ${readyClient.user.tag}`);
+
+  // Remove any previously registered /setup definition before replacing the command set.
+  // This prevents an older command schema from lingering when Discord has a stale registration.
+  const registeredCommands = await rest.get(route);
+  const staleSetup = registeredCommands.find(command => command.name === "setup");
+  if (staleSetup) await rest.delete(`${route}/${staleSetup.id}`);
+
+  await rest.put(route, { body: commands });
+  const syncedCommands = await rest.get(route);
+  const syncedSetup = syncedCommands.find(command => command.name === "setup");
+  console.log(`Synced /setup options: ${syncedSetup?.options?.map(option => option.name).join(", ") || "none"}`);
+  console.log(`Ready as ${readyClient.user.tag}`);
 });
 
 client.on(Events.MessageCreate, async message => {
