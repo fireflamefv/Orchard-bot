@@ -1,4 +1,4 @@
-const { EmbedBuilder, PermissionFlagsBits } = require("discord.js");
+const { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, ChannelType } = require("discord.js");
 const {
   getGuild, setGuild, getActiveWarnings, createWarning, getWarningById,
   removeWarning, nextWarningNumber,
@@ -249,18 +249,29 @@ async function handleWarningMessage(message) {
 }
 
 function warningSetupCommand() {
-  return {
-    name: "setupwarns",
-    description: "Configure the Discord warning system",
-    default_member_permissions: String(PermissionFlagsBits.Administrator),
-    dm_permission: false,
-    options: [
-      { type: 7, name: "warning_log_channel", description: "Channel where every warning is logged", required: true, channel_types: [0] },
-      { type: 7, name: "warning_alert_channel", description: "Channel for high warning count alerts", required: true, channel_types: [0] },
-      { type: 8, name: "staff_role", description: "Role allowed to use ?warn", required: true },
-      { type: 8, name: "high_staff_role", description: "Role allowed to use ?unwarn and receive alerts", required: true },
-    ],
-  };
+  return new SlashCommandBuilder()
+    .setName("setupwarns")
+    .setDescription("Configure the Discord warning system")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false)
+    .addChannelOption(option => option
+      .setName("warning_log_channel")
+      .setDescription("Channel where every warning is logged")
+      .addChannelTypes(ChannelType.GuildText)
+      .setRequired(true))
+    .addChannelOption(option => option
+      .setName("warning_alert_channel")
+      .setDescription("Channel for high warning count alerts")
+      .addChannelTypes(ChannelType.GuildText)
+      .setRequired(true))
+    .addRoleOption(option => option
+      .setName("staff_role")
+      .setDescription("Role allowed to use ?warn")
+      .setRequired(true))
+    .addRoleOption(option => option
+      .setName("high_staff_role")
+      .setDescription("Role allowed to use ?unwarn and receive alerts")
+      .setRequired(true));
 }
 
 async function handleWarningSetup(interaction) {
