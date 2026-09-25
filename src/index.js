@@ -87,7 +87,6 @@ const commands = [
 
   new SlashCommandBuilder().setName("setup").setDescription("Configure an individual ticket category")
     .setDefaultMemberPermissions(null)
-    .addRoleOption(option => option.setName("high_staff_role").setDescription("Role that can use all setup commands and post panels").setRequired(true))
     .addStringOption(option => option.setName("ticket_type").setDescription("Ticket type to configure").setRequired(true).addChoices(
       { name: "Support Ticket", value: "support" }, { name: "Report Ticket", value: "report" },
       { name: "Billing Ticket", value: "billing" }, { name: "Miscellaneous Ticket", value: "miscellaneous" },
@@ -379,11 +378,11 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     if (interaction.commandName === "setup") {
-      const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
-      const config = await requireHighStaffSetup(interaction, selectedHighStaffRoleId);
-      if (!config) return;
+      const config = await getGuild(interaction.guildId);
+      if (!config?.highStaffRoleId) return interaction.reply({ content: "Run /ticket setup first to configure the High Staff Role.", ephemeral: true });
+      if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can use /setup.", ephemeral: true });
       const ticketType = interaction.options.getString("ticket_type", true), category = interaction.options.getChannel("category", true);
-      await setGuild(interaction.guildId, { ...config, highStaffRoleId: config.highStaffRoleId || selectedHighStaffRoleId, categoryIds: { ...(config.categoryIds || {}), [ticketType]: category.id } });
+      await setGuild(interaction.guildId, { ...config, categoryIds: { ...(config.categoryIds || {}), [ticketType]: category.id } });
       return interaction.reply({ content: `New **${ticketType}** tickets will be created in ${category}.`, ephemeral: true });
     }
 
