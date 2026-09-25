@@ -173,15 +173,16 @@ function warningSetupCommand() {
 
 async function handleWarningSetup(interaction) {
   if (!interaction.isChatInputCommand() || interaction.commandName !== "setupwarns") return false;
-  if (!isHighStaff(interaction.member, await getGuild(interaction.guildId) || {})) {
+  const current = await getGuild(interaction.guildId) || {};
+  const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
+  if (!isHighStaff(interaction.member, current, selectedHighStaffRoleId)) {
     await interaction.reply({ content: "Only members with the configured High Staff Role can use /setupwarns.", ephemeral: true }); return true;
   }
-  const current = await getGuild(interaction.guildId) || {};
   const config = { ...current,
     warningLogChannelId: interaction.options.getChannel("warning_log_channel", true).id,
     warningAlertChannelId: interaction.options.getChannel("warning_alert_channel", true).id,
     warningStaffRoleId: interaction.options.getRole("staff_role", true).id,
-    highStaffRoleId: interaction.options.getRole("high_staff_role", true).id,
+    highStaffRoleId: selectedHighStaffRoleId,
   };
   await setGuild(interaction.guildId, config);
   await cleanupExpiredWarnings(interaction.guildId);
