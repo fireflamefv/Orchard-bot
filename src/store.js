@@ -8,7 +8,7 @@ async function readData() {
   try {
     return JSON.parse(await fs.readFile(dataFile, "utf8"));
   } catch (error) {
-    if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {} };
+    if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {}, warnings: {}, warningCounters: {} };
     throw error;
   }
 }
@@ -105,6 +105,45 @@ async function updateApplication(applicationId, updates) {
   data.applications[applicationId] = { ...data.applications[applicationId], ...updates };
   await save(data);
   return data.applications[applicationId];
+}
+
+async function getActiveWarnings(guildId, userId = null) {
+  const data = await readData();
+  const warnings = Object.values(data.warnings || {}).filter(warning =>
+    warning.guildId === guildId && (!userId || warning.userId === userId)
+  );
+  return warnings;
+}
+
+async function getWarningById(guildId, warningId) {
+  const data = await readData();
+  const warning = data.warnings?.[warningId];
+  return warning && warning.guildId === guildId ? warning : null;
+}
+
+async function createWarning(warning) {
+  const data = await readData();
+  data.warnings ||= {};
+  data.warnings[warning.id] = warning;
+  await save(data);
+  return warning;
+}
+
+async function removeWarning(guildId, warningId, removal = {}) {
+  const data = await readData();
+  const warning = data.warnings?.[warningId];
+  if (!warning || warning.guildId !== guildId) return null;
+  delete data.warnings[warningId];
+  await save(data);
+  return { ...warning, ...removal };
+}
+
+async function nextWarningNumber(guildId) {
+  const data = await readData();
+  data.warningCounters ||= {};
+  data.warningCounters[guildId] = Number(data.warningCounters[guildId] || 0) + 1;
+  await save(data);
+  return data.warningCounters[guildId];
 }
 
 async function closeTicket(channelId) {
