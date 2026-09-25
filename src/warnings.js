@@ -1,4 +1,4 @@
-const { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, ChannelType } = require("discord.js");
+const { EmbedBuilder, SlashCommandBuilder, ChannelType } = require("discord.js");
 const { getGuild, setGuild, getActiveWarnings, createWarning, getWarningById, removeWarning, nextWarningNumber } = require("./store");
 
 const WARNING_EXPIRATION_MS = 21 * 24 * 60 * 60 * 1000;
