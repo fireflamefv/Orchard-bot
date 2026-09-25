@@ -34,9 +34,9 @@ const {
 } = require("./applications");
 const {
   cleanupAllExpiredWarnings,
-  handleWarningMessage,
+  warningCommands,
+  handleWarningInteraction,
   warningSetupCommand,
-  handleWarningSetup,
 } = require("./warnings");
 
 if (!process.env.DISCORD_TOKEN) {
@@ -80,6 +80,7 @@ const commands = [
   new SlashCommandBuilder().setName("remove").setDescription("Remove a member from the current ticket")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
+  ...warningCommands(),
   warningSetupCommand(),
 
   new SlashCommandBuilder().setName("setup").setDescription("Configure an individual ticket category")
@@ -269,8 +270,6 @@ client.once(Events.ClientReady, async readyClient => {
 
 client.on(Events.MessageCreate, async message => {
   try {
-    const warningHandled = await handleWarningMessage(message);
-    if (warningHandled) return;
     await handleApplicationMessage(message);
   } catch (error) {
     console.error("Message handling error:", error);
@@ -279,8 +278,8 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    const warningSetupHandled = await handleWarningSetup(interaction);
-    if (warningSetupHandled) return;
+    const warningHandled = await handleWarningInteraction(interaction);
+    if (warningHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
