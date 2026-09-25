@@ -199,4 +199,4 @@ async function handleWarningInteraction(interaction) {
   if (await handleUnwarnInteraction(interaction)) return true;
   return false;
 }
-module.exports = { WARNING_EXPIRATION_MS, cleanupExpiredWarnings, cleanupAllExpiredWarnings, warningCommands, handleWarningInteraction };
+module.exports = { WARNING_EXPIRATION_MS, cleanupExpiredWarnings, cleanupAllExpiredWarnings, warningCommands, warningSetupCommand, handleWarningInteraction };
