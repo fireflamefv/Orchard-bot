@@ -160,4 +160,292 @@ async function requireTicket(interaction, config, allowOwner = true) {
   return ticket;
 }
 
-// ...rest of file unchanged...
+const closeRequestLocks = new Set();
+
+function closeRequestMessage(ticket, reason) {
+  const description = [
+    `<@${ticket.closeRequest.requesterId}> has requested to close this ticket.`,
+    reason ? `\n**Reason**\n${reason}` : null,
+    "\nPlease accept or deny using the buttons below.",
+  ].filter(Boolean).join("\n");
+
+  const embed = new EmbedBuilder()
+    .setColor(0xA435FF)
+    .setTitle("Close Request")
+    .setDescription(description);
+
+  if (reason) {
+    embed.setDescription(`<@${ticket.closeRequest.requesterId}> has requested to close this ticket.`)
+      .addFields({ name: "Reason", value: reason, inline: false })
+      .setDescription(`<@${ticket.closeRequest.requesterId}> has requested to close this ticket.\n\nPlease accept or deny using the buttons below.`);
+  }
+
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("ticket:close-request:accept").setLabel("Accept & Close").setStyle(ButtonStyle.Success).setEmoji("✅"),
+      new ButtonBuilder().setCustomId("ticket:close-request:deny").setLabel("Deny & Keep Open").setStyle(ButtonStyle.Danger).setEmoji("❌"),
+    )],
+  };
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;").replace(/'/g, "&#039;");
+}
+function formatDuration(ms) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const days = Math.floor(totalSeconds / 86400), hours = Math.floor((totalSeconds % 86400) / 3600), minutes = Math.floor((totalSeconds % 3600) / 60), seconds = totalSeconds % 60;
+  const parts = []; if (days) parts.push(`${days}d`); if (hours) parts.push(`${hours}h`); if (minutes) parts.push(`${minutes}m`); if (seconds || !parts.length) parts.push(`${seconds}s`); return parts.join(" ");
+}
+async function fetchTranscriptMessages(channel) {
+  const messages = []; let before;
+  do { const batch = await channel.messages.fetch({ limit: 100, before }); messages.push(...batch.values()); before = batch.last()?.id; } while (before);
+  return messages.reverse();
+}
+function buildTranscriptHtml({ ticket, channel, messages, closedBy }) {
+  const form = ticketForm(ticket.type) || { title: ticket.type, panelName: "Support Panel" };
+  const openedAt = new Date(ticket.createdAt), closedAt = new Date(), uniqueUsers = new Map();
+  for (const message of messages) if (message.author) uniqueUsers.set(message.author.id, message.author);
+  if (channel.guild.members.me?.user) uniqueUsers.set(channel.guild.members.me.user.id, channel.guild.members.me.user);
+  const users = [...uniqueUsers.values()], ticketName = `closed-${String(ticket.number).padStart(4, "0")}`;
+  const userRows = users.map((user, index) => {
+    const tag = user.tag || user.username, mention = `<@${user.id}>`, avatar = user.displayAvatarURL({ extension: "png", size: 64 });
+    return `<div class="user-row"><span class="user-index">${index + 1}</span><img class="avatar small" src="${escapeHtml(avatar)}" alt=""><div class="user-info"><div class="user-mention">${escapeHtml(mention)}</div><div class="user-tag">${escapeHtml(tag)}</div></div></div>`;
+  }).join("");
+  const messageRows = messages.map(message => {
+    const author = message.author?.tag || "Unknown user", displayName = message.member?.displayName || message.author?.globalName || message.author?.username || author;
+    const avatar = message.author?.displayAvatarURL({ extension: "png", size: 64 }) || "", content = escapeHtml(message.cleanContent || "").replace(/\n/g, "<br>");
+    const timestamp = message.createdAt.toLocaleString("en-NZ", { dateStyle: "medium", timeStyle: "medium" });
+    const attachments = [...message.attachments.values()].map(file => `<a class="attachment" href="${escapeHtml(file.url)}" target="_blank" rel="noopener noreferrer">📎 ${escapeHtml(file.name || "Attachment")}</a>`).join("");
+    return `<article class="message"><img class="avatar" src="${escapeHtml(avatar)}" alt=""><div class="message-body"><div class="message-header"><span class="display-name">${escapeHtml(displayName)}</span><span class="tag">${escapeHtml(author)}</span><time>${escapeHtml(timestamp)}</time></div><div class="message-content">${content || "<span class=\"muted\">(no text)</span>"}</div>${attachments ? `<div class="attachments">${attachments}</div>` : ""}</div></article>`;
+  }).join("");
+  const closedByUser = channel.guild.members.cache.get(closedBy)?.user, closedByName = closedByUser?.tag || closedBy || "Unknown user";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Transcript - ${escapeHtml(ticketName)}</title><style>:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}body{margin:0;background:#17181c;color:#f2f3f5}.page{max-width:1100px;margin:0 auto;padding:28px 18px 48px}.header{background:#24262b;border:1px solid #353840;border-radius:14px;padding:24px;margin-bottom:18px}.brand{color:#8ea8ff;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}h1{margin:6px 0 18px;font-size:30px}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.meta-card{background:#1c1e22;border-radius:10px;padding:13px 14px}.label{color:#a7abb4;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.value{margin-top:4px;font-size:15px;word-break:break-word}.section{background:#24262b;border:1px solid #353840;border-radius:14px;padding:20px;margin-top:18px}.section h2{margin:0 0 14px;font-size:19px}.users{display:grid;gap:8px}.user-row{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#1c1e22;border-radius:9px}.user-index{width:24px;color:#9ca0aa;text-align:right;font-weight:700}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#303238;flex:0 0 auto}.avatar.small{width:34px;height:34px}.user-info{min-width:0}.user-mention{color:#9db5ff;font-weight:700}.user-tag{color:#a7abb4;font-size:12px;margin-top:2px}.messages{display:grid;gap:3px}.message{display:flex;gap:12px;padding:13px 8px;border-bottom:1px solid #34363d}.message:last-child{border-bottom:0}.message-body{min-width:0;flex:1}.message-header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.display-name{font-weight:700}.tag{color:#8f939d;font-size:12px}time{color:#777b85;font-size:11px;margin-left:auto}.message-content{margin-top:4px;color:#e5e7eb;line-height:1.5;overflow-wrap:anywhere}.muted{color:#777b85}.attachments{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.attachment{color:#9db5ff;text-decoration:none;background:#1b1d22;border:1px solid #383b44;padding:6px 9px;border-radius:7px}.footer{color:#777b85;text-align:center;margin-top:20px;font-size:12px}@media(max-width:620px){.page{padding:14px 10px 30px}.header,.section{padding:15px}h1{font-size:24px}time{width:100%;margin-left:0}}</style></head><body><div class="page"><header class="header"><div class="brand">Orchard Ticket Transcript</div><h1>${escapeHtml(ticketName)}</h1><div class="meta"><div class="meta-card"><div class="label">Ticket Owner</div><div class="value">&lt;@${escapeHtml(ticket.ownerId)}&gt;</div></div><div class="meta-card"><div class="label">Ticket Name</div><div class="value">${escapeHtml(ticketName)}</div></div><div class="meta-card"><div class="label">Panel Name</div><div class="value">${escapeHtml(form.panelName)}</div></div><div class="meta-card"><div class="label">Messages</div><div class="value">${messages.length}</div></div><div class="meta-card"><div class="label">Opened</div><div class="value">${escapeHtml(openedAt.toLocaleString("en-NZ"))}</div></div><div class="meta-card"><div class="label">Closed By</div><div class="value">${escapeHtml(closedByName)}</div></div><div class="meta-card"><div class="label">Duration</div><div class="value">${escapeHtml(formatDuration(closedAt-openedAt))}</div></div></div></header><section class="section"><h2>Users in transcript</h2><div class="users">${userRows || "<div class=\"muted\">No users found.</div>"}</div></section><section class="section"><h2>Messages</h2><div class="messages">${messageRows || "<div class=\"muted\">No messages in this ticket.</div>"}</div></section><div class="footer">Generated by Orchard Ticket System • ${escapeHtml(closedAt.toISOString())}</div></div></body></html>`;
+}
+async function createTranscript(channel, ticket, closedBy) { const messages = await fetchTranscriptMessages(channel); return { html: buildTranscriptHtml({ ticket, channel, messages, closedBy }), messages, fileName: `transcript-closed-${String(ticket.number).padStart(4, "0")}.html` }; }
+function buildTranscriptUserList(messages, ticket, guild) {
+  const users = new Map();
+  const addUser = (user, messageCount = 0) => {
+    if (!user) return;
+    const existing = users.get(user.id);
+    if (existing) existing.messageCount += messageCount;
+    else users.set(user.id, { user, messageCount });
+  };
+
+  if (ticket.ownerId) {
+    const owner = guild.members.cache.get(ticket.ownerId)?.user;
+    if (owner) addUser(owner);
+  }
+
+  for (const message of messages) {
+    if (message.author) addUser(message.author, 1);
+  }
+
+  if (guild.members.me?.user) addUser(guild.members.me.user);
+
+  return [...users.values()].map(({ user, messageCount }) =>
+    `${messageCount} <@${user.id}> - ${user.tag || user.username || user.id}`
+  );
+}
+function buildDiscordUserFields(userList) {
+  if (!userList.length) return [{ name: "Users in transcript", value: "No users found.", inline: false }];
+  const fields = []; let current = "", fieldNumber = 1;
+  for (const user of userList) { const next = current ? `${current}\n${user}` : user; if (next.length > 1024) { fields.push({ name: fieldNumber === 1 ? "Users in transcript" : `Users in transcript (${fieldNumber})`, value: current, inline: false }); fieldNumber += 1; current = user; } else current = next; }
+  if (current) fields.push({ name: fieldNumber === 1 ? "Users in transcript" : `Users in transcript (${fieldNumber})`, value: current, inline: false });
+  return fields;
+}
+async function closeTicketChannel(channel, config, closedBy) {
+  const ticket = await closeTicket(channel.id); if (!ticket) return null;
+  const transcriptData = await createTranscript(channel, ticket, closedBy), transcriptFile = new AttachmentBuilder(Buffer.from(transcriptData.html, "utf8"), { name: transcriptData.fileName });
+  if (config.transcriptChannelId) {
+    const logChannel = await channel.guild.channels.fetch(config.transcriptChannelId).catch(() => null);
+    if (logChannel?.isTextBased()) {
+      const uploaded = await logChannel.send({ files: [transcriptFile] }), attachment = uploaded.attachments.first();
+      const form = ticketForm(ticket.type) || { title: ticket.type, panelName: "Support Panel" }, ticketName = `closed-${String(ticket.number).padStart(4, "0")}`, owner = `<@${ticket.ownerId}>`;
+      const userFields = buildDiscordUserFields(buildTranscriptUserList(transcriptData.messages, ticket, channel.guild));
+      const directButton = attachment?.url ? new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel("Direct Link").setStyle(ButtonStyle.Link).setURL(attachment.url).setEmoji("📎")) : null;
+      const logMessage = await logChannel.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setAuthor({ name: channel.guild.members.me?.user?.tag || "Orchard Ticket System", iconURL: channel.guild.members.me?.user?.displayAvatarURL({ extension: "png" }) }).setTitle("Ticket Closed").addFields(
+        { name: "Ticket Owner", value: owner, inline: false }, { name: "Ticket Name", value: ticketName, inline: false }, { name: "Panel Name", value: form.panelName, inline: false }, { name: "Direct Transcript", value: "Use Button", inline: false }, ...userFields,
+      ).setTimestamp().setFooter({ text: `${form.title} • ${ticketName}` })], components: directButton ? [directButton] : [] });
+      if (attachment && !directButton) await logMessage.edit({ components: [] }).catch(() => {});
+    }
+  }
+  await channel.send({ content: "This ticket has been closed. The channel will be deleted in 10 seconds." });
+  setTimeout(() => channel.delete("Ticket closed").catch(() => {}), 10_000); return ticket;
+}
+
+client.once(Events.ClientReady, async readyClient => {
+  await cleanupAllExpiredWarnings(readyClient);
+  setInterval(() => cleanupAllExpiredWarnings(readyClient), 60_000).unref();
+  const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
+  const route = process.env.GUILD_ID ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID) : Routes.applicationCommands(readyClient.user.id);
+  await rest.put(route, { body: commands }); console.log(`Ready as ${readyClient.user.tag}`);
+});
+
+client.on(Events.MessageCreate, async message => {
+  try {
+    await handleApplicationMessage(message);
+  } catch (error) {
+    console.error("Message handling error:", error);
+  }
+});
+
+client.on(Events.InteractionCreate, async interaction => {
+  try {
+    const warningHandled = await handleWarningInteraction(interaction);
+    if (warningHandled) return;
+    const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
+
+    if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
+      const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
+      const existing = await getOpenTicket(interaction.guildId, interaction.user.id); if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
+      const topic = interaction.values[0], form = ticketForm(topic); if (!form) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
+      const modal = new ModalBuilder().setCustomId(`ticket:form:${topic}:${interaction.message.id}`).setTitle(form.title).addComponents(form.fields.map(field => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(field.id).setLabel(field.label).setStyle(TextInputStyle.Paragraph).setPlaceholder(field.placeholder).setRequired(true).setMaxLength(1000))));
+      return interaction.showModal(modal);
+    }
+
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
+      const [, , topic, panelMessageId] = interaction.customId.split(":"), form = ticketForm(topic), config = await getGuild(interaction.guildId);
+      if (!form || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
+      const existing = await getOpenTicket(interaction.guildId, interaction.user.id); if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
+      await interaction.deferReply({ ephemeral: true });
+      const number = await nextTicketNumber(interaction.guildId, topic), answers = form.fields.map(field => ({ name: field.label, value: `\`${interaction.fields.getTextInputValue(field.id)}\`` }));
+      const channel = await interaction.guild.channels.create({ name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90), type: ChannelType.GuildText, parent: config.categoryIds?.[topic] || config.categoryId, topic: `Ticket ${number} - ${form.title} | owner:${interaction.user.id} | type:${topic}`, permissionOverwrites: [
+        { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+        { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+        { id: config.staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+      ] });
+      await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, panelName: form.panelName, status: "open", createdAt: new Date().toISOString() });
+      if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) await panelMessage.edit(panel()).catch(() => {}); }
+      const openingMessage = await channel.send({ content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`, embeds: [
+        new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${form.title}`).setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
+        new EmbedBuilder().setColor(0xA435FF).setTitle("Submitted ticket details").addFields(answers).setFooter({ text: "Pinned for staff." }),
+      ], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:close").setLabel("Close ticket").setStyle(ButtonStyle.Danger).setEmoji("🔒"))] });
+      await openingMessage.pin().catch(() => {}); return interaction.editReply({ content: `Your ticket is ready: ${channel}` });
+    }
+
+    if (interaction.isButton() && interaction.customId === "ticket:close") {
+      const config = await getGuild(interaction.guildId), ticket = await requireTicket(interaction, config, true); if (!ticket) return;
+      return interaction.reply({ content: "Close this ticket? This will save an HTML transcript when a transcript channel is configured.", ephemeral: true, components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("ticket:confirm-close").setLabel("Confirm close").setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId("ticket:cancel-close").setLabel("Keep open").setStyle(ButtonStyle.Secondary),
+      )] });
+    }
+    if (interaction.isButton() && interaction.customId === "ticket:cancel-close") return interaction.update({ content: "Ticket left open.", components: [] });
+    if (interaction.isButton() && interaction.customId === "ticket:confirm-close") {
+      const config = await getGuild(interaction.guildId), ticket = await requireTicket(interaction, config, true); if (!ticket) return;
+      await interaction.update({ content: "Closing ticket…", components: [] }); return closeTicketChannel(interaction.channel, config, interaction.user.id);
+    }
+
+    if (interaction.isButton() && (interaction.customId === "ticket:close-request:accept" || interaction.customId === "ticket:close-request:deny")) {
+      const config = await getGuild(interaction.guildId);
+      const ticket = await requireTicket(interaction, config, false);
+      if (!ticket) return;
+      if (!isStaff(interaction.member, config)) return interaction.reply({ content: "Only staff can manage close requests.", ephemeral: true });
+      if (!ticket.closeRequest) return interaction.reply({ content: "This close request is no longer active.", ephemeral: true });
+
+      if (interaction.customId === "ticket:close-request:deny") {
+        ticket.closeRequest = null;
+        await saveTicket(ticket);
+        return interaction.update({ content: "Close request denied. The ticket will remain open.", embeds: [], components: [] });
+      }
+
+      ticket.closeRequest = null;
+      await saveTicket(ticket);
+      await interaction.update({ content: "Close request accepted. Closing ticket…", embeds: [], components: [] });
+      return closeTicketChannel(interaction.channel, config, interaction.user.id);
+    }
+
+    if (!interaction.isChatInputCommand()) return;
+
+    const standaloneCommands = ["close", "closerequest", "add", "remove", "setup"];
+    if (interaction.commandName !== "ticket" && interaction.commandName !== "application" && !standaloneCommands.includes(interaction.commandName)) return;
+
+    if (interaction.commandName === "application") {
+      const subcommand = interaction.options.getSubcommand();
+      if (subcommand === "setup") {
+        const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
+        const config = await requireHighStaffSetup(interaction, selectedHighStaffRoleId);
+        if (!config) return;
+        const updatedConfig = { ...config, staffRoleId: interaction.options.getRole("staff_role", true).id, highStaffRoleId: selectedHighStaffRoleId, applicationReviewChannelId: interaction.options.getChannel("review_channel", true).id, applicationPanelChannelId: interaction.options.getChannel("panel_channel", true).id, applications: { ...getApplications(config), ...DEFAULT_APPLICATIONS } };
+        await setGuild(interaction.guildId, updatedConfig);
+        const panelChannel = interaction.options.getChannel("panel_channel", true); await panelChannel.send(applicationPanel(updatedConfig));
+        return interaction.reply({ content: "Application system configured and panel posted in " + panelChannel + ".", ephemeral: true });
+      }
+      const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId) return interaction.reply({ content: "Run /application setup first.", ephemeral: true });
+      if (subcommand === "panel") { if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true }); await interaction.channel.send(applicationPanel(config)); return interaction.reply({ content: "Application panel posted.", ephemeral: true }); }
+      return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });
+    }
+
+    if (interaction.commandName === "setup") {
+      const config = await getGuild(interaction.guildId);
+      if (!config?.highStaffRoleId) return interaction.reply({ content: "Run /ticket setup first to configure the High Staff Role.", ephemeral: true });
+      if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can use /setup.", ephemeral: true });
+      const ticketType = interaction.options.getString("ticket_type", true), category = interaction.options.getChannel("category", true);
+      await setGuild(interaction.guildId, { ...config, categoryIds: { ...(config.categoryIds || {}), [ticketType]: category.id } });
+      return interaction.reply({ content: `New **${ticketType}** tickets will be created in ${category}.`, ephemeral: true });
+    }
+
+    const subcommand = interaction.commandName === "ticket" ? interaction.options.getSubcommand() : interaction.commandName;
+    if (subcommand === "setup") {
+      const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
+      const existingGuildConfig = await requireHighStaffSetup(interaction, selectedHighStaffRoleId);
+      if (!existingGuildConfig) return;
+      const config = {
+        ...existingGuildConfig,
+        staffRoleId: interaction.options.getRole("staff_role", true).id,
+        highStaffRoleId: selectedHighStaffRoleId,
+        categoryId: interaction.options.getChannel("category", true).id,
+        panelChannelId: interaction.options.getChannel("panel_channel", true).id,
+        transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null,
+      };
+      await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel());
+      return interaction.reply({ content: `Ticket system configured and panel posted in ${target}.`, ephemeral: true });
+    }
+
+    const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Run /ticket setup first.", ephemeral: true });
+    if (subcommand === "panel") { if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true }); await interaction.channel.send(panel()); return interaction.reply({ content: "Ticket panel posted.", ephemeral: true }); }
+
+    if (subcommand === "closerequest") {
+      if (!interaction.inGuild()) return interaction.reply({ content: "This command can only be used in a ticket channel.", ephemeral: true });
+      if (!isStaff(interaction.member, config)) return interaction.reply({ content: "Only staff can use /closerequest.", ephemeral: true });
+      const ticket = await getTicket(interaction.channelId);
+      if (!ticket || ticket.status !== "open") return interaction.reply({ content: "This command can only be used in an open ticket.", ephemeral: true });
+      if (ticket.closeRequest) return interaction.reply({ content: "There is already an active close request for this ticket.", ephemeral: true });
+      if (closeRequestLocks.has(interaction.channelId)) return interaction.reply({ content: "There is already an active close request for this ticket.", ephemeral: true });
+
+      closeRequestLocks.add(interaction.channelId);
+      const reason = interaction.options.getString("reason")?.trim() || null;
+      ticket.closeRequest = { requesterId: interaction.user.id, reason, messageId: null, createdAt: new Date().toISOString() };
+      try {
+        await saveTicket(ticket);
+        const message = await interaction.channel.send(closeRequestMessage(ticket, reason));
+        ticket.closeRequest.messageId = message.id;
+        await saveTicket(ticket);
+        return interaction.reply({ content: "Close request sent.", ephemeral: true });
+      } catch (error) {
+        ticket.closeRequest = null;
+        await saveTicket(ticket).catch(() => {});
+        throw error;
+      } finally {
+        closeRequestLocks.delete(interaction.channelId);
+      }
+    }
+
+    const ticket = await requireTicket(interaction, config, subcommand === "close" || subcommand === "transcript"); if (!ticket) return;
+    if (subcommand === "close") { await interaction.reply({ content: "Closing ticket…" }); return closeTicketChannel(interaction.channel, config, interaction.user.id); }
+    if (subcommand === "transcript") {
+      await interaction.deferReply({ ephemeral: true }); const transcriptData = await createTranscript(interaction.channel, ticket, interaction.user.id);
+      return interaction.editReply({ files: [new AttachmentBuilder(Buffer.from(transcriptData.html, "utf8"), { name: transcriptData.fileName })] });
+    }
+    const member = interaction.options.getMember("member"); if (!member || member.user.bot) return interaction.reply({ content: "Choose a human server member.", ephemeral: true });
+    if (subcommand === "add") { await interaction.channel.permissionOverwrites.edit(member.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true }); return interaction.reply({ content: `Added ${member} to this ticket.` }); }
+    if (subcommand === "remove") { if (member.id === ticket.ownerId) return interaction.reply({ content: "The ticket owner cannot be removed.", ephemeral: true }); await interaction.channel.permissionOverwrites.delete(member.id); return interaction.reply({ content: `Removed ${member} from this ticket.` }); }
+  } catch (error) {
+    console.error(error);
+    const payload = { content: "Something went wrong. Check the bot console and its channel permissions.", ephemeral: true };
+    if (interaction.deferred) await interaction.editReply(payload).catch(() => {}); else if (!interaction.replied) await interaction.reply(payload).catch(() => {});
+  }
+});
+
+client.login(process.env.DISCORD_TOKEN);
