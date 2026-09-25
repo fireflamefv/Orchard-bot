@@ -23,7 +23,7 @@ A self-hosted Discord ticket system inspired by polished support bots: a dropdow
 5. Give the bot a role above the roles it must manage, with **Manage Channels**, **View Channels**, **Send Messages**, **Read Message History**, and **Manage Roles** permissions.
 6. Run `npm start`.
 7. In Discord, run `/ticket setup`, select your staff role, default ticket category, panel channel, and optionally a private transcript channel.
-8. Run `/application setup` to configure application reviews. Applicants use the panel to open a modal, and staff can accept or deny submissions from the review channel.\n9. Run `/setupwarns` as an administrator to configure the warning log channel, warning alert channel, Staff Role, and High Staff Role. The warning system uses `/warn @user [reason]` and `/unwarn @user [Warning ID]`, expires active warnings after 21 days, and automatically times out users for 10 minutes at 2 active warnings.\n10. To send each ticket type to a different category, run `/setup` and choose the ticket type and target category. Repeat for Support, Report, Billing, and Miscellaneous.
+8. Run `/application setup` to configure application reviews. Applicants use the panel to open a modal, and staff can accept or deny submissions from the review channel.\n9. Run `/setupwarns` as a member with the configured High Staff Role to configure the warning log channel, warning alert channel, Staff Role, and High Staff Role. The warning system uses `/warn @user [reason]` and `/unwarn @user [Warning ID]`, expires active warnings after 21 days, and automatically times out users for 10 minutes at 2 active warnings.\n10. To send each ticket type to a different category, run `/setup` and choose the ticket type and target category. Repeat for Support, Report, Billing, and Miscellaneous.
 
 For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwise, global slash commands can take up to an hour to appear.
 
@@ -36,7 +36,7 @@ For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwis
 - `/ticket transcript` — download the current ticket transcript
 - `/application setup` — configure the application review role and channels and publish the panel
 - `/application panel` — publish another application panel
-- `/application list` — list configured application types\n- `/setupwarns` — configure the warning system (administrator only)\n- `/warn @user [reason]` — issue an active warning (configured Staff Role only)\n- `/unwarn @user [Warning ID]` — remove an active warning (configured High Staff Role only)
+- `/application list` — list configured application types\n- `/setupwarns` — configure the warning system (configured High Staff Role only)\n- `/warn @user [reason]` — issue an active warning (configured Staff Role or higher)\n- `/unwarn @user [Warning ID]` — remove an active warning (configured Staff Role or higher)
 
 ## Hosting
 
