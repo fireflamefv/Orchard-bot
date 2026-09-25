@@ -30,9 +30,14 @@ const {
 } = require("./store");
 const {
   DEFAULT_APPLICATIONS, getApplications, applicationPanel,
-  applicationReviewMessage, buildDecisionMessage, buildApplicationModal, canReviewApplication,
   handleApplicationInteraction, handleApplicationMessage,
 } = require("./applications");
+const {
+  cleanupAllExpiredWarnings,
+  handleWarningMessage,
+  warningSetupCommand,
+  handleWarningSetup,
+} = require("./warnings");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -65,12 +70,18 @@ const commands = [
     .addSubcommand(sub => sub.setName("list").setDescription("List configured application types")),
 
   new SlashCommandBuilder().setName("close").setDescription("Close the current ticket"),
+  new SlashCommandBuilder()
+    .setName("closerequest")
+    .setDescription("Request that the current ticket be closed")
+    .addStringOption(option => option.setName("reason").setDescription("Optional reason for closing the ticket").setRequired(false)),
   new SlashCommandBuilder().setName("add").setDescription("Give a member access to the current ticket")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to add").setRequired(true)),
   new SlashCommandBuilder().setName("remove").setDescription("Remove a member from the current ticket")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
+  warningSetupCommand(),
+
   new SlashCommandBuilder().setName("setup").setDescription("Configure an individual ticket category")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addStringOption(option => option.setName("ticket_type").setDescription("Ticket type to configure").setRequired(true).addChoices(
@@ -134,6 +145,35 @@ async function requireTicket(interaction, config, allowOwner = true) {
   return ticket;
 }
 
+const closeRequestLocks = new Set();
+
+function closeRequestMessage(ticket, reason) {
+  const description = [
+    `<@${ticket.closeRequest.requesterId}> has requested to close this ticket.`,
+    reason ? `\n**Reason**\n${reason}` : null,
+    "\nPlease accept or deny using the buttons below.",
+  ].filter(Boolean).join("\n");
+
+  const embed = new EmbedBuilder()
+    .setColor(0xA435FF)
+    .setTitle("Close Request")
+    .setDescription(description);
+
+  if (reason) {
+    embed.setDescription(`<@${ticket.closeRequest.requesterId}> has requested to close this ticket.`)
+      .addFields({ name: "Reason", value: reason, inline: false })
+      .setDescription(`<@${ticket.closeRequest.requesterId}> has requested to close this ticket.\n\nPlease accept or deny using the buttons below.`);
+  }
+
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId("ticket:close-request:accept").setLabel("Accept & Close").setStyle(ButtonStyle.Success).setEmoji("✅"),
+      new ButtonBuilder().setCustomId("ticket:close-request:deny").setLabel("Deny & Keep Open").setStyle(ButtonStyle.Danger).setEmoji("❌"),
+    )],
+  };
+}
+
 function escapeHtml(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;").replace(/'/g, "&#039;");
 }
@@ -169,10 +209,28 @@ function buildTranscriptHtml({ ticket, channel, messages, closedBy }) {
 }
 async function createTranscript(channel, ticket, closedBy) { const messages = await fetchTranscriptMessages(channel); return { html: buildTranscriptHtml({ ticket, channel, messages, closedBy }), messages, fileName: `transcript-closed-${String(ticket.number).padStart(4, "0")}.html` }; }
 function buildTranscriptUserList(messages, ticket, guild) {
-  const users = new Map(); if (ticket.ownerId) { const owner = guild.members.cache.get(ticket.ownerId)?.user; if (owner) users.set(owner.id, owner); }
-  for (const message of messages) if (message.author) users.set(message.author.id, message.author);
-  if (guild.members.me?.user) users.set(guild.members.me.user.id, guild.members.me.user);
-  return [...users.values()].map((user, index) => `${index + 1} - <@${user.id}> - ${user.tag || user.username || user.id}`);
+  const users = new Map();
+  const addUser = (user, messageCount = 0) => {
+    if (!user) return;
+    const existing = users.get(user.id);
+    if (existing) existing.messageCount += messageCount;
+    else users.set(user.id, { user, messageCount });
+  };
+
+  if (ticket.ownerId) {
+    const owner = guild.members.cache.get(ticket.ownerId)?.user;
+    if (owner) addUser(owner);
+  }
+
+  for (const message of messages) {
+    if (message.author) addUser(message.author, 1);
+  }
+
+  if (guild.members.me?.user) addUser(guild.members.me.user);
+
+  return [...users.values()].map(({ user, messageCount }) =>
+    `${messageCount} <@${user.id}> - ${user.tag || user.username || user.id}`
+  );
 }
 function buildDiscordUserFields(userList) {
   if (!userList.length) return [{ name: "Users in transcript", value: "No users found.", inline: false }];
@@ -202,17 +260,27 @@ async function closeTicketChannel(channel, config, closedBy) {
 }
 
 client.once(Events.ClientReady, async readyClient => {
+  await cleanupAllExpiredWarnings(readyClient);
+  setInterval(() => cleanupAllExpiredWarnings(readyClient), 60_000).unref();
   const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
   const route = process.env.GUILD_ID ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID) : Routes.applicationCommands(readyClient.user.id);
   await rest.put(route, { body: commands }); console.log(`Ready as ${readyClient.user.tag}`);
 });
 
 client.on(Events.MessageCreate, async message => {
-  try { await handleApplicationMessage(message); } catch (error) { console.error("Application DM error:", error); }
+  try {
+    const warningHandled = await handleWarningMessage(message);
+    if (warningHandled) return;
+    await handleApplicationMessage(message);
+  } catch (error) {
+    console.error("Message handling error:", error);
+  }
 });
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    const warningSetupHandled = await handleWarningSetup(interaction);
+    if (warningSetupHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
@@ -255,9 +323,29 @@ client.on(Events.InteractionCreate, async interaction => {
       const config = await getGuild(interaction.guildId), ticket = await requireTicket(interaction, config, true); if (!ticket) return;
       await interaction.update({ content: "Closing ticket…", components: [] }); return closeTicketChannel(interaction.channel, config, interaction.user.id);
     }
+
+    if (interaction.isButton() && (interaction.customId === "ticket:close-request:accept" || interaction.customId === "ticket:close-request:deny")) {
+      const config = await getGuild(interaction.guildId);
+      const ticket = await requireTicket(interaction, config, false);
+      if (!ticket) return;
+      if (!isStaff(interaction.member, config)) return interaction.reply({ content: "Only staff can manage close requests.", ephemeral: true });
+      if (!ticket.closeRequest) return interaction.reply({ content: "This close request is no longer active.", ephemeral: true });
+
+      if (interaction.customId === "ticket:close-request:deny") {
+        ticket.closeRequest = null;
+        await saveTicket(ticket);
+        return interaction.update({ content: "Close request denied. The ticket will remain open.", embeds: [], components: [] });
+      }
+
+      ticket.closeRequest = null;
+      await saveTicket(ticket);
+      await interaction.update({ content: "Close request accepted. Closing ticket…", embeds: [], components: [] });
+      return closeTicketChannel(interaction.channel, config, interaction.user.id);
+    }
+
     if (!interaction.isChatInputCommand()) return;
 
-    const standaloneCommands = ["close", "add", "remove", "setup"];
+    const standaloneCommands = ["close", "closerequest", "add", "remove", "setup"];
     if (interaction.commandName !== "ticket" && interaction.commandName !== "application" && !standaloneCommands.includes(interaction.commandName)) return;
 
     if (interaction.commandName === "application") {
@@ -283,12 +371,47 @@ client.on(Events.InteractionCreate, async interaction => {
 
     const subcommand = interaction.commandName === "ticket" ? interaction.options.getSubcommand() : interaction.commandName;
     if (subcommand === "setup") {
-      const config = { staffRoleId: interaction.options.getRole("staff_role", true).id, categoryId: interaction.options.getChannel("category", true).id, panelChannelId: interaction.options.getChannel("panel_channel", true).id, transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null };
+      const existingGuildConfig = await getGuild(interaction.guildId) || {};
+      const config = {
+        ...existingGuildConfig,
+        staffRoleId: interaction.options.getRole("staff_role", true).id,
+        categoryId: interaction.options.getChannel("category", true).id,
+        panelChannelId: interaction.options.getChannel("panel_channel", true).id,
+        transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null,
+      };
       await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel());
       return interaction.reply({ content: `Ticket system configured and panel posted in ${target}.`, ephemeral: true });
     }
+
     const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Run /ticket setup first.", ephemeral: true });
     if (subcommand === "panel") { await interaction.channel.send(panel()); return interaction.reply({ content: "Ticket panel posted.", ephemeral: true }); }
+
+    if (subcommand === "closerequest") {
+      if (!interaction.inGuild()) return interaction.reply({ content: "This command can only be used in a ticket channel.", ephemeral: true });
+      if (!isStaff(interaction.member, config)) return interaction.reply({ content: "Only staff can use /closerequest.", ephemeral: true });
+      const ticket = await getTicket(interaction.channelId);
+      if (!ticket || ticket.status !== "open") return interaction.reply({ content: "This command can only be used in an open ticket.", ephemeral: true });
+      if (ticket.closeRequest) return interaction.reply({ content: "There is already an active close request for this ticket.", ephemeral: true });
+      if (closeRequestLocks.has(interaction.channelId)) return interaction.reply({ content: "There is already an active close request for this ticket.", ephemeral: true });
+
+      closeRequestLocks.add(interaction.channelId);
+      const reason = interaction.options.getString("reason")?.trim() || null;
+      ticket.closeRequest = { requesterId: interaction.user.id, reason, messageId: null, createdAt: new Date().toISOString() };
+      try {
+        await saveTicket(ticket);
+        const message = await interaction.channel.send(closeRequestMessage(ticket, reason));
+        ticket.closeRequest.messageId = message.id;
+        await saveTicket(ticket);
+        return interaction.reply({ content: "Close request sent.", ephemeral: true });
+      } catch (error) {
+        ticket.closeRequest = null;
+        await saveTicket(ticket).catch(() => {});
+        throw error;
+      } finally {
+        closeRequestLocks.delete(interaction.channelId);
+      }
+    }
+
     const ticket = await requireTicket(interaction, config, subcommand === "close" || subcommand === "transcript"); if (!ticket) return;
     if (subcommand === "close") { await interaction.reply({ content: "Closing ticket…" }); return closeTicketChannel(interaction.channel, config, interaction.user.id); }
     if (subcommand === "transcript") {
