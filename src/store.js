@@ -169,4 +169,9 @@ module.exports = {
   saveApplication,
   getApplication,
   updateApplication,
+  getActiveWarnings,
+  getWarningById,
+  createWarning,
+  removeWarning,
+  nextWarningNumber,
 };
