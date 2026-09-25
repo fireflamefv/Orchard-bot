@@ -201,10 +201,28 @@ function buildTranscriptHtml({ ticket, channel, messages, closedBy }) {
 }
 async function createTranscript(channel, ticket, closedBy) { const messages = await fetchTranscriptMessages(channel); return { html: buildTranscriptHtml({ ticket, channel, messages, closedBy }), messages, fileName: `transcript-closed-${String(ticket.number).padStart(4, "0")}.html` }; }
 function buildTranscriptUserList(messages, ticket, guild) {
-  const users = new Map(); if (ticket.ownerId) { const owner = guild.members.cache.get(ticket.ownerId)?.user; if (owner) users.set(owner.id, owner); }
-  for (const message of messages) if (message.author) users.set(message.author.id, message.author);
-  if (guild.members.me?.user) users.set(guild.members.me.user.id, guild.members.me.user);
-  return [...users.values()].map((user, index) => `${index + 1} - <@${user.id}> - ${user.tag || user.username || user.id}`);
+  const users = new Map();
+  const addUser = (user, messageCount = 0) => {
+    if (!user) return;
+    const existing = users.get(user.id);
+    if (existing) existing.messageCount += messageCount;
+    else users.set(user.id, { user, messageCount });
+  };
+
+  if (ticket.ownerId) {
+    const owner = guild.members.cache.get(ticket.ownerId)?.user;
+    if (owner) addUser(owner);
+  }
+
+  for (const message of messages) {
+    if (message.author) addUser(message.author, 1);
+  }
+
+  if (guild.members.me?.user) addUser(guild.members.me.user);
+
+  return [...users.values()].map(({ user, messageCount }) =>
+    `${messageCount} <@${user.id}> - ${user.tag || user.username || user.id}`
+  );
 }
 function buildDiscordUserFields(userList) {
   if (!userList.length) return [{ name: "Users in transcript", value: "No users found.", inline: false }];
