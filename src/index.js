@@ -349,21 +349,24 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     if (interaction.isButton() && (interaction.customId === "ticket:close-request:accept" || interaction.customId === "ticket:close-request:deny")) {
+      await interaction.deferReply({ ephemeral: true });
       const config = await getGuild(interaction.guildId);
       const ticket = await requireTicket(interaction, config, false);
       if (!ticket) return;
-      if (!isStaff(interaction.member, config)) return interaction.reply({ content: "Only staff can manage close requests.", ephemeral: true });
-      if (!ticket.closeRequest) return interaction.reply({ content: "This close request is no longer active.", ephemeral: true });
+      if (!isStaff(interaction.member, config)) return interaction.editReply({ content: "Only staff can manage close requests." });
+      if (!ticket.closeRequest) return interaction.editReply({ content: "This close request is no longer active." });
 
       if (interaction.customId === "ticket:close-request:deny") {
         ticket.closeRequest = null;
         await saveTicket(ticket);
-        return interaction.update({ content: "Close request denied. The ticket will remain open.", embeds: [], components: [] });
+        await interaction.message.edit({ content: "Close request denied. The ticket will remain open.", embeds: [], components: [] }).catch(() => {});
+        return interaction.editReply({ content: "Close request denied. The ticket will remain open." });
       }
 
       ticket.closeRequest = null;
       await saveTicket(ticket);
-      await interaction.update({ content: "Close request accepted. Closing ticket…", embeds: [], components: [] });
+      await interaction.message.edit({ content: "Close request accepted. Closing ticket…", embeds: [], components: [] }).catch(() => {});
+      await interaction.editReply({ content: "Close request accepted. Closing ticket…" });
       return closeTicketChannel(interaction.channel, config, interaction.user.id);
     }
 
@@ -426,6 +429,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (closeRequestLocks.has(interaction.channelId)) return interaction.reply({ content: "There is already an active close request for this ticket.", ephemeral: true });
 
       closeRequestLocks.add(interaction.channelId);
+      await interaction.deferReply({ ephemeral: true });
       const reason = interaction.options.getString("reason")?.trim() || null;
       ticket.closeRequest = { requesterId: interaction.user.id, reason, messageId: null, createdAt: new Date().toISOString() };
       try {
@@ -433,7 +437,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const message = await interaction.channel.send({ content: `<@${ticket.ownerId}>`, ...closeRequestMessage(ticket, reason) });
         ticket.closeRequest.messageId = message.id;
         await saveTicket(ticket);
-        return interaction.reply({ content: "Close request sent.", ephemeral: true });
+        return interaction.editReply({ content: "Close request sent." });
       } catch (error) {
         ticket.closeRequest = null;
         await saveTicket(ticket).catch(() => {});
