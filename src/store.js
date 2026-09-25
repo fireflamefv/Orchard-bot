@@ -6,7 +6,7 @@ let writeQueue = Promise.resolve();
 
 async function readData() {
   try {
-    return JSON.parse(await fs.readFile(dataFile, "utf8"));
+    const data = JSON.parse(await fs.readFile(dataFile, "utf8"));\n    data.warnings ||= {};\n    data.warningCounters ||= {};\n    return data;
   } catch (error) {
     if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {}, warnings: {}, warningCounters: {} };
     throw error;
@@ -138,12 +138,12 @@ async function removeWarning(guildId, warningId, removal = {}) {
   return { ...warning, ...removal };
 }
 
-async function nextWarningNumber(guildId) {
+async function nextWarningNumber() {
   const data = await readData();
   data.warningCounters ||= {};
-  data.warningCounters[guildId] = Number(data.warningCounters[guildId] || 0) + 1;
+  data.warningCounters.global = Number(data.warningCounters.global || 0) + 1;
   await save(data);
-  return data.warningCounters[guildId];
+  return data.warningCounters.global;
 }
 
 async function closeTicket(channelId) {
