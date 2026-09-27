@@ -116,9 +116,8 @@ async function handleAutoResponderMessage(message) {
   if (!message || message.author?.bot || !message.guildId || !message.channel?.isTextBased()) return false;
 
   const config = await getGuild(message.guildId);
-  const responders = Array.isArray(config?.autoResponders)
-    ? config.autoResponders
-    : DEFAULT_AUTO_RESPONDERS;
+  const configuredResponders = Array.isArray(config?.autoResponders) ? config.autoResponders : [];
+  const responders = configuredResponders.length ? configuredResponders : DEFAULT_AUTO_RESPONDERS;
 
   for (const responder of responders) {
     if (!matchesTrigger(message.content, responder)) continue;
