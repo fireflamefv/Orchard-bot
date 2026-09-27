@@ -23,6 +23,13 @@ const DEFAULT_AUTO_RESPONDERS = [
     enabled: true,
   },
   {
+    id: "buy-nitro",
+    trigger: "!buynitro",
+    exactMatch: true,
+    response: "# You can either buy Nitro Permanently with the link below or Boost the server\\n\\nSend [this kofi](https://ko-fi.com/orchard_client) a minimum of 7 dollars\\n\\n|| https://ko-fi.com/orchard_client ||",
+    enabled: true,
+  },
+  {
     id: "faq",
     trigger: "!faq",
     exactMatch: true,
