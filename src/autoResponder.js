@@ -59,7 +59,7 @@ const DEFAULT_AUTO_RESPONDERS = [
         "",
         "**❓ I need an Orchard config.**",
         "",
-        "> Check the **[📂 Configs Channel](https://discord.com/channels/1134025077634125874/1512710879559553116)** for community-made configs. Official developer configs will have "GOAT" tag.",
+        "> Check the **[📂 Configs Channel](https://discord.com/channels/1134025077634125874/1512710879559553116)** for community-made configs. Official developer configs will have \\"GOAT\\" tag.",
         "",
         "**Do not open a ticket for configs.**",
         "",
