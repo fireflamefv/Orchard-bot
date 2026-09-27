@@ -6,6 +6,7 @@ const {
   getGuild, saveApplication, getApplication, updateApplication,
   getOpenApplicationsByUser, getPendingApplications,
 } = require("./store");
+const { handleAutoResponderMessage } = require("./autoResponder");
 
 const APPLICATION_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 const applicationTimeouts = new Map();
@@ -412,6 +413,7 @@ async function handleApplicationInteraction(interaction) {
 }
 
 async function handleApplicationMessage(message) {
+  if (message?.guildId) return handleAutoResponderMessage(message);
   if (!message || message.author?.bot || message.guildId || !message.channel?.isDMBased()) return false;
   await initializeApplicationTimeouts(message.client);
   const applications = await getOpenApplicationsByUser(message.author.id, message.channel.id), application = applications[0];
