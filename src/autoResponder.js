@@ -122,16 +122,22 @@ async function handleAutoResponderMessage(message) {
   for (const responder of responders) {
     if (!matchesTrigger(message.content, responder)) continue;
 
-    if (responder.responseType === "embed" && responder.embed) {
+    // Always use the current built-in FAQ so older persisted FAQ configurations
+    // cannot reintroduce malformed Markdown links.
+    const responderToSend = responder.id === "faq"
+      ? DEFAULT_AUTO_RESPONDERS.find(item => item.id === "faq")
+      : responder;
+
+    if (responderToSend?.responseType === "embed" && responderToSend.embed) {
       await message.channel.send({
         embeds: [{
           color: 0xA435FF,
-          title: responder.embed.title,
-          description: responder.embed.description,
+          title: responderToSend.embed.title,
+          description: responderToSend.embed.description,
         }],
       });
     } else {
-      const response = String(responder.response ?? "");
+      const response = String(responderToSend?.response ?? "");
       if (!response.trim()) continue;
       await message.channel.send({ content: response });
     }
