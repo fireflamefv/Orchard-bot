@@ -26,7 +26,7 @@ const DEFAULT_AUTO_RESPONDERS = [
     id: "buy-nitro",
     trigger: "!buynitro",
     exactMatch: true,
-    response: "# You can either buy Nitro Permanently with the link below or Boost the server\\n\\nSend [this kofi](https://ko-fi.com/orchard_client) a minimum of 7 dollars\\n\\n|| https://ko-fi.com/orchard_client ||",
+    response: "# You can either buy Nitro Permanently with the link below or Boost the server\n\nSend [this kofi](https://ko-fi.com/orchard_client) a minimum of 7 dollars\n\n|| https://ko-fi.com/orchard_client ||",
     enabled: true,
   },
   {
@@ -98,22 +98,6 @@ const DEFAULT_AUTO_RESPONDERS = [
   },
 ];
 
-/**
- * Auto responder entries are stored per guild in the guild config as:
- * {
- *   id: "rules",
- *   trigger: "!rules",
- *   exactMatch: true,
- *   response: "Your response here.",
- *   enabled: true
- * }
- *
- * Responses are deliberately sent as normal Discord messages, not embeds.
- * Plain text, links, and direct image URLs are supported by Discord's normal
- * message handling. Additional response types can be added later without
- * changing the trigger matching logic.
- */
-
 function normalize(value) {
   return String(value ?? "").trim().toLowerCase();
 }
@@ -132,15 +116,11 @@ async function handleAutoResponderMessage(message) {
   if (!message || message.author?.bot || !message.guildId || !message.channel?.isTextBased()) return false;
 
   const config = await getGuild(message.guildId);
-  const responders = Array.isArray(config?.autoResponders)
-    ? config.autoResponders
-    : DEFAULT_AUTO_RESPONDERS;
+  const configuredResponders = Array.isArray(config?.autoResponders) ? config.autoResponders : [];
+  const responders = configuredResponders.length ? configuredResponders : DEFAULT_AUTO_RESPONDERS;
 
   for (const responder of responders) {
     if (!matchesTrigger(message.content, responder)) continue;
-
-    const response = String(responder.response ?? "");
-    if (!response.trim()) continue;
 
     if (responder.responseType === "embed" && responder.embed) {
       await message.channel.send({
@@ -151,6 +131,8 @@ async function handleAutoResponderMessage(message) {
         }],
       });
     } else {
+      const response = String(responder.response ?? "");
+      if (!response.trim()) continue;
       await message.channel.send({ content: response });
     }
     return true;
