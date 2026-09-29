@@ -4,6 +4,64 @@ const path = require("node:path");
 const dataFile = path.join(process.cwd(), "data", "tickets.json");
 let writeQueue = Promise.resolve();
 
+const APPLICATION_QUESTION_TYPES = {
+  staff: [
+    "choice", "choice", "choice",
+    "text", "text", "text", "text", "text", "text",
+    "choice", "choice", "choice", "choice",
+  ],
+  media: ["text", "text", "text", "text", "text", "text"],
+};
+
+const STAFF_CHOICE_OPTIONS = {
+  0: [
+    { label: "10-12", value: "10-12" },
+    { label: "13-14", value: "13-14" },
+    { label: "15-16", value: "15-16" },
+    { label: "17-18", value: "17-18" },
+    { label: "19+", value: "19+" },
+  ],
+  1: ["Yes", "No"],
+  2: ["Yes", "No"],
+  9: ["Yes", "No"],
+  10: ["Yes", "No"],
+  11: ["Yes", "No"],
+  12: ["Yes", "No"],
+};
+
+function normalizeApplicationConfig(config) {
+  if (!config?.applications || typeof config.applications !== "object") return config;
+
+  const applications = { ...config.applications };
+  for (const [applicationType, questionTypes] of Object.entries(APPLICATION_QUESTION_TYPES)) {
+    const form = applications[applicationType];
+    if (!form || !Array.isArray(form.questions)) continue;
+
+    applications[applicationType] = {
+      ...form,
+      questions: form.questions.map((question, index) => {
+        const expectedType = questionTypes[index];
+        if (!expectedType) return question;
+
+        const normalizedQuestion = {
+          ...question,
+          type: expectedType,
+        };
+
+        if (expectedType === "choice") {
+          normalizedQuestion.options = STAFF_CHOICE_OPTIONS[index] || ["Yes", "No"];
+        } else {
+          delete normalizedQuestion.options;
+        }
+
+        return normalizedQuestion;
+      }),
+    };
+  }
+
+  return { ...config, applications };
+}
+
 async function readData() {
   try {
     const data = JSON.parse(await fs.readFile(dataFile, "utf8"));
@@ -26,14 +84,15 @@ function save(data) {
 
 async function getGuild(guildId) {
   const data = await readData();
-  return data.guilds[guildId] || null;
+  return normalizeApplicationConfig(data.guilds[guildId] || null);
 }
 
 async function setGuild(guildId, config) {
   const data = await readData();
+  const normalizedConfig = normalizeApplicationConfig(config);
   data.guilds[guildId] = {
-    ...config,
-    ticketCounters: config.ticketCounters || data.guilds[guildId]?.ticketCounters || {},
+    ...normalizedConfig,
+    ticketCounters: normalizedConfig.ticketCounters || data.guilds[guildId]?.ticketCounters || {},
   };
   await save(data);
   return data.guilds[guildId];
