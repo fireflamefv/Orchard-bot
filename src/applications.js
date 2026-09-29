@@ -237,7 +237,7 @@ async function processApplicationDecision(interaction, application, form, accept
   const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason || null });
   await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason));
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nReason: **" + reason + "**\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
+  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join("\n\n")).setTimestamp()] }).catch(() => {});
   return true;
 }
 async function processApplicationDecisionModal(interaction, applicationId, accepted) {
@@ -261,7 +261,7 @@ async function processApplicationDecisionModal(interaction, applicationId, accep
   const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason });
   await interaction.editReply(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason));
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nReason: **" + reason + "**\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
+  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join("\n\n")).setTimestamp()] }).catch(() => {});
   return true;
 }
 async function handleApplicationInteraction(interaction) {
