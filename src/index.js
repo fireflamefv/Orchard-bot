@@ -64,9 +64,11 @@ const commands = [
     .setDescription("Manage Orchard applications")
     .setDefaultMemberPermissions(null)
     .addSubcommand(sub => sub.setName("setup").setDescription("Configure the application system")
-      .addRoleOption(option => option.setName("staff_role").setDescription("Role allowed to review applications").setRequired(true))
+      .addRoleOption(option => option.setName("staff_role").setDescription("Support role given when a support application is accepted").setRequired(true))
+      .addRoleOption(option => option.setName("media_role").setDescription("Media role given when a media application is accepted").setRequired(true))
       .addRoleOption(option => option.setName("high_staff_role").setDescription("Role that can use all setup commands and post panels").setRequired(true))
-      .addChannelOption(option => option.setName("review_channel").setDescription("Channel where applications are sent for review").addChannelTypes(ChannelType.GuildText).setRequired(true))
+      .addChannelOption(option => option.setName("support_review_channel").setDescription("Channel where support applications are sent for review").addChannelTypes(ChannelType.GuildText).setRequired(true))
+      .addChannelOption(option => option.setName("media_review_channel").setDescription("Channel where media applications are sent for review").addChannelTypes(ChannelType.GuildText).setRequired(true))
       .addChannelOption(option => option.setName("panel_channel").setDescription("Channel where the application panel is posted").addChannelTypes(ChannelType.GuildText).setRequired(true)))
     .addSubcommand(sub => sub.setName("panel").setDescription("Post the application panel"))
     .addSubcommand(sub => sub.setName("list").setDescription("List configured application types")),
@@ -381,12 +383,21 @@ client.on(Events.InteractionCreate, async interaction => {
         const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
         const config = await requireHighStaffSetup(interaction, selectedHighStaffRoleId);
         if (!config) return;
-        const updatedConfig = { ...config, staffRoleId: interaction.options.getRole("staff_role", true).id, highStaffRoleId: selectedHighStaffRoleId, applicationReviewChannelId: interaction.options.getChannel("review_channel", true).id, applicationPanelChannelId: interaction.options.getChannel("panel_channel", true).id, applications: { ...getApplications(config), ...DEFAULT_APPLICATIONS } };
+        const updatedConfig = {
+          ...config,
+          staffRoleId: interaction.options.getRole("staff_role", true).id,
+          mediaApplicationRoleId: interaction.options.getRole("media_role", true).id,
+          highStaffRoleId: selectedHighStaffRoleId,
+          applicationReviewChannelId: interaction.options.getChannel("support_review_channel", true).id,
+          mediaApplicationReviewChannelId: interaction.options.getChannel("media_review_channel", true).id,
+          applicationPanelChannelId: interaction.options.getChannel("panel_channel", true).id,
+          applications: { ...getApplications(config), ...DEFAULT_APPLICATIONS },
+        };
         await setGuild(interaction.guildId, updatedConfig);
         const panelChannel = interaction.options.getChannel("panel_channel", true); await panelChannel.send(applicationPanel(updatedConfig));
         return interaction.reply({ content: "Application system configured and panel posted in " + panelChannel + ".", ephemeral: true });
       }
-      const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId) return interaction.reply({ content: "Run /application setup first.", ephemeral: true });
+      const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId || !config?.mediaApplicationReviewChannelId || !config?.mediaApplicationRoleId) return interaction.reply({ content: "Run /application setup first.", ephemeral: true });
       if (subcommand === "panel") { if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true }); await interaction.channel.send(applicationPanel(config)); return interaction.reply({ content: "Application panel posted.", ephemeral: true }); }
       return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });
     }

@@ -186,6 +186,12 @@ function buildReasonModal(applicationId, accepted) {
 }
 function buildApplicationModal() { return null; }
 function canReviewApplication(member, config) { return Boolean(member?.permissions?.has(PermissionFlagsBits.ManageChannels) || member?.roles?.cache?.has(config?.staffRoleId)); }
+function getApplicationReviewChannelId(config, type) {
+  return type === "media" ? config?.mediaApplicationReviewChannelId : config?.applicationReviewChannelId;
+}
+function getApplicationAcceptanceRoleId(config, type) {
+  return type === "media" ? config?.mediaApplicationRoleId : config?.staffRoleId;
+}
 function buildCancellationConfirmation(applicationId) { return { content: "Are you sure you want to cancel this application? Your progress will be lost.", components: [new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId(`application:cancel_confirm:${applicationId}`).setLabel("Yes, Cancel Application").setStyle(ButtonStyle.Danger),
   new ButtonBuilder().setCustomId(`application:cancel_keep:${applicationId}`).setLabel("No, Keep Application").setStyle(ButtonStyle.Secondary),
@@ -200,9 +206,12 @@ async function cancelApplicationFromMessage(interaction, application) {
 async function completeApplication(source, application, form) {
   clearApplicationTimeout(application.id); const client = source.client;
   const guild = client.guilds.cache.get(application.guildId) || await client.guilds.fetch(application.guildId).catch(() => null), config = await getGuild(application.guildId);
-  const reviewChannel = await guild?.channels.fetch(config?.applicationReviewChannelId).catch(() => null);
+  const reviewChannelId = getApplicationReviewChannelId(config, application.type);
+  const reviewChannel = await guild?.channels.fetch(reviewChannelId).catch(() => null);
   if (!reviewChannel?.isTextBased()) {
-    if (source.isRepliable?.() && (source.deferred || source.replied)) await source.editReply({ content: "The configured application review channel could not be found.", embeds: [], components: [] }).catch(() => {}); else if (source.isRepliable?.()) await source.reply({ content: "The configured application review channel could not be found.", ephemeral: true }).catch(() => {});
+    const channelLabel = application.type === "media" ? "media" : "support";
+    const errorMessage = `The configured ${channelLabel} application review channel could not be found.`;
+    if (source.isRepliable?.() && (source.deferred || source.replied)) await source.editReply({ content: errorMessage, embeds: [], components: [] }).catch(() => {}); else if (source.isRepliable?.()) await source.reply({ content: errorMessage, ephemeral: true }).catch(() => {});
     return false;
   }
   const completedAt = new Date().toISOString(), duration = application.startedAt ? formatDuration(Date.parse(completedAt) - Date.parse(application.startedAt)) : "0s";
@@ -228,16 +237,18 @@ async function startApplicationDM(interaction, application, form) {
 }
 async function processApplicationDecision(interaction, application, form, accepted, reason) {
   if (accepted) {
-    const guild = interaction.guild, applicantMember = await guild.members.fetch(application.userId).catch(() => null);
+    const guild = interaction.guild, applicantMember = await guild.members.fetch(application.userId).catch(() => null), config = await getGuild(application.guildId);
+    const acceptanceRoleId = getApplicationAcceptanceRoleId(config, application.type);
     if (!applicantMember) { await interaction.reply({ content: "I could not find the applicant in this server, so the application was not accepted.", ephemeral: true }); return true; }
-    try { await applicantMember.roles.add((await getGuild(application.guildId)).staffRoleId, "Staff application accepted"); }
-    catch (error) { console.error("Unable to assign the configured staff role:", error); await interaction.reply({ content: "I could not give the configured staff role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the staff role.", ephemeral: true }); return true; }
+    if (!acceptanceRoleId) { await interaction.reply({ content: "No acceptance role is configured for this application type. Please run /application setup again.", ephemeral: true }); return true; }
+    try { await applicantMember.roles.add(acceptanceRoleId, `${application.type === "media" ? "Media" : "Support"} application accepted`); }
+    catch (error) { console.error("Unable to assign the configured application role:", error); await interaction.reply({ content: "I could not give the configured acceptance role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the configured role.", ephemeral: true }); return true; }
   }
   clearApplicationTimeout(application.id);
   const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason || null });
   await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason));
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nReason: **" + reason + "**\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
+  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join("\n\n")).setTimestamp()] }).catch(() => {});
   return true;
 }
 async function processApplicationDecisionModal(interaction, applicationId, accepted) {
@@ -253,15 +264,17 @@ async function processApplicationDecisionModal(interaction, applicationId, accep
   await interaction.deferUpdate();
   if (accepted) {
     const applicantMember = await interaction.guild.members.fetch(application.userId).catch(() => null);
+    const acceptanceRoleId = getApplicationAcceptanceRoleId(config, application.type);
     if (!applicantMember) { await interaction.editReply({ content: "I could not find the applicant in this server, so the application was not accepted.", embeds: [], components: [] }); return true; }
-    try { await applicantMember.roles.add(config.staffRoleId, "Staff application accepted"); }
-    catch (error) { console.error("Unable to assign the configured staff role:", error); await interaction.editReply({ content: "I could not give the configured staff role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the staff role.", embeds: [], components: [] }); return true; }
+    if (!acceptanceRoleId) { await interaction.editReply({ content: "No acceptance role is configured for this application type. Please run /application setup again.", embeds: [], components: [] }); return true; }
+    try { await applicantMember.roles.add(acceptanceRoleId, `${application.type === "media" ? "Media" : "Support"} application accepted`); }
+    catch (error) { console.error("Unable to assign the configured application role:", error); await interaction.editReply({ content: "I could not give the configured acceptance role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the configured role.", embeds: [], components: [] }); return true; }
   }
   clearApplicationTimeout(application.id);
   const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason });
   await interaction.editReply(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason));
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription("Your **" + form.name + "** has been **" + (accepted ? "accepted" : "denied") + "** by <@" + interaction.user.id + ">.\n\nReason: **" + reason + "**\n\nApplication ID: **" + application.id + "**").setTimestamp()] }).catch(() => {});
+  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join("\n\n")).setTimestamp()] }).catch(() => {});
   return true;
 }
 async function handleApplicationInteraction(interaction) {
@@ -272,8 +285,11 @@ async function handleApplicationInteraction(interaction) {
   }
   if (interaction.isStringSelectMenu() && interaction.customId === "application:create") {
     if (!interaction.guildId) return false; if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ ephemeral: true });
-    const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId) { await interaction.editReply({ content: "The application system has not been configured yet.", embeds: [], components: [] }); return true; }
-    const type = interaction.values[0], form = getApplicationForm(config, type); if (!form) { await interaction.editReply({ content: "That application type is unavailable.", embeds: [], components: [] }); return true; }
+    const config = await getGuild(interaction.guildId);
+    const type = interaction.values[0];
+    const reviewChannelId = getApplicationReviewChannelId(config, type);
+    if (!config || !reviewChannelId) { await interaction.editReply({ content: "The application system has not been configured for this application type yet.", embeds: [], components: [] }); return true; }
+    const form = getApplicationForm(config, type); if (!form) { await interaction.editReply({ content: "That application type is unavailable.", embeds: [], components: [] }); return true; }
     const application = { id: "APP-" + Date.now().toString(36).toUpperCase() + "-" + interaction.user.id.slice(-4), guildId: interaction.guildId, userId: interaction.user.id, username: interaction.user.username, avatarUrl: interaction.user.displayAvatarURL({ extension: "png", size: 128 }), type, status: "pending", createdAt: new Date().toISOString(), answers: [], currentQuestionIndex: null };
     await saveApplication(application);
     try { const dmMessage = await interaction.user.send(applicationStartMessage(application, form)); await updateApplication(application.id, { dmChannelId: dmMessage.channel.id, dmMessageId: dmMessage.id }); await interaction.editReply({ content: "I've sent you a DM with the application start screen. Your application will not begin until you click **Start application**.", embeds: [], components: [] }); }
