@@ -165,10 +165,26 @@ function applicationReviewMessage(application, form) {
     new ButtonBuilder().setCustomId(`application:deny_reason:${application.id}`).setLabel("Deny with reason").setStyle(ButtonStyle.Danger),
   )] };
 }
-function buildDecisionMessage(application, form, accepted, reviewerId, reason = null) {
-  return { embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle(`${form.name} • ${accepted ? "Accepted" : "Denied"}`).setDescription([
-    `Applicant: <@${application.userId}>`, `Application ID: \`${application.id}\``, `Reviewed by: <@${reviewerId}>`, reason ? `Reason: ${reason}` : null,
-  ].filter(Boolean).join("\n")).setTimestamp()], components: [] };
+function buildDecisionMessage(application, form, accepted, reviewerId, reason = null, originalEmbeds = []) {
+  const statusColor = accepted ? 0x57F287 : 0xED4245;
+  const content = `**<@${application.userId}>**'s submission has been ${accepted ? "accepted" : "denied"} successfully by **<@${reviewerId}>**${reason ? ` with reason: ${reason}` : ""}`;
+
+  // Keep the original application submission embed and only change its color
+  // so the review channel still shows the full application after a decision.
+  const embeds = originalEmbeds.length
+    ? originalEmbeds.map(embed => EmbedBuilder.from(embed).setColor(statusColor))
+    : [new EmbedBuilder()
+      .setColor(statusColor)
+      .setTitle(`${form.name} • ${accepted ? "Accepted" : "Denied"}`)
+      .setDescription([
+        `Applicant: <@${application.userId}>`,
+        `Application ID: \`${application.id}\``,
+        `Reviewed by: <@${reviewerId}>`,
+        reason ? `Reason: ${reason}` : null,
+      ].filter(Boolean).join("\n"))
+      .setTimestamp()];
+
+  return { content, embeds, components: [] };
 }
 function buildReasonModal(applicationId, accepted) {
   return new ModalBuilder()
@@ -246,7 +262,7 @@ async function processApplicationDecision(interaction, application, form, accept
   }
   clearApplicationTimeout(application.id);
   const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason || null });
-  await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason));
+  await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason, interaction.message?.embeds || []));
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
   if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join("\n\n")).setTimestamp()] }).catch(() => {});
   return true;
@@ -272,7 +288,7 @@ async function processApplicationDecisionModal(interaction, applicationId, accep
   }
   clearApplicationTimeout(application.id);
   const updated = await updateApplication(application.id, { status: accepted ? "accepted" : "denied", reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason });
-  await interaction.editReply(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason));
+  await interaction.editReply(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason, interaction.message?.embeds || []));
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
   if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Application " + (accepted ? "Accepted" : "Denied")).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join("\n\n")).setTimestamp()] }).catch(() => {});
   return true;
