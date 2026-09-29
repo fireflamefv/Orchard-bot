@@ -29,6 +29,19 @@ const STAFF_CHOICE_OPTIONS = {
   12: ["Yes", "No"],
 };
 
+function canonicalApplicationType(type) {
+  const value = String(type || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  if (value === "staff" || value.includes("support_staff") || value.includes("supportstaff") || value.includes("staff_application") || value === "support") return "staff";
+  if (value === "media" || value.includes("media_rank") || value.includes("media_application")) return "media";
+  return type;
+}
+
+function normalizeApplicationRecord(application) {
+  if (!application || typeof application !== "object") return application;
+  const canonicalType = canonicalApplicationType(application.type);
+  return canonicalType === application.type ? application : { ...application, type: canonicalType };
+}
+
 function normalizeApplicationConfig(config) {
   if (!config?.applications || typeof config.applications !== "object") return config;
 
@@ -129,44 +142,55 @@ async function getTicket(channelId) {
 
 async function getOpenApplication(guildId, userId) {
   const data = await readData();
-  return Object.values(data.applications || {}).find(
+  const application = Object.values(data.applications || {}).find(
     application => application.guildId === guildId && application.userId === userId && application.status === "pending"
   ) || null;
+  return normalizeApplicationRecord(application);
 }
 
 async function getOpenApplicationsByUser(userId, dmChannelId = null) {
   const data = await readData();
-  return Object.values(data.applications || {}).filter(application =>
-    application.userId === userId
-      && application.status === "pending"
-      && (!dmChannelId || application.dmChannelId === dmChannelId)
-  );
+  return Object.values(data.applications || {})
+    .filter(application =>
+      application.userId === userId
+        && application.status === "pending"
+        && (!dmChannelId || application.dmChannelId === dmChannelId)
+    )
+    .map(normalizeApplicationRecord)
+    .sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
 }
 
 async function getPendingApplications() {
   const data = await readData();
-  return Object.values(data.applications || {}).filter(application => application.status === "pending");
+  return Object.values(data.applications || {}).filter(application => application.status === "pending").map(normalizeApplicationRecord);
 }
 
 async function saveApplication(application) {
   const data = await readData();
   data.applications ||= {};
-  data.applications[application.id] = application;
+  data.applications[application.id] = {
+    ...application,
+    type: canonicalApplicationType(application.type),
+  };
   await save(data);
-  return application;
+  return normalizeApplicationRecord(data.applications[application.id]);
 }
 
 async function getApplication(applicationId) {
   const data = await readData();
-  return data.applications?.[applicationId] || null;
+  return normalizeApplicationRecord(data.applications?.[applicationId] || null);
 }
 
 async function updateApplication(applicationId, updates) {
   const data = await readData();
   if (!data.applications?.[applicationId]) return null;
-  data.applications[applicationId] = { ...data.applications[applicationId], ...updates };
+  data.applications[applicationId] = {
+    ...data.applications[applicationId],
+    ...updates,
+    type: canonicalApplicationType(updates.type || data.applications[applicationId].type),
+  };
   await save(data);
-  return data.applications[applicationId];
+  return normalizeApplicationRecord(data.applications[applicationId]);
 }
 
 async function getActiveWarnings(guildId, userId = null) {
