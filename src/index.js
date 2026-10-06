@@ -38,6 +38,14 @@ const {
   handleWarningInteraction,
   warningSetupCommand,
 } = require("./warnings");
+const {
+  mainPanel: controlPanelMain,
+  handleControlPanelInteraction,
+  handleControlPanelModal,
+  createOrUpdateControlPanel,
+  customizationPanel,
+  DEFAULT_TICKET_DESCRIPTION,
+} = require("./controlPanel");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -87,6 +95,10 @@ const commands = [
   ...warningCommands(),
   warningSetupCommand(),
 
+  new SlashCommandBuilder().setName("controlepannel").setDescription("Create or update the server Control Panel")
+    .setDMPermission(false)
+    .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices({ name: "Customize", value: "customize" })),
+
   new SlashCommandBuilder().setName("setup").setDescription("Configure an individual ticket category")
     .setDefaultMemberPermissions(null)
     .addStringOption(option => option.setName("ticket_type").setDescription("Ticket type to configure").setRequired(true).addChoices(
@@ -105,20 +117,10 @@ const client = new Client({
   ],
 });
 
-function panel() {
+function panel(config = {}) {
+  const description = config.ticketPanelDescription || DEFAULT_TICKET_DESCRIPTION;
   return {
-    embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Client Support").setDescription([
-      "**🎫 Support Ticket**", "", "**Need help? Select the ticket type that best matches your request.**", "",
-      "**💰 Billing Ticket**", "For billing, purchases, payments, or other payment-related questions.", "",
-      "**🚨 Report Ticket**", "Use this to report:", "• Users claiming Orchard is malware", "• Unofficial YouTube videos promoting fake Orchard clients containing malware", "• Users asking to receive Orchard+, Booster Orchard, or other paid perks for free", "",
-      "**❓ Miscellaneous Ticket**", "For questions or issues that don't fit into the other ticket categories.", "",
-      "**🛠️ Support Ticket**", "For general support, server help, or questions that require assistance.", "", "---", "",
-      "### ⚠️ Before Opening a Ticket", "", "**Please choose the appropriate ticket type and TELL US WHY you are making the ticket.**", "",
-      "Before opening a ticket, please check:", "<#1492282757059969035>", "<#1453587959298265262>", "",
-      "**Please do not ask for a download if you cannot find the file in <#1453587959298265262>.**", "If the file isn't there, it means it is currently down for testing or updating.", "",
-      "**Configs can be found in:**", "<#1512710879559553116>", "", "Please **do not open a ticket asking for configs** if they are already available there.", "",
-      "**Please select the appropriate ticket type below to get started!**",
-    ].join("\n")).setFooter({ text: "Please open only one ticket at a time." })],
+    embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Client Support").setDescription(description).setFooter({ text: "Please open only one ticket at a time." })],
     components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("ticket:create").setPlaceholder("Select a ticket type").addOptions(
       { label: "Support Ticket", value: "support", description: "General support or server help", emoji: "🎫" },
       { label: "Report Ticket", value: "report", description: "Report a person or suspicious content", emoji: "🆘" },
@@ -305,6 +307,10 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    const controlPanelModalHandled = await handleControlPanelModal(interaction);
+    if (controlPanelModalHandled) return;
+    const controlPanelHandled = await handleControlPanelInteraction(interaction);
+    if (controlPanelHandled) return;
     const warningHandled = await handleWarningInteraction(interaction);
     if (warningHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
@@ -329,7 +335,7 @@ client.on(Events.InteractionCreate, async interaction => {
         { id: config.staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
       ] });
       await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, panelName: form.panelName, status: "open", createdAt: new Date().toISOString() });
-      if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) await panelMessage.edit(panel()).catch(() => {}); }
+      if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) await panelMessage.edit(panel(config)).catch(() => {}); }
       const openingMessage = await channel.send({ content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`, embeds: [
         new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${form.title}`).setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
         new EmbedBuilder().setColor(0xA435FF).setTitle("Submitted ticket details").addFields(answers).setFooter({ text: "Pinned for staff." }),
@@ -374,8 +380,19 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (!interaction.isChatInputCommand()) return;
 
-    const standaloneCommands = ["close", "closerequest", "add", "remove", "setup"];
+    const standaloneCommands = ["close", "closerequest", "add", "remove", "setup", "controlepannel"];
     if (interaction.commandName !== "ticket" && interaction.commandName !== "application" && !standaloneCommands.includes(interaction.commandName)) return;
+
+    if (interaction.commandName === "controlepannel") {
+      const result = await createOrUpdateControlPanel(interaction);
+      if (result.error) return interaction.reply({ content: result.error, ephemeral: true });
+      if (interaction.options.getString("action") === "customize") {
+        const config = await getGuild(interaction.guildId);
+        await result.message.edit(customizationPanel(config));
+        return interaction.reply({ content: "Control Panel customization opened.", ephemeral: true });
+      }
+      return interaction.reply({ content: result.recreated ? "Control Panel created." : "Control Panel updated.", ephemeral: true });
+    }
 
     if (interaction.commandName === "application") {
       const subcommand = interaction.options.getSubcommand();
@@ -391,14 +408,20 @@ client.on(Events.InteractionCreate, async interaction => {
           applicationReviewChannelId: interaction.options.getChannel("support_review_channel", true).id,
           mediaApplicationReviewChannelId: interaction.options.getChannel("media_review_channel", true).id,
           applicationPanelChannelId: interaction.options.getChannel("panel_channel", true).id,
-          applications: { ...getApplications(config), ...DEFAULT_APPLICATIONS },
+          applications: { ...DEFAULT_APPLICATIONS, ...getApplications(config) },
         };
         await setGuild(interaction.guildId, updatedConfig);
         const panelChannel = interaction.options.getChannel("panel_channel", true); await panelChannel.send(applicationPanel(updatedConfig));
         return interaction.reply({ content: "Application system configured and panel posted in " + panelChannel + ".", ephemeral: true });
       }
       const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId || !config?.mediaApplicationReviewChannelId || !config?.mediaApplicationRoleId) return interaction.reply({ content: "Run /application setup first.", ephemeral: true });
-      if (subcommand === "panel") { if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true }); await interaction.channel.send(applicationPanel(config)); return interaction.reply({ content: "Application panel posted.", ephemeral: true }); }
+      if (subcommand === "panel") {
+        if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true });
+        const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
+        if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
+        await panelChannel.send(applicationPanel(config));
+        return interaction.reply({ content: `Application panel posted in ${panelChannel}.`, ephemeral: true });
+      }
       return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });
     }
 
@@ -424,12 +447,18 @@ client.on(Events.InteractionCreate, async interaction => {
         panelChannelId: interaction.options.getChannel("panel_channel", true).id,
         transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null,
       };
-      await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel());
+      await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel(config));
       return interaction.reply({ content: `Ticket system configured and panel posted in ${target}.`, ephemeral: true });
     }
 
     const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Run /ticket setup first.", ephemeral: true });
-    if (subcommand === "panel") { if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true }); await interaction.channel.send(panel()); return interaction.reply({ content: "Ticket panel posted.", ephemeral: true }); }
+    if (subcommand === "panel") {
+      if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true });
+      const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
+      if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured ticket panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
+      await panelChannel.send(panel(config));
+      return interaction.reply({ content: `Ticket panel posted in ${panelChannel}.`, ephemeral: true });
+    }
 
     if (subcommand === "closerequest") {
       if (!interaction.inGuild()) return interaction.reply({ content: "This command can only be used in a ticket channel.", ephemeral: true });
