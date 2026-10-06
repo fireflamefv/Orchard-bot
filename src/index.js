@@ -51,6 +51,20 @@ if (!process.env.DISCORD_TOKEN) {
 }
 
 const commands = [
+  new SlashCommandBuilder()
+    .setName("ticket")
+    .setDescription("Manage the Orchard ticket system")
+    .setDefaultMemberPermissions(null)
+    .addSubcommand(sub => sub.setName("panel").setDescription("Post another ticket panel"))
+    .addSubcommand(sub => sub.setName("transcript").setDescription("Download an HTML transcript of this ticket")),
+
+  new SlashCommandBuilder()
+    .setName("application")
+    .setDescription("Manage Orchard applications")
+    .setDefaultMemberPermissions(null)
+    .addSubcommand(sub => sub.setName("panel").setDescription("Post the application panel"))
+    .addSubcommand(sub => sub.setName("list").setDescription("List configured application types")),
+
   new SlashCommandBuilder().setName("close").setDescription("Close the current ticket"),
   new SlashCommandBuilder()
     .setName("closerequest")
@@ -68,13 +82,6 @@ const commands = [
     .setDMPermission(false)
     .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices({ name: "Customize", value: "customize" })),
 
-  new SlashCommandBuilder().setName("setup").setDescription("Configure an individual ticket category")
-    .setDefaultMemberPermissions(null)
-    .addStringOption(option => option.setName("ticket_type").setDescription("Ticket type to configure").setRequired(true).addChoices(
-      { name: "Support Ticket", value: "support" }, { name: "Report Ticket", value: "report" },
-      { name: "Billing Ticket", value: "billing" }, { name: "Miscellaneous Ticket", value: "miscellaneous" },
-    ))
-    .addChannelOption(option => option.setName("category").setDescription("Category where this ticket type should be created").addChannelTypes(ChannelType.GuildCategory).setRequired(true)),
 ].map(command => command.toJSON());
 
 const client = new Client({
@@ -253,16 +260,11 @@ client.once(Events.ClientReady, async readyClient => {
   const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
   const route = process.env.GUILD_ID ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID) : Routes.applicationCommands(readyClient.user.id);
 
-  // Remove any previously registered /setup definition before replacing the command set.
-  // This prevents an older command schema from lingering when Discord has a stale registration.
   const registeredCommands = await rest.get(route);
-  const staleSetup = registeredCommands.find(command => command.name === "setup");
-  if (staleSetup) await rest.delete(`${route}/${staleSetup.id}`);
+  const legacySetupCommands = registeredCommands.filter(command => ["setup", "setupwarns"].includes(command.name));
+  for (const command of legacySetupCommands) await rest.delete(`${route}/${command.id}`);
 
   await rest.put(route, { body: commands });
-  const syncedCommands = await rest.get(route);
-  const syncedSetup = syncedCommands.find(command => command.name === "setup");
-  console.log(`Synced /setup options: ${syncedSetup?.options?.map(option => option.name).join(", ") || "none"}`);
   console.log(`Ready as ${readyClient.user.tag}`);
 });
 
@@ -365,7 +367,21 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (interaction.commandName === "application") {
       const subcommand = interaction.options.getSubcommand();
-      const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Open /controlepannel first.", ephemeral: true });
+      const config = await getGuild(interaction.guildId);
+      if (!config?.applicationReviewChannelId || !config.mediaApplicationReviewChannelId || !config.mediaApplicationRoleId)
+        return interaction.reply({ content: "Open /controlepannel first.", ephemeral: true });
+      if (subcommand === "panel") {
+        if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true });
+        const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
+        if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
+        await panelChannel.send(applicationPanel(config));
+        return interaction.reply({ content: `Application panel posted in ${panelChannel}.`, ephemeral: true });
+      }
+      return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });
+    }
+
+    const subcommand = interaction.commandName === "ticket" ? interaction.options.getSubcommand() : interaction.commandName;
+    const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Open /controlepannel first.", ephemeral: true });
     if (subcommand === "panel") {
       if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true });
       const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
