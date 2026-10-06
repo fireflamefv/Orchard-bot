@@ -321,7 +321,16 @@ client.on(Events.InteractionCreate, async interaction => {
         new ButtonBuilder().setCustomId("ticket:cancel-close").setLabel("Keep open").setStyle(ButtonStyle.Secondary),
       )] });
     }
-    if (interaction.isButton() && interaction.customId === "ticket:cancel-close") return interaction.update({ content: "Ticket left open.", components: [] });
+    if (interaction.isButton() && interaction.customId === "ticket:cancel-close") {
+      const config = await getGuild(interaction.guildId);
+      const ticket = await getTicket(interaction.channelId);
+      if (!ticket) return interaction.update({ content: "This ticket could not be found.", components: [] });
+      ticket.status = "open";
+      ticket.closeRequest = null;
+      delete ticket.closedAt;
+      await saveTicket(ticket);
+      return interaction.update({ content: "Ticket left open.", components: [] });
+    }
     if (interaction.isButton() && interaction.customId === "ticket:confirm-close") {
       const config = await getGuild(interaction.guildId), ticket = await requireTicket(interaction, config, true); if (!ticket) return;
       await interaction.update({ content: "Closing ticket…", components: [] }); return closeTicketChannel(interaction.channel, config, interaction.user.id);
@@ -336,7 +345,9 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!ticket.closeRequest) return interaction.editReply({ content: "This close request is no longer active." });
 
       if (interaction.customId === "ticket:close-request:deny") {
+        ticket.status = "open";
         ticket.closeRequest = null;
+        delete ticket.closedAt;
         await saveTicket(ticket);
         await interaction.message.edit({ content: "Close request denied. The ticket will remain open.", embeds: [], components: [] }).catch(() => {});
         return interaction.editReply({ content: "Close request denied. The ticket will remain open." });
