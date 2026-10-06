@@ -124,8 +124,9 @@ async function handleAutoResponderMessage(message) {
 
     // Always use the current built-in FAQ so older persisted FAQ configurations
     // cannot reintroduce malformed Markdown links.
-    const responderToSend = responder.id === "faq"
-      ? DEFAULT_AUTO_RESPONDERS.find(item => item.id === "faq")
+    const defaultResponder = DEFAULT_AUTO_RESPONDERS.find(item => item.id === responder.id);
+    const responderToSend = responder.id === "faq" && defaultResponder
+      ? { ...defaultResponder, ...responder, embed: { ...(defaultResponder.embed || {}), ...(responder.embed || {}) } }
       : responder;
 
     if (responderToSend?.responseType === "embed" && responderToSend.embed) {
