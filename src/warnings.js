@@ -162,7 +162,8 @@ function warningCommands() {
   ];
 }
 
-async function handleWarningInteraction(interaction) {\n  if (await handleWarnInteraction(interaction)) return true;
+async function handleWarningInteraction(interaction) {
+  if (await handleWarnInteraction(interaction)) return true;
   if (await handleUnwarnInteraction(interaction)) return true;
   return false;
 }
