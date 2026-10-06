@@ -429,7 +429,15 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     const ticket = await requireTicket(interaction, config, subcommand === "close" || subcommand === "transcript"); if (!ticket) return;
-    if (subcommand === "close") { await interaction.reply({ content: "Closing ticket…" }); return closeTicketChannel(interaction.channel, config, interaction.user.id); }
+    if (subcommand === "close") {
+      await interaction.deferReply();
+      const currentTicket = await getTicket(interaction.channelId);
+      if (!currentTicket || currentTicket.status !== "open") {
+        return interaction.editReply({ content: "This command can only be used in an open ticket." });
+      }
+      await interaction.editReply({ content: "Closing ticket…" });
+      return closeTicketChannel(interaction.channel, config, interaction.user.id);
+    }
     if (subcommand === "transcript") {
       await interaction.deferReply({ ephemeral: true }); const transcriptData = await createTranscript(interaction.channel, ticket, interaction.user.id);
       return interaction.editReply({ files: [new AttachmentBuilder(Buffer.from(transcriptData.html, "utf8"), { name: transcriptData.fileName })] });
