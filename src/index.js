@@ -447,7 +447,7 @@ client.on(Events.InteractionCreate, async interaction => {
         panelChannelId: interaction.options.getChannel("panel_channel", true).id,
         transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null,
       };
-      await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel(updatedConfig));
+      await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel(config));
       return interaction.reply({ content: `Ticket system configured and panel posted in ${target}.`, ephemeral: true });
     }
 
