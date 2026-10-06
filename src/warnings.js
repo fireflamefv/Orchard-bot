@@ -1,4 +1,4 @@
-const { EmbedBuilder, SlashCommandBuilder, ChannelType } = require("discord.js");
+const { EmbedBuilder, SlashCommandBuilder } = require("discord.js");
 const { getGuild, setGuild, getActiveWarnings, createWarning, getWarningById, removeWarning, nextWarningNumber } = require("./store");
 
 const WARNING_EXPIRATION_MS = 21 * 24 * 60 * 60 * 1000;
@@ -48,7 +48,7 @@ async function handleWarnInteraction(interaction) {
   if (!interaction.isChatInputCommand() || interaction.commandName !== "warn") return false;
   const config = await getGuild(interaction.guildId);
   if (!config?.warningStaffRoleId || !config.warningLogChannelId || !config.warningAlertChannelId || !config.highStaffRoleId)
-    return interaction.reply({ content: "The warning system has not been configured yet. Ask an administrator to run /setupwarns.", ephemeral: true });
+    return interaction.reply({ content: "The warning system has not been configured yet. Ask an administrator to configure the warning system in /controlepannel.", ephemeral: true });
   if (!isStaffOrAbove(interaction.member, config))
     return interaction.reply({ content: "You do not have permission to use /warn. You must have the configured Staff Role or a role above it.", ephemeral: true });
 
@@ -120,7 +120,7 @@ async function handleUnwarnInteraction(interaction) {
   if (!interaction.isChatInputCommand() || interaction.commandName !== "unwarn") return false;
   const config = await getGuild(interaction.guildId);
   if (!config?.warningStaffRoleId || !config.warningLogChannelId || !config.warningAlertChannelId || !config.highStaffRoleId)
-    return interaction.reply({ content: "The warning system has not been configured yet. Ask an administrator to run /setupwarns.", ephemeral: true });
+    return interaction.reply({ content: "The warning system has not been configured yet. Ask an administrator to configure the warning system in /controlepannel.", ephemeral: true });
   if (!isStaffOrAbove(interaction.member, config))
     return interaction.reply({ content: "You do not have permission to use /unwarn. You must have the configured Staff Role or a role above it.", ephemeral: true });
 
@@ -162,41 +162,9 @@ function warningCommands() {
   ];
 }
 
-function warningSetupCommand() {
-  return new SlashCommandBuilder().setName("setupwarns").setDescription("Configure the Discord warning system")
-    .setDMPermission(false)
-    .addChannelOption(option => option.setName("warning_log_channel").setDescription("Channel where every warning is logged").addChannelTypes(ChannelType.GuildText).setRequired(true))
-    .addChannelOption(option => option.setName("warning_alert_channel").setDescription("Channel for high warning count alerts").addChannelTypes(ChannelType.GuildText).setRequired(true))
-    .addRoleOption(option => option.setName("staff_role").setDescription("Role allowed to use /warn").setRequired(true))
-    .addRoleOption(option => option.setName("high_staff_role").setDescription("Role allowed to use /unwarn and receive alerts").setRequired(true));
-}
-
-async function handleWarningSetup(interaction) {
-  if (!interaction.isChatInputCommand() || interaction.commandName !== "setupwarns") return false;
-  const current = await getGuild(interaction.guildId) || {};
-  const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
-  if (!isHighStaff(interaction.member, current, selectedHighStaffRoleId)) {
-    await interaction.reply({ content: "Only members with the configured High Staff Role can use /setupwarns.", ephemeral: true }); return true;
-  }
-  const config = { ...current,
-    warningLogChannelId: interaction.options.getChannel("warning_log_channel", true).id,
-    warningAlertChannelId: interaction.options.getChannel("warning_alert_channel", true).id,
-    warningStaffRoleId: interaction.options.getRole("staff_role", true).id,
-    highStaffRoleId: selectedHighStaffRoleId,
-  };
-  await setGuild(interaction.guildId, config);
-  await cleanupExpiredWarnings(interaction.guildId);
-  await interaction.reply({ content: [
-    "✅ **Warning system configured**", "**Warning Log:** <#" + config.warningLogChannelId + ">",
-    "**Warning Alerts:** <#" + config.warningAlertChannelId + ">", "**Staff Role:** <@&" + config.warningStaffRoleId + ">",
-    "**High Staff Role:** <@&" + config.highStaffRoleId + ">"
-  ].join("\n"), ephemeral: true });
-  return true;
-}
 async function handleWarningInteraction(interaction) {
-  if (await handleWarningSetup(interaction)) return true;
   if (await handleWarnInteraction(interaction)) return true;
   if (await handleUnwarnInteraction(interaction)) return true;
   return false;
 }
-module.exports = { WARNING_EXPIRATION_MS, cleanupExpiredWarnings, cleanupAllExpiredWarnings, warningCommands, warningSetupCommand, handleWarningInteraction };
+module.exports = { WARNING_EXPIRATION_MS, cleanupExpiredWarnings, cleanupAllExpiredWarnings, warningCommands, handleWarningInteraction };
