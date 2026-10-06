@@ -26,7 +26,7 @@ function normalize(c={}){
  return {...c,controlPanel:{...DEFAULTS,...(c.controlPanel||{}),labels:{...DEFAULTS.labels,...(c.controlPanel?.labels||{})},emojis:{...DEFAULTS.emojis,...(c.controlPanel?.emojis||{})}},ticketPanelDescription:c.ticketPanelDescription||DEFAULT_TICKET_PANEL_DESCRIPTION,applications,autoResponders:Array.isArray(c.autoResponders)&&c.autoResponders.length?c.autoResponders:DEFAULT_AUTO_RESPONDERS.map(x=>JSON.parse(JSON.stringify(x)))};
 }
 async function config(gid){const c=normalize(await getGuild(gid)||{});await setGuild(gid,c);return c}
-function btn(id,label,emoji){return new ButtonBuilder().setCustomId(id).setLabel(label).setEmoji(emoji).setStyle(ButtonStyle.Secondary)}
+function btn(id,label,emoji){const b=new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(ButtonStyle.Secondary);if(emoji)b.setEmoji(emoji);return b}
 function back(){return new ActionRowBuilder().addComponents(btn("cp:main","Back","◀️"))}
 function val(g,type,id){if(!id)return "Not configured";if(type==="role")return g.roles.cache.has(id)?`<@&${id}>`:"Deleted role";return g.channels.cache.has(id)?`<#${id}>`:"Deleted channel"}
 function embed(title,description,fields=[]){return new EmbedBuilder().setColor(0xA435FF).setTitle(title).setDescription(description).addFields(fields)}
