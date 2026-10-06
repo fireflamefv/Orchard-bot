@@ -36,7 +36,6 @@ const {
   cleanupAllExpiredWarnings,
   warningCommands,
   handleWarningInteraction,
-  warningSetupCommand,
 } = require("./warnings");
 const {
   mainPanel: controlPanelMain,
@@ -52,35 +51,6 @@ if (!process.env.DISCORD_TOKEN) {
 }
 
 const commands = [
-  new SlashCommandBuilder()
-    .setName("ticket")
-    .setDescription("Manage the Orchard ticket system")
-    .setDefaultMemberPermissions(null)
-    .addSubcommand(sub => sub
-      .setName("setup")
-      .setDescription("Configure and publish the ticket panel")
-      .addRoleOption(option => option.setName("staff_role").setDescription("Role that can view every ticket").setRequired(true))
-      .addRoleOption(option => option.setName("high_staff_role").setDescription("Role that can use all setup commands and post panels").setRequired(true))
-      .addChannelOption(option => option.setName("category").setDescription("Default category for new tickets").addChannelTypes(ChannelType.GuildCategory).setRequired(true))
-      .addChannelOption(option => option.setName("panel_channel").setDescription("Channel for the public panel").addChannelTypes(ChannelType.GuildText).setRequired(true))
-      .addChannelOption(option => option.setName("transcript_channel").setDescription("Optional private channel for transcripts").addChannelTypes(ChannelType.GuildText)))
-    .addSubcommand(sub => sub.setName("panel").setDescription("Post another ticket panel"))
-    .addSubcommand(sub => sub.setName("transcript").setDescription("Download an HTML transcript of this ticket")),
-
-  new SlashCommandBuilder()
-    .setName("application")
-    .setDescription("Manage Orchard applications")
-    .setDefaultMemberPermissions(null)
-    .addSubcommand(sub => sub.setName("setup").setDescription("Configure the application system")
-      .addRoleOption(option => option.setName("staff_role").setDescription("Support role given when a support application is accepted").setRequired(true))
-      .addRoleOption(option => option.setName("media_role").setDescription("Media role given when a media application is accepted").setRequired(true))
-      .addRoleOption(option => option.setName("high_staff_role").setDescription("Role that can use all setup commands and post panels").setRequired(true))
-      .addChannelOption(option => option.setName("support_review_channel").setDescription("Channel where support applications are sent for review").addChannelTypes(ChannelType.GuildText).setRequired(true))
-      .addChannelOption(option => option.setName("media_review_channel").setDescription("Channel where media applications are sent for review").addChannelTypes(ChannelType.GuildText).setRequired(true))
-      .addChannelOption(option => option.setName("panel_channel").setDescription("Channel where the application panel is posted").addChannelTypes(ChannelType.GuildText).setRequired(true)))
-    .addSubcommand(sub => sub.setName("panel").setDescription("Post the application panel"))
-    .addSubcommand(sub => sub.setName("list").setDescription("List configured application types")),
-
   new SlashCommandBuilder().setName("close").setDescription("Close the current ticket"),
   new SlashCommandBuilder()
     .setName("closerequest")
@@ -93,7 +63,6 @@ const commands = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
   ...warningCommands(),
-  warningSetupCommand(),
 
   new SlashCommandBuilder().setName("controlepannel").setDescription("Create or update the server Control Panel")
     .setDMPermission(false)
@@ -380,7 +349,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (!interaction.isChatInputCommand()) return;
 
-    const standaloneCommands = ["close", "closerequest", "add", "remove", "setup", "controlepannel"];
+    const standaloneCommands = ["close", "closerequest", "add", "remove", "controlepannel"];
     if (interaction.commandName !== "ticket" && interaction.commandName !== "application" && !standaloneCommands.includes(interaction.commandName)) return;
 
     if (interaction.commandName === "controlepannel") {
@@ -396,62 +365,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (interaction.commandName === "application") {
       const subcommand = interaction.options.getSubcommand();
-      if (subcommand === "setup") {
-        const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
-        const config = await requireHighStaffSetup(interaction, selectedHighStaffRoleId);
-        if (!config) return;
-        const updatedConfig = {
-          ...config,
-          staffRoleId: interaction.options.getRole("staff_role", true).id,
-          mediaApplicationRoleId: interaction.options.getRole("media_role", true).id,
-          highStaffRoleId: selectedHighStaffRoleId,
-          applicationReviewChannelId: interaction.options.getChannel("support_review_channel", true).id,
-          mediaApplicationReviewChannelId: interaction.options.getChannel("media_review_channel", true).id,
-          applicationPanelChannelId: interaction.options.getChannel("panel_channel", true).id,
-          applications: { ...DEFAULT_APPLICATIONS, ...getApplications(config) },
-        };
-        await setGuild(interaction.guildId, updatedConfig);
-        const panelChannel = interaction.options.getChannel("panel_channel", true); await panelChannel.send(applicationPanel(updatedConfig));
-        return interaction.reply({ content: "Application system configured and panel posted in " + panelChannel + ".", ephemeral: true });
-      }
-      const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId || !config?.mediaApplicationReviewChannelId || !config?.mediaApplicationRoleId) return interaction.reply({ content: "Run /application setup first.", ephemeral: true });
-      if (subcommand === "panel") {
-        if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true });
-        const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
-        if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
-        await panelChannel.send(applicationPanel(config));
-        return interaction.reply({ content: `Application panel posted in ${panelChannel}.`, ephemeral: true });
-      }
-      return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });
-    }
-
-    if (interaction.commandName === "setup") {
-      const config = await getGuild(interaction.guildId);
-      if (!config?.highStaffRoleId) return interaction.reply({ content: "Run /ticket setup first to configure the High Staff Role.", ephemeral: true });
-      if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can use /setup.", ephemeral: true });
-      const ticketType = interaction.options.getString("ticket_type", true), category = interaction.options.getChannel("category", true);
-      await setGuild(interaction.guildId, { ...config, categoryIds: { ...(config.categoryIds || {}), [ticketType]: category.id } });
-      return interaction.reply({ content: `New **${ticketType}** tickets will be created in ${category}.`, ephemeral: true });
-    }
-
-    const subcommand = interaction.commandName === "ticket" ? interaction.options.getSubcommand() : interaction.commandName;
-    if (subcommand === "setup") {
-      const selectedHighStaffRoleId = interaction.options.getRole("high_staff_role", true).id;
-      const existingGuildConfig = await requireHighStaffSetup(interaction, selectedHighStaffRoleId);
-      if (!existingGuildConfig) return;
-      const config = {
-        ...existingGuildConfig,
-        staffRoleId: interaction.options.getRole("staff_role", true).id,
-        highStaffRoleId: selectedHighStaffRoleId,
-        categoryId: interaction.options.getChannel("category", true).id,
-        panelChannelId: interaction.options.getChannel("panel_channel", true).id,
-        transcriptChannelId: interaction.options.getChannel("transcript_channel")?.id || null,
-      };
-      await setGuild(interaction.guildId, config); const target = interaction.options.getChannel("panel_channel", true); await target.send(panel(config));
-      return interaction.reply({ content: `Ticket system configured and panel posted in ${target}.`, ephemeral: true });
-    }
-
-    const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Run /ticket setup first.", ephemeral: true });
+      const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Open /controlepannel first.", ephemeral: true });
     if (subcommand === "panel") {
       if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true });
       const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
