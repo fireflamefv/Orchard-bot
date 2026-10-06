@@ -408,14 +408,20 @@ client.on(Events.InteractionCreate, async interaction => {
           applicationReviewChannelId: interaction.options.getChannel("support_review_channel", true).id,
           mediaApplicationReviewChannelId: interaction.options.getChannel("media_review_channel", true).id,
           applicationPanelChannelId: interaction.options.getChannel("panel_channel", true).id,
-          applications: { ...getApplications(config), ...DEFAULT_APPLICATIONS },
+          applications: { ...DEFAULT_APPLICATIONS, ...getApplications(config) },
         };
         await setGuild(interaction.guildId, updatedConfig);
         const panelChannel = interaction.options.getChannel("panel_channel", true); await panelChannel.send(applicationPanel(updatedConfig));
         return interaction.reply({ content: "Application system configured and panel posted in " + panelChannel + ".", ephemeral: true });
       }
       const config = await getGuild(interaction.guildId); if (!config?.applicationReviewChannelId || !config?.mediaApplicationReviewChannelId || !config?.mediaApplicationRoleId) return interaction.reply({ content: "Run /application setup first.", ephemeral: true });
-      if (subcommand === "panel") { if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true }); await interaction.channel.send(applicationPanel(config)); return interaction.reply({ content: "Application panel posted.", ephemeral: true }); }
+      if (subcommand === "panel") {
+        if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true });
+        const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
+        if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
+        await panelChannel.send(applicationPanel(config));
+        return interaction.reply({ content: `Application panel posted in ${panelChannel}.`, ephemeral: true });
+      }
       return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });
     }
 
@@ -446,7 +452,13 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Run /ticket setup first.", ephemeral: true });
-    if (subcommand === "panel") { if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true }); await interaction.channel.send(panel(config)); return interaction.reply({ content: "Ticket panel posted.", ephemeral: true }); }
+    if (subcommand === "panel") {
+      if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true });
+      const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
+      if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured ticket panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
+      await panelChannel.send(panel(config));
+      return interaction.reply({ content: `Ticket panel posted in ${panelChannel}.`, ephemeral: true });
+    }
 
     if (subcommand === "closerequest") {
       if (!interaction.inGuild()) return interaction.reply({ content: "This command can only be used in a ticket channel.", ephemeral: true });
