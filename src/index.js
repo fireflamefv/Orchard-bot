@@ -38,6 +38,14 @@ const {
   handleWarningInteraction,
   warningSetupCommand,
 } = require("./warnings");
+const {
+  mainPanel: controlPanelMain,
+  handleControlPanelInteraction,
+  handleControlPanelModal,
+  createOrUpdateControlPanel,
+  customizationPanel,
+  DEFAULT_TICKET_DESCRIPTION,
+} = require("./controlPanel");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -87,6 +95,10 @@ const commands = [
   ...warningCommands(),
   warningSetupCommand(),
 
+  new SlashCommandBuilder().setName("controlepannel").setDescription("Create or update the server Control Panel")
+    .setDMPermission(false)
+    .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices({ name: "Customize", value: "customize" })),
+
   new SlashCommandBuilder().setName("setup").setDescription("Configure an individual ticket category")
     .setDefaultMemberPermissions(null)
     .addStringOption(option => option.setName("ticket_type").setDescription("Ticket type to configure").setRequired(true).addChoices(
@@ -105,20 +117,10 @@ const client = new Client({
   ],
 });
 
-function panel() {
+function panel(config = {}) {
+  const description = config.ticketPanelDescription || DEFAULT_TICKET_DESCRIPTION;
   return {
-    embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Client Support").setDescription([
-      "**🎫 Support Ticket**", "", "**Need help? Select the ticket type that best matches your request.**", "",
-      "**💰 Billing Ticket**", "For billing, purchases, payments, or other payment-related questions.", "",
-      "**🚨 Report Ticket**", "Use this to report:", "• Users claiming Orchard is malware", "• Unofficial YouTube videos promoting fake Orchard clients containing malware", "• Users asking to receive Orchard+, Booster Orchard, or other paid perks for free", "",
-      "**❓ Miscellaneous Ticket**", "For questions or issues that don't fit into the other ticket categories.", "",
-      "**🛠️ Support Ticket**", "For general support, server help, or questions that require assistance.", "", "---", "",
-      "### ⚠️ Before Opening a Ticket", "", "**Please choose the appropriate ticket type and TELL US WHY you are making the ticket.**", "",
-      "Before opening a ticket, please check:", "<#1492282757059969035>", "<#1453587959298265262>", "",
-      "**Please do not ask for a download if you cannot find the file in <#1453587959298265262>.**", "If the file isn't there, it means it is currently down for testing or updating.", "",
-      "**Configs can be found in:**", "<#1512710879559553116>", "", "Please **do not open a ticket asking for configs** if they are already available there.", "",
-      "**Please select the appropriate ticket type below to get started!**",
-    ].join("\n")).setFooter({ text: "Please open only one ticket at a time." })],
+    embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Client Support").setDescription(description).setFooter({ text: "Please open only one ticket at a time." })],
     components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("ticket:create").setPlaceholder("Select a ticket type").addOptions(
       { label: "Support Ticket", value: "support", description: "General support or server help", emoji: "🎫" },
       { label: "Report Ticket", value: "report", description: "Report a person or suspicious content", emoji: "🆘" },
