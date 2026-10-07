@@ -80,7 +80,10 @@ const commands = [
 
   new SlashCommandBuilder().setName("controlepannel").setDescription("Create or update the server Control Panel")
     .setDMPermission(false)
-    .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices({ name: "Customize", value: "customize" })),
+    .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices(
+      { name: "Customize", value: "customize" },
+      { name: "High Staff Roles", value: "highstaffroles" }
+    )),
 
 ].map(command => command.toJSON());
 
@@ -118,8 +121,11 @@ const ticketForms = {
 function ticketForm(topic) { return ticketForms[topic]; }
 function isStaff(member, config) { return member.permissions.has(PermissionFlagsBits.ManageChannels) || member.roles.cache.has(config.staffRoleId); }
 function isHighStaff(member, config, selectedRoleId = null) {
-  const roleId = config?.highStaffRoleId || selectedRoleId;
-  return Boolean(roleId && member?.roles?.cache?.has(roleId));
+  const roleIds = Array.isArray(config?.highStaffRoleIds) && config.highStaffRoleIds.length
+    ? config.highStaffRoleIds
+    : (config?.highStaffRoleId ? [config.highStaffRoleId] : []);
+  if (selectedRoleId) roleIds.push(selectedRoleId);
+  return roleIds.some(roleId => member?.roles?.cache?.has(roleId));
 }
 async function requireHighStaffSetup(interaction, selectedRoleId = null) {
   const config = await getGuild(interaction.guildId);
@@ -366,6 +372,26 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName !== "ticket" && interaction.commandName !== "application" && !standaloneCommands.includes(interaction.commandName)) return;
 
     if (interaction.commandName === "controlepannel") {
+      const action = interaction.options.getString("action");
+      if (action === "highstaffroles") {
+        const config = await getGuild(interaction.guildId);
+        if (!isHighStaff(interaction.member, config)) {
+          return interaction.reply({ content: "Only members with one of the configured High Staff Roles can change the High Staff Roles.", ephemeral: true });
+        }
+        const currentRoles = Array.isArray(config?.highStaffRoleIds) && config.highStaffRoleIds.length
+          ? config.highStaffRoleIds
+          : (config?.highStaffRoleId ? [config.highStaffRoleId] : []);
+        const menu = new (require("discord.js").RoleSelectMenuBuilder)()
+          .setCustomId("cp:select-highstaffroles")
+          .setPlaceholder("Select High Staff Roles")
+          .setMinValues(1)
+          .setMaxValues(10);
+        return interaction.reply({
+          content: "Select all roles that should be allowed to edit the Control Panel." + (currentRoles.length ? "\n\nCurrent: " + currentRoles.map(id => "<@&" + id + ">").join(", ") : ""),
+          components: [new ActionRowBuilder().addComponents(menu)],
+          ephemeral: true
+        });
+      }
       const result = await createOrUpdateControlPanel(interaction);
       if (result.error) return interaction.reply({ content: result.error, ephemeral: true });
       if (interaction.options.getString("action") === "customize") {
