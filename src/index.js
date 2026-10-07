@@ -80,7 +80,13 @@ const commands = [
 
   new SlashCommandBuilder().setName("controlepannel").setDescription("Create or update the server Control Panel")
     .setDMPermission(false)
-    .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices({ name: "Customize", value: "customize" })),
+    .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices({ name: "Customize", value: "customize" }))
+    .addSubcommand(sub => sub.setName("highstaffroles").setDescription("Configure multiple High Staff roles")
+      .addRoleOption(o => o.setName("role1").setDescription("First High Staff role").setRequired(true))
+      .addRoleOption(o => o.setName("role2").setDescription("Second High Staff role").setRequired(false))
+      .addRoleOption(o => o.setName("role3").setDescription("Third High Staff role").setRequired(false))
+      .addRoleOption(o => o.setName("role4").setDescription("Fourth High Staff role").setRequired(false))
+      .addRoleOption(o => o.setName("role5").setDescription("Fifth High Staff role").setRequired(false))),
 
 ].map(command => command.toJSON());
 
@@ -118,8 +124,11 @@ const ticketForms = {
 function ticketForm(topic) { return ticketForms[topic]; }
 function isStaff(member, config) { return member.permissions.has(PermissionFlagsBits.ManageChannels) || member.roles.cache.has(config.staffRoleId); }
 function isHighStaff(member, config, selectedRoleId = null) {
-  const roleId = config?.highStaffRoleId || selectedRoleId;
-  return Boolean(roleId && member?.roles?.cache?.has(roleId));
+  const roleIds = Array.isArray(config?.highStaffRoleIds) && config.highStaffRoleIds.length
+    ? config.highStaffRoleIds
+    : (config?.highStaffRoleId ? [config.highStaffRoleId] : []);
+  if (selectedRoleId) roleIds.push(selectedRoleId);
+  return roleIds.some(roleId => member?.roles?.cache?.has(roleId));
 }
 async function requireHighStaffSetup(interaction, selectedRoleId = null) {
   const config = await getGuild(interaction.guildId);
