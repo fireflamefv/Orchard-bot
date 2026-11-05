@@ -78,11 +78,9 @@ function normalizeApplicationConfig(config) {
 async function readData() {
   try {
     const data = JSON.parse(await fs.readFile(dataFile, "utf8"));
-    data.warnings ||= {};
-    data.warningCounters ||= {};
     return data;
   } catch (error) {
-    if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {}, warnings: {}, warningCounters: {} };
+    if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {} };
     throw error;
   }
 }
@@ -193,45 +191,6 @@ async function updateApplication(applicationId, updates) {
   return normalizeApplicationRecord(data.applications[applicationId]);
 }
 
-async function getActiveWarnings(guildId, userId = null) {
-  const data = await readData();
-  const warnings = Object.values(data.warnings || {}).filter(warning =>
-    warning.guildId === guildId && (!userId || warning.userId === userId)
-  );
-  return warnings;
-}
-
-async function getWarningById(guildId, warningId) {
-  const data = await readData();
-  const warning = data.warnings?.[warningId];
-  return warning && warning.guildId === guildId ? warning : null;
-}
-
-async function createWarning(warning) {
-  const data = await readData();
-  data.warnings ||= {};
-  data.warnings[warning.id] = warning;
-  await save(data);
-  return warning;
-}
-
-async function removeWarning(guildId, warningId, removal = {}) {
-  const data = await readData();
-  const warning = data.warnings?.[warningId];
-  if (!warning || warning.guildId !== guildId) return null;
-  delete data.warnings[warningId];
-  await save(data);
-  return { ...warning, ...removal };
-}
-
-async function nextWarningNumber() {
-  const data = await readData();
-  data.warningCounters ||= {};
-  data.warningCounters.global = Number(data.warningCounters.global || 0) + 1;
-  await save(data);
-  return data.warningCounters.global;
-}
-
 async function closeTicket(channelId) {
   const data = await readData();
   if (!data.tickets[channelId]) return null;
@@ -255,9 +214,4 @@ module.exports = {
   saveApplication,
   getApplication,
   updateApplication,
-  getActiveWarnings,
-  getWarningById,
-  createWarning,
-  removeWarning,
-  nextWarningNumber,
 };

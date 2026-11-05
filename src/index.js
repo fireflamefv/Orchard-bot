@@ -33,11 +33,6 @@ const {
   handleApplicationInteraction, handleApplicationMessage,
 } = require("./applications");
 const {
-  cleanupAllExpiredWarnings,
-  warningCommands,
-  handleWarningInteraction,
-} = require("./warnings");
-const {
   mainPanel: controlPanelMain,
   handleControlPanelInteraction,
   handleControlPanelModal,
@@ -76,7 +71,6 @@ const commands = [
   new SlashCommandBuilder().setName("remove").setDescription("Remove a member from the current ticket")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
-  ...warningCommands(),
 
   new SlashCommandBuilder().setName("controlepannel").setDescription("Create or update the server Control Panel")
     .setDMPermission(false)
@@ -261,16 +255,14 @@ async function closeTicketChannel(channel, config, closedBy) {
 }
 
 client.once(Events.ClientReady, async readyClient => {
-  await cleanupAllExpiredWarnings(readyClient);
-  setInterval(() => cleanupAllExpiredWarnings(readyClient), 60_000).unref();
   const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
-  const route = process.env.GUILD_ID ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID) : Routes.applicationCommands(readyClient.user.id);
+  const route = process.env.GUILD_ID
+    ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID)
+    : Routes.applicationCommands(readyClient.user.id);
 
-  const registeredCommands = await rest.get(route);
-  const legacySetupCommands = registeredCommands.filter(command => ["setup", "setupwarns"].includes(command.name));
-  for (const command of legacySetupCommands) await rest.delete(`${route}/${command.id}`);
-
+  // Replace the command set on every startup so Discord always has the current definitions.
   await rest.put(route, { body: commands });
+  console.log(`Registered ${commands.length} slash commands ${process.env.GUILD_ID ? `to guild ${process.env.GUILD_ID}` : "globally"}`);
   console.log(`Ready as ${readyClient.user.tag}`);
 });
 
@@ -288,8 +280,6 @@ client.on(Events.InteractionCreate, async interaction => {
     if (controlPanelModalHandled) return;
     const controlPanelHandled = await handleControlPanelInteraction(interaction);
     if (controlPanelHandled) return;
-    const warningHandled = await handleWarningInteraction(interaction);
-    if (warningHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
