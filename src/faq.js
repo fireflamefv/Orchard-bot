@@ -81,6 +81,7 @@ function ticketModal(topic,panelMessageId,form) {
 }
 
 function adminHome(c,page=0) {
+  normalizeFaqs(c);
   const entries=[...c.faqs].sort((a,b)=>a.order-b.order), pages=Math.max(1,Math.ceil(entries.length/25)), p=Math.min(Math.max(0,page),pages-1), chunk=entries.slice(p*25,(p+1)*25);
   const components=[];
   components.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("faq:admin:select:"+p).setPlaceholder("Select an FAQ to manage").addOptions(chunk.length?chunk.map(x=>({label:x.question.slice(0,100),value:x.id,description:(x.enabled===false?"Disabled":"Enabled")+" • "+x.categories.join(", ")})):[{label:"No FAQs configured",value:"none"}])));
