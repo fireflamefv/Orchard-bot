@@ -40,6 +40,7 @@ const {
   customizationPanel,
   DEFAULT_TICKET_DESCRIPTION,
 } = require("./controlPanel");
+const { startFAQ, handleFAQInteraction, handleFAQModal } = require("./faq");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -99,6 +100,7 @@ function panel(config = {}) {
       { label: "Report Ticket", value: "report", description: "Report a person or suspicious content", emoji: "🆘" },
       { label: "Billing Ticket", value: "billing", description: "Billing for Orchard Nitro and Orchard+", emoji: "💵" },
       { label: "Miscellaneous Ticket", value: "miscellaneous", description: "Questions that don't fit another category", emoji: "❓" },
+      { label: "Bug Report", value: "bug_report", description: "Report an Orchard bug with proof", emoji: "🐛" },
     ))],
   };
 }
@@ -111,6 +113,7 @@ const ticketForms = {
   ] },
   billing: { title: "Billing Ticket", panelName: "Billing Panel", fields: [{ id: "billing_issue", label: "What's your Billing issue?", placeholder: "Describe your billing issue." }] },
   miscellaneous: { title: "Miscellaneous Ticket", panelName: "Miscellaneous Panel", fields: [{ id: "details", label: "What can we help you with?", placeholder: "Tell us what you need help with." }] },
+  bug_report: { title: "Bug Report", panelName: "Bug Report Panel", fields: [{ id: "bug_details", label: "Describe the bug and provide proof", placeholder: "Include your Orchard version, steps to reproduce, and proof." }] },
 };
 function ticketForm(topic) { return ticketForms[topic]; }
 function isStaff(member, config) { return member.permissions.has(PermissionFlagsBits.ManageChannels) || member.roles.cache.has(config.staffRoleId); }
@@ -276,8 +279,12 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    const faqModalHandled = await handleFAQModal(interaction);
+    if (faqModalHandled) return;
     const controlPanelModalHandled = await handleControlPanelModal(interaction);
     if (controlPanelModalHandled) return;
+    const faqHandled = await handleFAQInteraction(interaction, ticketForm);
+    if (faqHandled) return;
     const controlPanelHandled = await handleControlPanelInteraction(interaction);
     if (controlPanelHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
@@ -286,8 +293,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
       const existing = await getOpenTicket(interaction.guildId, interaction.user.id); if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
       const topic = interaction.values[0], form = ticketForm(topic); if (!form) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
-      const modal = new ModalBuilder().setCustomId(`ticket:form:${topic}:${interaction.message.id}`).setTitle(form.title).addComponents(form.fields.map(field => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(field.id).setLabel(field.label).setStyle(TextInputStyle.Paragraph).setPlaceholder(field.placeholder).setRequired(true).setMaxLength(1000))));
-      return interaction.showModal(modal);
+      return startFAQ(interaction, topic);
     }
 
     if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
