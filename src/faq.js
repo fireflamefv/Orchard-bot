@@ -181,7 +181,7 @@ async function handleFAQInteractionImpl(i,ticketForm) {
     if(!faq) return i.reply({content:"That FAQ is no longer available.",ephemeral:true});
     return i.update({embeds:[warningEmbed(),new EmbedBuilder().setColor(0xA435FF).setTitle(faq.question).setDescription(faq.answer.slice(0,4096))],components:[
       new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:back:"+topic+":"+panelId+":"+page).setLabel("Back to FAQ Questions").setStyle(ButtonStyle.Secondary)),
-      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:continue:"+topic+":"+panelId).setLabel("Still Need Help? Create Ticket").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId("faq:cancel").setLabel("Cancel").setStyle(ButtonStyle.Secondary))
+      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:continue:"+topic+":"+panelId).setLabel("Still Need Help? Open a Ticket").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId("faq:cancel").setLabel("Cancel").setStyle(ButtonStyle.Secondary))
     ]});
   }
   if(action==="page"||action==="back") { const c=await getConfig(i.guildId); return i.update(userFaqPayload(c,parts[2],parts[3],Number(parts[4]||0))); }
