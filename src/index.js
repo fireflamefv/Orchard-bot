@@ -307,7 +307,7 @@ client.on(Events.InteractionCreate, async interaction => {
         const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
         if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
         await interaction.deferReply({ ephemeral: true });
-        const number = await nextTicketNumber(interaction.guildId, topic), answers = form.fields.map(field => ({ name: field.label, value: `\`${interaction.fields.getTextInputValue(field.id)}\`\` }));
+        const number = await nextTicketNumber(interaction.guildId, topic), answers = form.fields.map(field => ({ name: field.label, value: "`" + interaction.fields.getTextInputValue(field.id) + "`" }));
         const channel = await interaction.guild.channels.create({ name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90), type: ChannelType.GuildText, parent: config.categoryIds?.[topic] || config.categoryId, topic: `Ticket ${number} - ${form.title} | owner:${interaction.user.id} | type:${topic}`, permissionOverwrites: [
           { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
           { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
