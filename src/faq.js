@@ -44,7 +44,7 @@ function normalizeFaqs(config) {
   config.bugReportGuidelines = typeof config.bugReportGuidelines==="string" ? config.bugReportGuidelines : DEFAULT_BUG_GUIDELINES;
   return config;
 }
-async function getConfig(guildId) { return normalizeFaqs({...((await getGuild(guildId))||{})}); }
+async function getConfig(guildId) { const raw=(await getGuild(guildId))||{}; const c=normalizeFaqs({...raw}); if(!Array.isArray(raw.faqs)||typeof raw.bugReportGuidelines!=="string") await setGuild(guildId,c); return c; }
 async function saveConfig(guildId,c) { normalizeFaqs(c); await setGuild(guildId,c); return c; }
 function warningEmbed() {
   return new EmbedBuilder().setColor(0xA435FF).setTitle("❓ FREQUENTLY ASKED QUESTIONS")
@@ -125,9 +125,13 @@ function faqDetail(x,page=0) {
   ]};
 }
 function faqModal(id,title,question="",answer="") {
+  const q=new TextInputBuilder().setCustomId("question").setLabel("FAQ question").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(200);
+  const a=new TextInputBuilder().setCustomId("answer").setLabel("FAQ answer").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(4000);
+  if(question) q.setValue(String(question).slice(0,200));
+  if(answer) a.setValue(String(answer).slice(0,4000));
   return new ModalBuilder().setCustomId(id).setTitle(title).addComponents(
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("question").setLabel("FAQ question").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(200).setValue(String(question).slice(0,200))),
-    new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("answer").setLabel("FAQ answer").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(4000).setValue(String(answer).slice(0,4000)))
+    new ActionRowBuilder().addComponents(q),
+    new ActionRowBuilder().addComponents(a)
   );
 }
 async function isHighStaff(i,c) {
