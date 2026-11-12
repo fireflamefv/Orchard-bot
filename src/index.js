@@ -144,6 +144,7 @@ async function requireTicket(interaction, config, allowOwner = true) {
 }
 
 const closeRequestLocks = new Set();
+const ticketCreationLocks = new Set();
 
 function closeRequestMessage(ticket, reason) {
   const description = [
@@ -299,21 +300,30 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
       const [, , topic, panelMessageId] = interaction.customId.split(":"), form = ticketForm(topic), config = await getGuild(interaction.guildId);
       if (!form || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
-      const existing = await getOpenTicket(interaction.guildId, interaction.user.id); if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
-      await interaction.deferReply({ ephemeral: true });
-      const number = await nextTicketNumber(interaction.guildId, topic), answers = form.fields.map(field => ({ name: field.label, value: `\`${interaction.fields.getTextInputValue(field.id)}\`` }));
-      const channel = await interaction.guild.channels.create({ name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90), type: ChannelType.GuildText, parent: config.categoryIds?.[topic] || config.categoryId, topic: `Ticket ${number} - ${form.title} | owner:${interaction.user.id} | type:${topic}`, permissionOverwrites: [
-        { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
-        { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
-        { id: config.staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
-      ] });
-      await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, panelName: form.panelName, status: "open", createdAt: new Date().toISOString() });
-      if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) await panelMessage.edit(panel(config)).catch(() => {}); }
-      const openingMessage = await channel.send({ content: `<@${interaction.user.id}> <@&${config.staffRoleId}>`, embeds: [
-        new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${form.title}`).setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
-        new EmbedBuilder().setColor(0xA435FF).setTitle("Submitted ticket details").addFields(answers).setFooter({ text: "Pinned for staff." }),
-      ], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:close").setLabel("Close ticket").setStyle(ButtonStyle.Danger).setEmoji("🔒"))] });
-      await openingMessage.pin().catch(() => {}); return interaction.editReply({ content: `Your ticket is ready: ${channel}` });
+      const lockKey = interaction.guildId + ":" + interaction.user.id;
+      if (ticketCreationLocks.has(lockKey)) return interaction.reply({ content: "Your ticket is already being created. Please wait a moment.", ephemeral: true });
+      ticketCreationLocks.add(lockKey);
+      try {
+        const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
+        if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
+        await interaction.deferReply({ ephemeral: true });
+        const number = await nextTicketNumber(interaction.guildId, topic), answers = form.fields.map(field => ({ name: field.label, value: `\`${interaction.fields.getTextInputValue(field.id)}\`\` }));
+        const channel = await interaction.guild.channels.create({ name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90), type: ChannelType.GuildText, parent: config.categoryIds?.[topic] || config.categoryId, topic: `Ticket ${number} - ${form.title} | owner:${interaction.user.id} | type:${topic}`, permissionOverwrites: [
+          { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+          { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+          ...(config.staffRoleId ? [{ id: config.staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : []),
+        ] });
+        await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, panelName: form.panelName, status: "open", createdAt: new Date().toISOString() });
+        if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) await panelMessage.edit(panel(config)).catch(() => {}); }
+        const openingMessage = await channel.send({ content: `<@${interaction.user.id}> ${config.staffRoleId ? `<@&${config.staffRoleId}>` : ""}`, embeds: [
+          new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${form.title}`).setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
+          new EmbedBuilder().setColor(0xA435FF).setTitle("Submitted ticket details").addFields(answers).setFooter({ text: "Pinned for staff." }),
+        ], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:close").setLabel("Close ticket").setStyle(ButtonStyle.Danger).setEmoji("🔒"))] });
+        await openingMessage.pin().catch(() => {});
+        return interaction.editReply({ content: `Your ticket is ready: ${channel}` });
+      } finally {
+        ticketCreationLocks.delete(lockKey);
+      }
     }
 
     if (interaction.isButton() && interaction.customId === "ticket:close") {
