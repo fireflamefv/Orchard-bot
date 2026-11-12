@@ -1,7 +1,7 @@
 const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,EmbedBuilder,RoleSelectMenuBuilder,ChannelSelectMenuBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,ModalBuilder}=require("discord.js");
 const {getGuild,setGuild}=require("./store");
 const {DEFAULT_AUTO_RESPONDERS}=require("./autoResponder");
-const {adminHome:faqAdminHome}=require("./faq");
+const {adminHome:faqAdminHome,getConfig:faqGetConfig}=require("./faq");
 
 const DEFAULT_TICKET_PANEL_DESCRIPTION=[
 "**🎫 Support Ticket**","","**Need help? Select the ticket type that best matches your request.**","","**💰 Billing Ticket**","For billing, purchases, payments, or other payment-related questions.","",
@@ -59,7 +59,7 @@ async function handleControlPanelInteraction(i){
  const c=normalize(await getGuild(i.guildId)||{});if(!(await allowed(i,c)))return true;const id=i.customId,g=i.guild;
  if(id==="cp:main"||id==="cp:refresh"){const n=await config(i.guildId);return i.update(main(n))}
  if(id==="cp:tickets")return i.update(tickets(c,g));
- if(id==="cp:faqs")return i.update(faqAdminHome(c));
+ if(id==="cp:faqs"){const faqConfig=await faqGetConfig(i.guildId);return i.update(faqAdminHome(faqConfig))}
  if(id==="cp:applications")return i.update(apps());
  if(id==="cp:auto")return i.update(auto(c));
  if(id==="cp:customize")return i.update(custom(c));
