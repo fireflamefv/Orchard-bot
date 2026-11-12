@@ -60,11 +60,11 @@ function userFaqPayload(config,topic,panelMessageId,page=0) {
     new ButtonBuilder().setCustomId("faq:page:"+topic+":"+panelMessageId+":"+(safePage+1)).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(safePage===pages-1)
   ));
   rows.push(new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("faq:continue:"+topic+":"+panelMessageId).setLabel("Still Need Help? Create Ticket").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("faq:continue:"+topic+":"+panelMessageId).setLabel("Still Need Help? Open a Ticket").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId("faq:cancel").setLabel("Cancel").setStyle(ButtonStyle.Secondary)
   ));
-  const desc=faqs.length ? "Select a question below to view its answer. You can return to this list to view other answers." : "There are no FAQ entries configured for this category. You can continue to create a ticket.";
-  return {embeds:[warningEmbed(),new EmbedBuilder().setColor(0xA435FF).setDescription(desc)],components:rows};
+  const desc=faqs.length ? "Select a question below to view its answer. You can return to this list to view other answers." : "There are no FAQ entries configured for this category.";
+  return {embeds:[warningEmbed(),new EmbedBuilder().setColor(0xA435FF).setDescription(desc),new EmbedBuilder().setColor(0xA435FF).setDescription("**❓ Still need help?**\n\nIf your question isn't answered above, open a ticket and our support team will assist.")],components:rows};
 }
 async function startFAQ(i,topic) {
   const c=await getConfig(i.guildId);
@@ -78,30 +78,6 @@ async function startFAQ(i,topic) {
 function ticketModal(topic,panelMessageId,form) {
   const {ModalBuilder,TextInputBuilder,TextInputStyle,ActionRowBuilder}=require("discord.js");
   return new ModalBuilder().setCustomId("ticket:form:"+topic+":"+panelMessageId).setTitle(form.title).addComponents(form.fields.map(field=>new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(field.id).setLabel(field.label).setStyle(TextInputStyle.Paragraph).setPlaceholder(field.placeholder).setRequired(true).setMaxLength(1000))));
-}
-async function handleFAQInteraction(i, ticketForm) {
-  if(!i.customId?.startsWith("faq:")) return false;
-  const parts=i.customId.split(":"), action=parts[1];
-  if(action==="cancel") { await i.update({content:"FAQ suggestions cancelled. No ticket was created.",embeds:[],components:[]}); return true; }
-  if(action==="question" && i.isStringSelectMenu()) {
-    const [, ,topic,panelId,page,id]=parts, c=await getConfig(i.guildId);
-    const faq=c.faqs.find(x=>x.id===i.values[0] && x.enabled!==false && x.categories.includes(topic));
-    if(!faq) { await i.reply({content:"That FAQ is no longer available. Please return to the question list.",ephemeral:true}); return true; }
-    return i.update({embeds:[warningEmbed(),new EmbedBuilder().setColor(0xA435FF).setTitle(faq.question).setDescription(faq.answer.slice(0,4096))],components:[
-      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:back:"+topic+":"+panelId+":"+page).setLabel("Back to FAQ Questions").setStyle(ButtonStyle.Secondary)),
-      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:continue:"+topic+":"+panelId).setLabel("Still Need Help? Create Ticket").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId("faq:cancel").setLabel("Cancel").setStyle(ButtonStyle.Secondary))
-    ]});
-  }
-  if(action==="page" || action==="back") {
-    const topic=parts[2], panelId=parts[3], page=Number(parts[4]||0), c=await getConfig(i.guildId);
-    return i.update(userFaqPayload(c,topic,panelId,page));
-  }
-  if(action==="continue" || action==="bug-continue") {
-    const topic=action==="bug-continue"?"bug_report":parts[2], panelId=action==="bug-continue"?parts[2]:parts[3], form=ticketForm(topic);
-    if(!form) { await i.update({content:"That ticket type is unavailable.",embeds:[],components:[]}); return true; }
-    return i.showModal(ticketModal(topic,panelId,form));
-  }
-  return false;
 }
 
 function adminHome(c,page=0) {
