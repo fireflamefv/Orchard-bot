@@ -31,7 +31,13 @@ function openBrowser(url) {
   const cmd = process.platform === 'win32' ? `cmd /c start "" "${url}"`
     : process.platform === 'darwin' ? `open "${url}"`
     : `xdg-open "${url}"`;
-  exec(cmd, err => { if (err) console.warn(`[dashboard] could not open browser automatically: ${err.message}`); });
+  exec(cmd, err => {
+    if (err) {
+      // Headless Linux / no desktop browser: expected on VPS and remote servers — not an error.
+      console.log(`[dashboard] no local browser found (${process.platform}). Open ${url} in your browser, or forward it over SSH: ssh -L ${new URL(url).port || '3000'}:127.0.0.1:${new URL(url).port || '3000'} <user>@<server>`);
+      console.log('[dashboard] set DASHBOARD_NO_OPEN=true in .env to silence this message.');
+    }
+  });
 }
 
 /**
