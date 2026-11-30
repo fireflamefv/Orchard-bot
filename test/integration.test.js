@@ -1,0 +1,361 @@
+'use strict';
+/**
+ * Integration test for the analytics website + analytics hooks.
+ * Uses a throwaway data directory (ORCHARD_DATA_DIR), a mocked Discord client and real HTTP
+ * requests against the real Express app. Run: npm test
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+
+// MUST be set before any repo module is required (they read env at load time).
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orchard-test-'));
+process.env.ORCHARD_DATA_DIR = tmpDir;
+process.env.DASHBOARD_NO_OPEN = 'true';
+process.env.DISCORD_TOKEN = process.env.DISCORD_TOKEN || 'test-only-not-a-real-token';
+
+const PORT = 3737;
+const BASE = `http://127.0.0.1:${PORT}`;
+
+const store = require('../src/store');
+const tsource = require('../dashboard/lib/ticketSource');
+const analytics = require('../dashboard/lib/analytics');
+const { archiveTranscript } = require('../src/transcriptArchive');
+const { startDashboard, stopDashboard } = require('../dashboard/server');
+
+let failures = 0;
+const ok = (name) => console.log(`  ✓ ${name}`);
+async function step(name, fn) {
+  try { await fn(); ok(name); }
+  catch (err) { failures += 1; console.error(`  ✗ ${name}\n    ${err.stack || err}`); }
+}
+
+// Raw HTTP GET with a fresh socket (bypasses undici keep-alive pooling, which holds dead
+// connections after stopDashboard() and breaks fetch() across a dashboard restart).
+function rawGet(pathName) {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port: PORT, path: pathName, agent: false }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject);
+    req.setTimeout(10000, () => req.destroy(new Error('rawGet timed out')));
+  });
+}
+
+const getJson = async (url) => { const r = await fetch(BASE + url); const body = await r.json().catch(() => null); return { status: r.status, body }; };
+const daysAgo = (n, hours = 0) => new Date(Date.now() - n * 86400000 - hours * 3600000).toISOString();
+
+const fakeClient = () => ({
+  isReady: () => true,
+  user: { tag: 'Orchard#0001', username: 'Orchard' },
+  guilds: { cache: new Map([['guild-test', {}]]) },
+  uptime: 65_000,
+});
+
+async function seed() {
+  const t1Created = new Date(Date.now() - 7200000).toISOString();
+  const mk = (channelId, extra) => store.saveTicket({
+    channelId, guildId: 'guild-test', ownerId: '800000000000000099', ownerName: 'Owner X', ownerAvatar: null,
+    number: 0, type: 'support', panelName: 'Support Panel', status: 'open',
+    createdAt: t1Created, lastActiveAt: t1Created, ...extra,
+  });
+
+  await mk('1111111111111111111', { number: 1, type: 'support', ownerId: '800000000000000001', ownerName: 'Owner One', createdAt: t1Created, lastActiveAt: t1Created,
+    totalMessages: 5, staffMessageCount: 2, messagesByStaff: { '800000000000000101': 2 }, staffIds: ['800000000000000101'],
+    staffNames: { '800000000000000101': 'Staff One' }, firstResponseAt: new Date(new Date(t1Created).getTime() + 300000).toISOString(), firstResponderId: '800000000000000101', firstResponderName: 'Staff One' });
+
+  const t2Created = daysAgo(3);
+  await mk('2222222222222222222', { number: 2, type: 'billing', ownerId: '800000000000000002', ownerName: 'Owner Two', status: 'closed', createdAt: t2Created, closedAt: new Date(new Date(t2Created).getTime() + 7200000).toISOString(),
+    closedBy: '800000000000000101', closedByName: 'Staff One' });
+
+  const t3Created = daysAgo(10);
+  await mk('3333333333333333333', { number: 3, type: 'support', ownerId: '800000000000000003', ownerName: 'Owner Three', status: 'closed', createdAt: t3Created, closedAt: new Date(new Date(t3Created).getTime() + 5400000).toISOString(),
+    totalMessages: 9, staffMessageCount: 4, messagesByStaff: { '800000000000000101': 3, '800000000000000102': 1 }, staffIds: ['800000000000000101', '800000000000000102'],
+    staffNames: { '800000000000000101': 'Staff One', '800000000000000102': 'Staff Two' }, firstResponseAt: new Date(new Date(t3Created).getTime() + 180000).toISOString(), firstResponderId: '800000000000000101', firstResponderName: 'Staff One' });
+
+  // Legacy record: missing every analytics field — must not crash anything.
+  await store.saveTicket({ channelId: '4444444444444444444', guildId: 'guild-test', ownerId: '800000000000000004', number: 4, type: 'support', panelName: 'Support Panel', status: 'open', createdAt: daysAgo(1) });
+
+  const t5Created = daysAgo(400);
+  await mk('5555555555555555555', { number: 5, type: 'billing', ownerId: '800000000000000005', ownerName: 'Owner Five', status: 'closed', createdAt: t5Created, closedAt: new Date(new Date(t5Created).getTime() + 1800000).toISOString(),
+    totalMessages: 12, staffMessageCount: 4, messagesByStaff: { '800000000000000102': 4 }, staffIds: ['800000000000000102'],
+    staffNames: { '800000000000000102': 'Staff Two' }, closedBy: '800000000000000102', closedByName: 'Staff Two' });
+
+  // Analytics-hook style writes (message counting + close + transcript).
+  const t1 = await store.getTicket('1111111111111111111');
+  await analytics.recordTicketMessage(t1, { author: { id: '800000000000000101', bot: false, username: 'Staff One' } }, { permissions: { has: () => true } });
+  await analytics.recordTicketOpened(t1, { id: '800000000000000001', username: 'Owner One' });
+  const t2Closed = await store.getTicket('2222222222222222222');
+  await analytics.recordTicketClosed(t2Closed, '800000000000000101', 'Staff One');
+  await analytics.recordTicketClosed(t2Closed, '800000000000000101', 'Staff One'); // dedupe check
+
+  const archived = archiveTranscript('transcript-closed-0002-2222222222222222222.html', '<!DOCTYPE html><html><head><title>t2</title></head><body>Ticket #2 transcript</body></html>');
+  await analytics.recordTranscriptGenerated(t2Closed, archived.file, '800000000000000101', 'Staff One');
+}
+
+(async () => {
+  console.log('Seeding test data in', tmpDir);
+  await seed();
+
+  console.log('\nStarting analytics website…');
+  const started = await startDashboard({ client: fakeClient(), port: PORT });
+  assert.equal(started.started, true, `dashboard should start: ${started.error || ''}`);
+  ok('dashboard listening on 127.0.0.1');
+
+  console.log('\nRunning checks…');
+
+  await step('GET / serves the website', async () => {
+    const r = await fetch(`${BASE}/`);
+    const body = await r.text();
+    assert.equal(r.status, 200);
+    assert.match(body, /Orchard/i);
+  });
+
+  await step('GET /api/status reports bot + storage', async () => {
+    const { status, body } = await getJson('/api/status');
+    assert.equal(status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.bot.connected, true);
+    assert.equal(body.bot.tag, 'Orchard#0001');
+    assert.ok(body.storage.ticketsCount >= 5);
+    assert.ok(body.storage.transcriptsCount >= 1);
+  });
+
+  await step('GET /api/dashboard?range=all returns real KPIs', async () => {
+    const { status, body } = await getJson('/api/dashboard?range=all');
+    assert.equal(status, 200);
+    assert.equal(body.totals.created, 5);
+    assert.equal(body.totals.closed, 3);
+    assert.equal(body.totals.currentlyOpen, 2);
+    assert.equal(body.totals.allTimeCreated, 5);
+    assert.equal(body.totals.allTimeClosed, 3);
+    assert.equal(body.totals.createdToday >= 1, true);
+    // Seeded: T1 5min, T3 3min first response (T2 closed later via hook adds none)
+    assert.equal(body.averages.firstResponseMs, 240000);
+    // Seeded: T2 2h, T3 1.5h, T5 30min durations
+    assert.equal(body.averages.closeMs, 4800000);
+    assert.equal(body.averages.sampleSizeClose, 3);
+    assert.equal(body.mostPopularCategory.name, 'Support');
+    assert.ok(Array.isArray(body.recentActivity));
+    assert.ok(Array.isArray(body.recentStaffActivity));
+    assert.ok(body.series && body.series.labels.length >= 1);
+  });
+
+  await step('GET /api/dashboard rejects bad custom range with 400', async () => {
+    const { status } = await getJson('/api/dashboard?range=custom');
+    assert.equal(status, 400);
+  });
+
+  await step('GET /api/dashboard accepts valid custom range', async () => {
+    const { status, body } = await getJson('/api/dashboard?range=custom&from=2025-01-01&to=2026-12-31');
+    assert.equal(status, 200);
+    assert.equal(body.totals.created, 5);
+  });
+
+  await step('GET /api/dashboard?range=bogus falls back to default, not an error', async () => {
+    const { status } = await getJson('/api/dashboard?range=bogus');
+    assert.equal(status, 200);
+  });
+
+  await step('GET /api/tickets/stats?range=all returns per-day/week/month series + category breakdown', async () => {
+    const { status, body } = await getJson('/api/tickets/stats?range=all');
+    assert.equal(status, 200);
+    assert.equal(body.totals.deleted, null, 'deleted tickets are not tracked — must be null, never invented');
+    assert.ok(['month', 'day', 'hour'].includes(body.perDay.granularity));
+    assert.equal(body.perDay.labels.length, body.perDay.created.length);
+    assert.ok(body.perWeek.labels.length >= 1 && body.perMonth.labels.length >= 1);
+    const support = body.byCategory.find(c => c.id === 'support');
+    assert.equal(support.total, 3);
+    assert.equal(support.open, 2); // T1 and legacy T4 still open
+    assert.ok(Math.abs(support.percent - 60) < 0.1);
+    assert.equal(body.mostPopularCategory.name, 'Support');
+  });
+
+  await step('GET /api/staff?range=all aggregates recorded staff involvement', async () => {
+    const { status, body } = await getJson('/api/staff?range=all');
+    assert.equal(status, 200);
+    const s1 = body.staff.find(s => s.id === '800000000000000101');
+    const s2 = body.staff.find(s => s.id === '800000000000000102');
+    assert.ok(s1 && s2, 'both staff members present');
+    assert.equal(s1.handled, 3); // T1 + T3 + closed T2 (closer is tracked)
+    assert.equal(s1.messages, 6); // 3 (T1: 2 seeded + 1 analytics hook) + 3 (T3) — bot messages never counted
+    assert.equal(s1.avgFirstResponseMs, 240000); // (300000 + 180000) / 2
+    assert.equal(s2.handled, 2); // T3 + T5
+    assert.equal(body.leaderboards.mostHandled[0].handled, 3);
+    assert.equal(body.leaderboards.fastestResponse[0].id, '800000000000000101');
+  });
+
+  await step('GET /api/staff/800000000000000101 returns detail with related tickets + events', async () => {
+    const { status, body } = await getJson('/api/staff/800000000000000101?range=all');
+    assert.equal(status, 200);
+    assert.equal(body.staff.id, '800000000000000101');
+    assert.ok(body.recentTickets.length >= 1);
+    assert.ok(Array.isArray(body.recentActivity));
+  });
+
+  await step('GET /api/staff rejects malformed IDs', async () => {
+    const { status } = await getJson('/api/staff/not-an-id');
+    assert.equal(status, 400);
+  });
+
+  await step('GET /api/history filters: search by number, status, category, staff', async () => {
+    const byNumber = await getJson('/api/history?search=%230002&range=all');
+    assert.equal(byNumber.body.items.length, 1);
+    assert.equal(byNumber.body.items[0].number, 2);
+    const open = await getJson('/api/history?status=open&range=all');
+    assert.equal(open.body.total, 2);
+    const billing = await getJson('/api/history?category=billing&range=all');
+    assert.equal(billing.body.total, 2);
+    const staffHit = await getJson('/api/history?staff=800000000000000101&range=all');
+    assert.ok(staffHit.body.total >= 2);
+  });
+
+  await step('GET /api/history paginates correctly', async () => {
+    const page1 = await getJson('/api/history?range=all&page=1&pageSize=2');
+    assert.equal(page1.body.items.length, 2);
+    assert.equal(page1.body.pages, 3);
+    const page3 = await getJson('/api/history?range=all&page=3&pageSize=2');
+    assert.equal(page3.body.items.length, 1);
+  });
+
+  await step('GET /api/history/:id returns detail with events + transcript flag', async () => {
+    const { status, body } = await getJson('/api/history/2222222222222222222');
+    assert.equal(status, 200);
+    assert.equal(body.ticket.number, 2);
+    assert.equal(body.ticket.transcript, true);
+    assert.ok(body.events.length >= 1, 'activity events recorded for this ticket');
+  });
+
+  await step('GET /api/history/:id/transcript downloads the archived HTML', async () => {
+    const r = await fetch(BASE + '/api/history/2222222222222222222/transcript');
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-disposition') || '', /attachment/);
+    const html = await r.text();
+    assert.match(html, /Ticket #2 transcript/);
+  });
+
+  await step('Transcript endpoint 404s for tickets without one', async () => {
+    const r = await fetch(BASE + '/api/history/1111111111111111111/transcript');
+    assert.equal(r.status, 404);
+  });
+
+  await step('GET /api/activity returns logged events, deduped', async () => {
+    const { status, body } = await getJson('/api/activity?type=ticket_closed&range=all');
+    assert.equal(status, 200);
+    assert.equal(body.total, 1, 'double logging within the dedupe window is collapsed');
+    assert.equal(body.items[0].action, 'Ticket closed');
+  });
+
+  await step('GET /api/activity/types lists 15 event types', async () => {
+    const { status, body } = await getJson('/api/activity/types');
+    assert.equal(status, 200);
+    assert.equal(body.types.length, 15);
+  });
+
+  await step('GET /api/categories returns per-category stats + configured table', async () => {
+    const { status, body } = await getJson('/api/categories?range=all');
+    assert.equal(status, 200);
+    const support = body.categories.find(c => c.id === 'support');
+    assert.equal(support.total, 3);
+    assert.equal(support.open, 2);
+    assert.equal(body.mostPopularCategory.name, 'Support');
+    assert.ok(Array.isArray(body.configured));
+  });
+
+  await step('CSV exports carry a BOM and real content', async () => {
+    for (const type of ['ticket-stats', 'staff-stats', 'ticket-history', 'activity-logs', 'category-stats']) {
+      const r = await fetch(`${BASE}/api/export?type=${type}&format=csv&range=all`);
+      assert.equal(r.status, 200, type);
+      assert.match(r.headers.get('content-type') || '', /text\/csv/);
+      assert.match(r.headers.get('content-disposition') || '', /attachment; filename="/);
+      const buf = Buffer.from(await r.arrayBuffer());
+      assert.deepEqual([buf[0], buf[1], buf[2]], [0xef, 0xbb, 0xbf], `${type} CSV should start with a UTF-8 BOM`);
+      assert.ok(buf.length > 40, `${type} CSV should have content`);
+    }
+  });
+
+  await step('JSON exports are valid and filtered', async () => {
+    const ticketStats = await getJson('/api/export?type=ticket-stats&format=json&range=all');
+    assert.equal(ticketStats.status, 200);
+    assert.equal(ticketStats.body.totals.created, 5);
+    const history = await getJson('/api/export?type=ticket-history&format=json&range=all&status=open');
+    assert.equal(history.body.count, 2);
+    const activity = await getJson('/api/export?type=activity-logs&format=json&range=all');
+    assert.ok(activity.body.count >= 1);
+    const staff = await getJson('/api/export?type=staff-stats&format=json&range=all');
+    assert.ok(staff.body.staff.some(s => s.name === 'Staff One'));
+    const cats = await getJson('/api/export?type=category-stats&format=json&range=all');
+    assert.equal(cats.body.categories.length, 5);
+  });
+
+  await step('Exports validate type and format', async () => {
+    assert.equal((await getJson('/api/export?type=nonsense&format=csv')).status, 400);
+    assert.equal((await getJson('/api/export?type=ticket-stats&format=xlsx')).status, 400);
+  });
+
+  await step('PUT /api/settings validates, saves and persists', async () => {
+    const bad = await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: 'neon' }) });
+    assert.equal(bad.status, 400);
+    const unknown = await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hacker: true }) });
+    assert.equal(unknown.status, 400);
+    const good = await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: 'light', refreshMs: 5000, defaultRange: 'last7', timezone: 'Pacific/Auckland' }) });
+    assert.equal(good.status, 200);
+    const { body } = await getJson('/api/settings');
+    assert.equal(body.settings.theme, 'light');
+    assert.equal(body.settings.refreshMs, 5000);
+    assert.equal(body.settings.timezone, 'Pacific/Auckland');
+    assert.ok(body.info && body.info.bot, 'settings GET includes diagnostics info');
+    // restore
+    const back = await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: 'dark', refreshMs: 10000, defaultRange: 'last30', timezone: 'UTC' }) });
+    assert.equal(back.status, 200);
+  });
+
+  await step('Unknown API routes return JSON 404, not HTML', async () => {
+    const { status, body } = await getJson('/api/definitely-not-a-route');
+    assert.equal(status, 404);
+    assert.ok(body && body.error);
+  });
+
+  await step('Path traversal cannot escape the public directory', async () => {
+    const r = await fetch(`${BASE}/../src/store.js`);
+    assert.ok([400, 403, 404].includes(r.status), `expected 400/403/404, got ${r.status}`);
+    const encoded = await fetch(`${BASE}/%2e%2e%2fsrc%2fstore.js`);
+    assert.ok([400, 403, 404].includes(encoded.status), `expected 400/403/404, got ${encoded.status}`);
+  });
+
+  await step('Restart does not erase statistics', async () => {
+    await stopDashboard();
+    const restart = await startDashboard({ client: fakeClient(), port: PORT });
+    assert.equal(restart.started, true);
+    const dash = await rawGet('/api/dashboard?range=all');
+    const body = JSON.parse(dash.body.toString('utf8'));
+    assert.equal(dash.status, 200);
+    assert.equal(body.totals.created, 5);
+    assert.equal(body.totals.allTimeClosed, 3);
+    const act = await rawGet('/api/activity?type=ticket_opened&range=all');
+    assert.ok(JSON.parse(act.body.toString('utf8')).total >= 1, 'activity log survived restart');
+  });
+
+  await step('Second startDashboard while running resolves EADDRINUSE gracefully', async () => {
+    const second = await startDashboard({ client: fakeClient(), port: PORT });
+    assert.equal(second.started, false);
+    assert.match(second.error || '', /in use/i);
+  });
+
+  await stopDashboard();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+
+  if (failures > 0) {
+    console.error(`\n${failures} check(s) FAILED`);
+    process.exit(1);
+  }
+  console.log('\nAll integration checks passed.');
+  process.exit(0);
+})().catch(err => {
+  console.error('\nTest harness crashed:', err);
+  process.exit(1);
+});

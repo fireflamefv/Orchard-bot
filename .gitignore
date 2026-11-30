@@ -141,3 +141,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Bot + dashboard runtime data (never commit live data)
+data/**
+!data/.gitkeep

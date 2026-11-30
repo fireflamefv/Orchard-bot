@@ -1,0 +1,66 @@
+'use strict';
+/** routes/status.js — GET /api/status; also exposes getDashboardInfo() for reuse. */
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const tsource = require('../lib/ticketSource');
+const activity = require('../lib/activity');
+const settings = require('../lib/settings');
+const paths = require('../lib/paths');
+const { asyncHandler } = require('../lib/http');
+
+let clientRef = null;
+
+async function storageCounts() {
+  let ticketsCount = 0, activityCount = 0, transcriptsCount = 0;
+  try { ticketsCount = (await tsource.listTickets()).length; } catch { ticketsCount = 0; }
+  try { activityCount = activity.readActivity().length; } catch { activityCount = 0; }
+  try { transcriptsCount = fs.existsSync(paths.transcriptsDir()) ? fs.readdirSync(paths.transcriptsDir()).filter(f => f.endsWith('.html')).length : 0; } catch { transcriptsCount = 0; }
+  return { ticketsCount, activityCount, transcriptsCount };
+}
+
+function getDashboardInfo() {
+  const s = settings.getSettingsSync();
+  const client = clientRef;
+  const ready = Boolean(client && client.isReady && client.isReady());
+  return {
+    bot: {
+      connected: ready,
+      tag: ready ? (client.user && (client.user.tag || client.user.username)) : null,
+      guilds: ready && client.guilds && client.guilds.cache ? client.guilds.cache.size : null,
+      uptimeSeconds: ready && client.uptime != null ? Math.floor(client.uptime / 1000) : null,
+    },
+    storage: {
+      dataDir: paths.DATA_DIR,
+      ticketsFile: paths.ticketsFile(),
+      activityFile: paths.activityFile(),
+      transcriptsDir: paths.transcriptsDir(),
+    },
+    dashboard: {
+      theme: s.theme,
+      refreshMs: s.refreshMs,
+      defaultRange: s.defaultRange,
+      timezone: s.timezone,
+    },
+  };
+}
+
+module.exports = function statusRouter(ctx) {
+  clientRef = ctx && ctx.client ? ctx.client : null;
+  const router = express.Router();
+
+  router.get('/', asyncHandler(async (req, res) => {
+    const counts = await storageCounts();
+    res.json({
+      ok: true,
+      uptimeSeconds: Math.floor(process.uptime()),
+      node: process.version,
+      ...getDashboardInfo(),
+      storage: { ...getDashboardInfo().storage, ...counts },
+    });
+  }));
+
+  return router;
+};
+module.exports.getDashboardInfo = getDashboardInfo;
+module.exports.storageCounts = storageCounts;

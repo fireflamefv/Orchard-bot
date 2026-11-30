@@ -45,3 +45,51 @@ For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwis
 ## Hosting
 
 The bot stores its configuration and ticket state in `data/tickets.json`. Use persistent disk storage if deploying to a host such as Railway, Render, or a VPS.
+
+## Ticket analytics website
+
+`npm start` also launches a local analytics website for the ticket system — no hosting or database required. It binds to **127.0.0.1 only** (never publicly accessible), opens automatically in your default browser, and stops cleanly with the bot. If the port is already in use, the bot keeps running and the website is simply not served.
+
+**Pages** (exactly these eight): Dashboard, Ticket Statistics, Staff Statistics, Ticket History, Categories, Activity Logs, Exports, Settings.
+
+**What it shows**
+
+- Dashboard: created/closed/open totals, today/week/month creation, average first response and closing time, creation vs closure graph, category distribution, recent ticket and staff activity.
+- Ticket Statistics: totals, per-day/week/month creation, average duration and first response time, category breakdown, filters.
+- Staff Statistics: per-member tickets handled/closed, messages in tickets, average response and closing time, last activity, leaderboards, per-staff drill-down.
+- Ticket History: search by ticket number, owner name/ID; filter by category/status/staff/date; pagination; detail modal with event history; transcript download (when archived).
+- Categories: real per-category totals/open/closed/average closing time/percent of total for the configured categories (Support, Report, Billing, Miscellaneous, Bug Report).
+- Activity Logs: ticket opened/closed, close requests submitted/accepted/denied, staff added/removed, member added/removed, transcript generated/failed, panel created, ticket settings and FAQ changes — with search and filters.
+- Exports: ticket stats, staff stats, ticket history, activity logs and category stats as **CSV or JSON**, filtered by the selected date range. Downloads are real files.
+- Settings: dark (default) or light theme, refresh interval, default date filter, IANA timezone — saved to `data/dashboard-settings.json` and restored on boot. Port info and bot connection status are shown on the same page.
+
+**Date filters**: Today, Yesterday, Last 7/30/90 days, This year, All time, and Custom (max 5 years) — every page and export honours the selected range.
+
+**Configuration** (in `.env`, all optional)
+
+- `DASHBOARD_PORT` — website port (default `3000`). Change it if 3000 is taken; the port is never exposed externally.
+- `DASHBOARD_NO_OPEN` — set to `true` to stop the browser opening automatically (also auto-disabled when `CI=true`).
+- `ORCHARD_DATA_DIR` — override the `data/` directory (used by the test suite).
+
+**Files**
+
+- `data/tickets.json` — source of truth for tickets (as before; analytics fields are additive).
+- `data/ticket-activity.json` — append-only, deduplicated ticket activity log.
+- `data/dashboard-settings.json` — website preferences.
+- `data/transcripts/` — local copies of HTML transcripts for dashboard download.
+
+All writes are atomic (temp file + rename, with `.bak` backups); corrupt files are quarantined rather than deleted. Ticket records survive channel deletion, analytics fields are backfilled idempotently on every boot, and deleting `data/tickets.json` does not lose activity history. Statistics are fresh-baseline: tickets opened before the analytics system was deployed contribute their raw totals, but average response/closing times are computed only from tickets with recorded analytics data (shown as `N/A · no samples`, never as 0).
+
+**Testing**
+
+```bash
+npm test
+```
+
+Runs an integration suite (mocked Discord client, throwaway data directory, real HTTP against the real Express app): dashboard/statistics/staff/history/categories/activity/exports endpoints, CSV BOM and JSON validity, settings validation and persistence, restart persistence, EADDRINUSE handling, and path-traversal safety. It never touches the live bot or `data/`.
+
+**Honesty notes**
+
+- Bot messages never count as staff responses; first response time is measured from the ticket owner's message to the first staff member's message (staff = Manage Channels permission or configured staff/high-staff roles).
+- Averages without recorded samples display `N/A`, not zero. This bot does not delete tickets when their channels are deleted (it has no delete flow), so "deleted tickets" is reported as `N/A — not tracked` rather than a fabricated number.
+- Live-Discord verification (Message Content Intent, panel flows) still requires running the bot in your server.
