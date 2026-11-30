@@ -2,16 +2,20 @@
   "name": "orchard-ticket-bot",
   "version": "1.0.0",
   "private": true,
-  "description": "A production-ready Discord ticket bot for Orchard.",
+  "description": "A production-ready Discord ticket bot for Orchard, with a local ticket analytics website.",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "test": "node test/integration.test.js"
   },
-  "engines": { "node": ">=19.0.0" },
+  "engines": {
+    "node": ">=19.0.0"
+  },
   "dependencies": {
     "discord.js": "^14.25.1",
-    "dotenv": "^16.6.1"
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2"
   }
 }

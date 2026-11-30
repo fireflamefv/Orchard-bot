@@ -141,3 +141,12 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Bot + dashboard runtime data (never commit live data)
+data/**
+!data/.gitkeep
+
+# Secrets — never track (use .env.example as template)
+.env
+.env.*
+!.env.example

@@ -1,7 +1,8 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
-const dataFile = path.join(process.cwd(), "data", "tickets.json");
+const dataDir = process.env.ORCHARD_DATA_DIR ? path.resolve(process.env.ORCHARD_DATA_DIR) : path.join(process.cwd(), "data");
+const dataFile = path.join(dataDir, "tickets.json");
 let writeQueue = Promise.resolve();
 
 const APPLICATION_QUESTION_TYPES = {
@@ -81,16 +82,70 @@ async function readData() {
     return data;
   } catch (error) {
     if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {} };
-    throw error;
+    // Fall back to the .bak backup if the main file is corrupt (never lose history).
+    try {
+      const backup = JSON.parse(await fs.readFile(dataFile + ".bak", "utf8"));
+      console.error(`[store] data/tickets.json was corrupt (${error.message}); restored from .bak`);
+      return backup;
+    } catch {
+      const quarantine = dataFile + ".corrupt-" + Date.now();
+      try { await fs.rename(dataFile, quarantine); } catch { /* best effort */ }
+      console.error(`[store] data/tickets.json unreadable; quarantined to ${path.basename(quarantine)}. Starting fresh.`);
+      return { guilds: {}, tickets: {}, applications: {} };
+    }
+  }
+}
+
+async function writeFileAtomic(file, contents) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try { await fs.copyFile(file, file + ".bak"); } catch { /* file may not exist yet */ }
+  try {
+    await fs.writeFile(tmp, contents);
+    await fs.rename(tmp, file);
+  } finally {
+    try { await fs.unlink(tmp); } catch { /* tmp already renamed or never created */ }
   }
 }
 
 function save(data) {
   writeQueue = writeQueue.then(async () => {
     await fs.mkdir(path.dirname(dataFile), { recursive: true });
-    await fs.writeFile(dataFile, JSON.stringify(data, null, 2));
+    await writeFileAtomic(dataFile, JSON.stringify(data, null, 2));
   });
   return writeQueue;
+}
+
+/**
+ * Run a read-modify-write cycle inside the shared write queue. `mutator(data)` may return a
+ * new object (preferred) or mutate in place; either way the result is persisted atomically.
+ * Returns the persisted data object. Added for the analytics system.
+ */
+function updateData(mutator) {
+  const run = writeQueue.then(async () => {
+    const data = await readData();
+    const next = (await mutator(data)) || data;
+    await fs.mkdir(path.dirname(dataFile), { recursive: true });
+    await writeFileAtomic(dataFile, JSON.stringify(next, null, 2));
+    return next;
+  });
+  // Keep the queue alive even when a mutator throws so later saves are not blocked.
+  writeQueue = run.catch(() => {});
+  return run;
+}
+
+/**
+ * Apply `updater` to a single ticket (by channel id) inside the write queue.
+ * Returns the updated ticket, or null when not found.
+ */
+async function updateTicket(channelId, updater) {
+  let updated = null;
+  await updateData(data => {
+    if (!data.tickets || !data.tickets[channelId]) return data;
+    const next = updater({ ...data.tickets[channelId] });
+    if (next) { data.tickets[channelId] = next; updated = next; }
+    return data;
+  });
+  return updated;
 }
 
 async function getGuild(guildId) {
@@ -191,11 +246,15 @@ async function updateApplication(applicationId, updates) {
   return normalizeApplicationRecord(data.applications[applicationId]);
 }
 
-async function closeTicket(channelId) {
+async function closeTicket(channelId, closedBy = null, closedByName = null) {
   const data = await readData();
   if (!data.tickets[channelId]) return null;
   data.tickets[channelId].status = "closed";
   data.tickets[channelId].closedAt = new Date().toISOString();
+  if (closedBy) {
+    data.tickets[channelId].closedBy = closedBy;
+    if (closedByName) data.tickets[channelId].closedByName = closedByName;
+  }
   await save(data);
   return data.tickets[channelId];
 }
@@ -208,6 +267,10 @@ module.exports = {
   saveTicket,
   getTicket,
   closeTicket,
+  // Added for the analytics system (additive only):
+  updateData,
+  updateTicket,
+  readData,
   getOpenApplication,
   getOpenApplicationsByUser,
   getPendingApplications,

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="referrer" content="no-referrer">
+<title>Orchard · Ticket Analytics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎫%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/chart.umd.js" defer></script>
+<script src="js/app.js" defer></script>
+<script src="js/dashboard.js" defer></script>
+<script src="js/stats.js" defer></script>
+<script src="js/staff.js" defer></script>
+<script src="js/history.js" defer></script>
+<script src="js/categories.js" defer></script>
+<script src="js/logs.js" defer></script>
+<script src="js/exports.js" defer></script>
+<script src="js/settings.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <!-- ══════════════ SIDEBAR ══════════════ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">🎫</div>
+      <div class="brand-text">
+        <div class="brand-name">Orchard</div>
+        <div class="brand-sub">Ticket Analytics</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+    <div class="sidebar-foot">
+      <div class="sf-row"><span class="dot dot-green" id="botStatusDot"></span><span id="botStatusText">Checking bot…</span></div>
+      <div class="sf-sub">Local · 127.0.0.1 · <span id="portText">:3000</span></div>
+    </div>
+  </aside>
+
+  <!-- ══════════════ MAIN ══════════════ -->
+  <main class="main">
+    <header class="topbar">
+      <button class="hamburger" id="hamburger" aria-label="Toggle sidebar">☰</button>
+      <h1 class="page-title" id="pageTitle">Dashboard</h1>
+      <div class="topbar-spacer"></div>
+      <div class="refresh-pill" title="Auto-refresh interval from Settings"><span class="pulse"></span><span id="refreshLabel">10s</span></div>
+    </header>
+
+    <!-- Range filter bar (hidden on Settings) -->
+    <div class="range-bar" id="rangeBar" role="group" aria-label="Date filter">
+      <div class="range-buttons" id="rangeButtons"></div>
+      <div class="range-custom">
+        <label class="sr-only" for="customFrom">From</label>
+        <input type="date" id="customFrom" aria-label="From date">
+        <span class="range-arrow">→</span>
+        <label class="sr-only" for="customTo">To</label>
+        <input type="date" id="customTo" aria-label="To date">
+        <button class="btn btn-primary btn-sm" id="applyCustomRange">Apply</button>
+      </div>
+      <div class="range-active" id="rangeActiveLabel">Last 30 days</div>
+    </div>
+
+    <!-- ══════════ PAGE: DASHBOARD ══════════ -->
+    <section class="page" id="page-dashboard">
+      <div class="kpi-grid" id="dashKpis"></div>
+      <div class="grid-2 charts-row">
+        <div class="card chart-card">
+          <div class="card-head"><h2>Ticket creation vs closure</h2><span class="chip" id="dashSeriesChip">Last 30 days</span></div>
+          <div class="chart-wrap"><canvas id="dashTrendChart" role="img" aria-label="Line chart of ticket creation and closure over time"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <div class="card-head"><h2>Tickets by category</h2><span class="chip chip-purple" id="dashPopularChip">—</span></div>
+          <div class="chart-wrap doughnut-wrap"><canvas id="dashCategoryChart" role="img" aria-label="Doughnut chart of tickets by category"></canvas></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>Recent ticket activity</h2></div>
+          <div id="dashRecentActivity" class="activity-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Recent staff activity</h2></div>
+          <div id="dashRecentStaff" class="activity-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ PAGE: TICKET STATISTICS ══════════ -->
+    <section class="page" id="page-stats" hidden>
+      <div class="kpi-grid" id="statsKpis"></div>
+      <div class="grid-2">
+        <div class="card chart-card"><div class="card-head"><h2>Tickets created (selected range)</h2></div><div class="chart-wrap"><canvas id="statsDailyChart" role="img" aria-label="Tickets created per day"></canvas></div></div>
+        <div class="card chart-card"><div class="card-head"><h2>Tickets by category</h2></div><div class="chart-wrap"><canvas id="statsCategoryChart" role="img" aria-label="Bar chart of tickets by category"></canvas></div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card chart-card"><div class="card-head"><h2>Created per week (ISO)</h2></div><div class="chart-wrap"><canvas id="statsWeeklyChart" role="img" aria-label="Tickets created per week"></canvas></div></div>
+        <div class="card chart-card"><div class="card-head"><h2>Created per month</h2></div><div class="chart-wrap"><canvas id="statsMonthlyChart" role="img" aria-label="Tickets created per month"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Category breakdown</h2><span class="chip chip-purple" id="statsPopularChip">—</span></div>
+        <div class="table-wrap"><table class="table" id="statsCategoryTable"><thead><tr><th>Category</th><th>Total</th><th>Open</th><th>Closed</th><th>Avg closing</th><th>% of total</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ══════════ PAGE: STAFF STATISTICS ══════════ -->
+    <section class="page" id="page-staff" hidden>
+      <div class="grid-4 boards-row" id="staffBoards"></div>
+      <div class="card">
+        <div class="card-head"><h2>Staff leaderboard</h2><span class="chip" id="staffRangeChip">Last 30 days</span></div>
+        <div class="table-wrap"><table class="table" id="staffTable"><thead><tr><th>#</th><th>Staff member</th><th>Handled</th><th>Closed</th><th>Messages</th><th>Avg response</th><th>Avg close</th><th>Last activity</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ══════════ STAFF DETAIL DRAWER ══════════ -->
+    <div class="drawer" id="staffDrawer" hidden aria-hidden="true">
+      <div class="drawer-backdrop" data-close-drawer></div>
+      <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Staff details">
+        <div class="drawer-head"><h2 id="staffDrawerTitle">Staff member</h2><button class="icon-btn" data-close-drawer aria-label="Close">✕</button></div>
+        <div class="drawer-body" id="staffDrawerBody"></div>
+      </div>
+    </div>
+
+    <!-- ══════════ PAGE: TICKET HISTORY ══════════ -->
+    <section class="page" id="page-history" hidden>
+      <div class="card filters-card">
+        <div class="filters-grid">
+          <div class="field search-field">
+            <label for="histSearch">Search</label>
+            <input type="text" id="histSearch" placeholder="Ticket #, username, user ID or channel…" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="histCategory">Category</label>
+            <select id="histCategory"></select>
+          </div>
+          <div class="field">
+            <label for="histStatus">Status</label>
+            <select id="histStatus">
+              <option value="all">All statuses</option>
+              <option value="open">Open</option>
+              <option value="requested_close">Close requested</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="histStaff">Staff member</label>
+            <input type="text" id="histStaff" placeholder="Staff ID or username…" autocomplete="off">
+          </div>
+          <button class="btn btn-primary" id="histApply">Apply filters</button>
+          <button class="btn btn-ghost" id="histReset">Reset</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Tickets <span class="muted" id="histCount"></span></h2></div>
+        <div class="table-wrap"><table class="table" id="historyTable"><thead><tr><th>Ticket</th><th>Owner</th><th>Category</th><th>Status</th><th>Created</th><th>Closed</th><th>Duration</th><th>Msgs</th><th>Staff</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="pagination" id="histPagination"></div>
+      </div>
+    </section>
+
+    <!-- Ticket detail modal -->
+    <div class="modal" id="ticketModal" hidden aria-hidden="true">
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Ticket details">
+        <div class="drawer-head"><h2 id="ticketModalTitle">Ticket</h2><button class="icon-btn" data-close-modal aria-label="Close">✕</button></div>
+        <div class="modal-body" id="ticketModalBody"></div>
+      </div>
+    </div>
+
+    <!-- ══════════ PAGE: CATEGORIES ══════════ -->
+    <section class="page" id="page-categories" hidden>
+      <div class="card chart-card"><div class="card-head"><h2>Tickets per category (selected range)</h2><span class="chip chip-purple" id="catPopularChip">—</span></div><div class="chart-wrap"><canvas id="categoriesChart" role="img" aria-label="Bar chart of total tickets per category"></canvas></div></div>
+      <div id="categoryCards" class="category-grid"></div>
+      <div class="card"><div class="card-head"><h2>Configured channel categories (Control Panel)</h2></div><div class="table-wrap"><table class="table" id="categoryConfigTable"><thead><tr><th>Guild</th><th>Support</th><th>Report</th><th>Billing</th><th>Misc</th><th>Bug report</th><th>Panel channel</th><th>Transcript channel</th></tr></thead><tbody></tbody></table></div></div>
+    </section>
+
+    <!-- ══════════ PAGE: ACTIVITY LOGS ══════════ -->
+    <section class="page" id="page-logs" hidden>
+      <div class="card filters-card">
+        <div class="filters-grid">
+          <div class="field search-field"><label for="logSearch">Search</label><input type="text" id="logSearch" placeholder="Actor, ticket #, details…" autocomplete="off"></div>
+          <div class="field"><label for="logType">Action</label><select id="logType"><option value="all">All actions</option></select></div>
+          <div class="field"><label for="logTicket">Ticket #</label><input type="text" id="logTicket" placeholder="#0001" autocomplete="off"></div>
+          <button class="btn btn-primary" id="logApply">Apply filters</button>
+          <button class="btn btn-ghost" id="logReset">Reset</button>
+        </div>
+      </div>
+      <div class="card"><div class="card-head"><h2>Activity <span class="muted" id="logCount"></span></h2></div>
+        <div class="table-wrap"><table class="table" id="logsTable"><thead><tr><th>Date &amp; time</th><th>Action</th><th>Actor</th><th>Ticket</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+        <div class="pagination" id="logPagination"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ PAGE: EXPORTS ══════════ -->
+    <section class="page" id="page-exports" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Export data</h2></div>
+        <p class="muted pad-x">Generate real CSV or JSON files filtered by the selected date range. Exports run server-side from live data.</p>
+        <div class="export-grid" id="exportGrid"></div>
+      </div>
+    </section>
+
+    <!-- ══════════ PAGE: SETTINGS ══════════ -->
+    <section class="page" id="page-settings" hidden>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>Preferences</h2></div>
+          <div class="form-body">
+            <div class="field"><label for="setTheme">Theme</label><div class="segmented" role="radiogroup" aria-label="Theme"><button type="button" class="seg-btn" data-theme-choice="dark" id="segDark">🌙 Dark</button><button type="button" class="seg-btn" data-theme-choice="light" id="segLight">☀️ Light</button></div></div>
+            <div class="field"><label for="setRefresh">Dashboard refresh interval</label><select id="setRefresh"><option value="5000">5 seconds</option><option value="10000">10 seconds</option><option value="15000">15 seconds</option><option value="30000">30 seconds</option><option value="60000">60 seconds</option></select></div>
+            <div class="field"><label for="setDefaultRange">Default date filter</label><select id="setDefaultRange"></select></div>
+            <div class="field"><label for="setTimezone">Timezone</label><input type="text" id="setTimezone" placeholder="e.g. Pacific/Auckland" autocomplete="off" spellcheck="false"><p class="field-hint">Any valid IANA timezone, e.g. <code>Pacific/Auckland</code>, <code>Europe/London</code>, <code>UTC</code>.</p></div>
+            <button class="btn btn-primary" id="saveSettingsBtn">Save settings</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>System information</h2></div>
+          <div class="form-body" id="systemInfo"><div class="skeleton-block"></div></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+    <div class="toast-container" id="toasts" aria-live="polite"></div>
+</body>
+</html>

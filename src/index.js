@@ -41,6 +41,10 @@ const {
   DEFAULT_TICKET_DESCRIPTION,
 } = require("./controlPanel");
 const { startFAQ, handleFAQInteraction, handleFAQModal } = require("./faq");
+const analytics = require("../dashboard/lib/analytics");
+const ticketSource = require("../dashboard/lib/ticketSource");
+const { migrateActivityData } = require("../dashboard/lib/activity");
+const { archiveTranscript } = require("./transcriptArchive");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -239,9 +243,26 @@ function buildDiscordUserFields(userList) {
   return fields;
 }
 async function closeTicketChannel(channel, config, closedBy) {
-  const ticket = await closeTicket(channel.id); if (!ticket) return null;
-  const transcriptData = await createTranscript(channel, ticket, closedBy), transcriptFile = new AttachmentBuilder(Buffer.from(transcriptData.html, "utf8"), { name: transcriptData.fileName });
-  if (config.transcriptChannelId) {
+  const closedByMember = channel.guild.members.cache.get(closedBy) || await channel.guild.members.fetch(closedBy).catch(() => null);
+  const closedByName = closedByMember?.user?.username || null;
+  const ticket = await closeTicket(channel.id, closedBy, closedByName); if (!ticket) return null;
+  let transcriptError = null, transcriptData = null;
+  try { transcriptData = await createTranscript(channel, ticket, closedBy); } catch (error) { transcriptError = error; console.error("[tickets] transcript generation failed:", error); }
+  // Archive a local copy so the dashboard can offer downloads even after the archive channel message expires.
+  if (transcriptData) {
+    try {
+      const archived = archiveTranscript(`transcript-closed-${String(ticket.number).padStart(4, "0")}-${channel.id}.html`, transcriptData.html);
+      try { await analytics.recordTranscriptGenerated(ticket, archived.file, closedBy, closedByName); } catch (e) { console.error("[analytics] transcript log failed:", e); }
+    } catch (error) {
+      transcriptError = error;
+      console.error("[tickets] transcript archive failed:", error);
+      try { await analytics.recordTranscriptFailed(ticket, error); } catch (e) { console.error("[analytics] transcript-fail log failed:", e); }
+    }
+  } else if (transcriptError) {
+    try { await analytics.recordTranscriptFailed(ticket, transcriptError); } catch (e) { console.error("[analytics] transcript-fail log failed:", e); }
+  }
+  const transcriptFile = transcriptData ? new AttachmentBuilder(Buffer.from(transcriptData.html, "utf8"), { name: transcriptData.fileName }) : null;
+  if (config.transcriptChannelId && transcriptFile) {
     const logChannel = await channel.guild.channels.fetch(config.transcriptChannelId).catch(() => null);
     if (logChannel?.isTextBased()) {
       const uploaded = await logChannel.send({ files: [transcriptFile] }), attachment = uploaded.attachments.first();
@@ -254,20 +275,48 @@ async function closeTicketChannel(channel, config, closedBy) {
       if (attachment && !directButton) await logMessage.edit({ components: [] }).catch(() => {});
     }
   }
-  await channel.send({ content: "This ticket has been closed. The channel will be deleted in 10 seconds." });
+  try { await analytics.recordTicketClosed(ticket, closedBy, closedByName); } catch (error) { console.error("[analytics] recordTicketClosed failed:", error); }
+  await channel.send({ content: "This ticket has been closed. The channel will be deleted in 10 seconds." }).catch(() => {});
   setTimeout(() => channel.delete("Ticket closed").catch(() => {}), 10_000); return ticket;
 }
 
 client.once(Events.ClientReady, async readyClient => {
-  const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
-  const route = process.env.GUILD_ID
-    ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID)
-    : Routes.applicationCommands(readyClient.user.id);
-
-  // Replace the command set on every startup so Discord always has the current definitions.
-  await rest.put(route, { body: commands });
-  console.log(`Registered ${commands.length} slash commands ${process.env.GUILD_ID ? `to guild ${process.env.GUILD_ID}` : "globally"}`);
+  // Analytics data migrations (idempotent, additive — never deletes ticket data).
+  try {
+    await ticketSource.migrateTicketAnalytics();
+    migrateActivityData();
+    console.log("[migration] ticket analytics data OK");
+  } catch (error) {
+    console.error("[migration] analytics migration failed (bot continues):", error);
+  }
+  try {
+    const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
+    const route = process.env.GUILD_ID
+      ? Routes.applicationGuildCommands(readyClient.user.id, process.env.GUILD_ID)
+      : Routes.applicationCommands(readyClient.user.id);
+    // Replace the command set on every startup so Discord always has the current definitions.
+    await rest.put(route, { body: commands });
+    console.log(`Registered ${commands.length} slash commands ${process.env.GUILD_ID ? `to guild ${process.env.GUILD_ID}` : "globally"}`);
+  } catch (error) {
+    console.error("[commands] failed to register slash commands (bot and dashboard continue):", error);
+  }
   console.log(`Ready as ${readyClient.user.tag}`);
+  // Local analytics website (127.0.0.1 only). Never let dashboard failure affect the bot.
+  try {
+    const { startDashboard } = require("../dashboard/server");
+    const rawPort = process.env.DASHBOARD_PORT || "3000";
+    const parsed = Number.parseInt(rawPort, 10);
+    const port = Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : 3000;
+    const result = await startDashboard({ client, port });
+    if (result.started) {
+      console.log(`Analytics website: http://127.0.0.1:${result.port} (localhost only)`);
+    } else {
+      console.error(`Analytics website NOT started: ${result.error}`);
+      console.error("The bot keeps running. Set DASHBOARD_PORT in .env to a free port and restart the bot to re-enable the website.");
+    }
+  } catch (error) {
+    console.error("Analytics website failed to start (bot still running):", error);
+  }
 });
 
 client.on(Events.MessageCreate, async message => {
@@ -275,6 +324,18 @@ client.on(Events.MessageCreate, async message => {
     await handleApplicationMessage(message);
   } catch (error) {
     console.error("Message handling error:", error);
+  }
+  // Analytics (additive): count messages in open ticket channels, record first staff response.
+  try {
+    if (message.guildId && message.channelId && !message.author?.bot) {
+      const ticket = await getTicket(message.channelId);
+      if (ticket && ticket.status === "open") {
+        const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+        await analytics.recordTicketMessage(ticket, message, member);
+      }
+    }
+  } catch (error) {
+    console.error("Ticket analytics message error:", error);
   }
 });
 
@@ -313,7 +374,10 @@ client.on(Events.InteractionCreate, async interaction => {
           { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
           ...(config.staffRoleId ? [{ id: config.staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : []),
         ] });
-        await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, number, type: topic, panelName: form.panelName, status: "open", createdAt: new Date().toISOString() });
+        const createdAt = new Date().toISOString();
+        const ownerAvatar = (() => { try { return interaction.user.displayAvatarURL({ extension: "png", size: 128 }); } catch { return null; } })();
+        const ticket = await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, ownerName: interaction.user.username, ownerAvatar, number, type: topic, panelName: form.panelName, status: "open", createdAt, lastActiveAt: createdAt });
+        try { await analytics.recordTicketOpened(ticket, interaction.user); } catch (error) { console.error("[analytics] recordTicketOpened failed:", error); }
         if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) await panelMessage.edit(panel(config)).catch(() => {}); }
         const openingMessage = await channel.send({ content: `<@${interaction.user.id}> ${config.staffRoleId ? `<@&${config.staffRoleId}>` : ""}`, embeds: [
           new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${form.title}`).setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
@@ -361,12 +425,14 @@ client.on(Events.InteractionCreate, async interaction => {
         ticket.closeRequest = null;
         delete ticket.closedAt;
         await saveTicket(ticket);
+        try { await analytics.recordCloseRequestDenied(ticket, interaction.user); } catch (error) { console.error("[analytics] deny log failed:", error); }
         await interaction.message.edit({ content: "Close request denied. The ticket will remain open.", embeds: [], components: [] }).catch(() => {});
         return interaction.editReply({ content: "Close request denied. The ticket will remain open." });
       }
 
       ticket.closeRequest = null;
       await saveTicket(ticket);
+      try { await analytics.recordCloseRequestAccepted(ticket, interaction.user); } catch (error) { console.error("[analytics] accept log failed:", error); }
       await interaction.message.edit({ content: "Close request accepted. Closing ticket…", embeds: [], components: [] }).catch(() => {});
       await interaction.editReply({ content: "Close request accepted. Closing ticket…" });
       return closeTicketChannel(interaction.channel, config, interaction.user.id);
@@ -430,6 +496,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
       if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured ticket panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
       await panelChannel.send(panel(config));
+      try { await analytics.recordPanelCreated(panelChannel, interaction.user); } catch (error) { console.error("[analytics] panel log failed:", error); }
       return interaction.reply({ content: `Ticket panel posted in ${panelChannel}.`, ephemeral: true });
     }
 
@@ -447,6 +514,7 @@ client.on(Events.InteractionCreate, async interaction => {
       ticket.closeRequest = { requesterId: interaction.user.id, reason, messageId: null, createdAt: new Date().toISOString() };
       try {
         await saveTicket(ticket);
+        try { await analytics.recordCloseRequestSubmitted(ticket, interaction.user, reason); } catch (error) { console.error("[analytics] close request log failed:", error); }
         const message = await interaction.channel.send({ content: `<@${ticket.ownerId}>`, ...closeRequestMessage(ticket, reason) });
         ticket.closeRequest.messageId = message.id;
         await saveTicket(ticket);
@@ -472,11 +540,16 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (subcommand === "transcript") {
       await interaction.deferReply({ ephemeral: true }); const transcriptData = await createTranscript(interaction.channel, ticket, interaction.user.id);
+      try {
+        const archived = archiveTranscript(`transcript-manual-${String(ticket.number).padStart(4, "0")}-${interaction.channelId}.html`, transcriptData.html);
+        try { await analytics.recordTranscriptGenerated(ticket, archived.file, interaction.user.id, interaction.user.username); } catch (error) { console.error("[analytics] transcript log failed:", error); }
+      } catch (error) { console.error("[tickets] manual transcript archive failed:", error); }
       return interaction.editReply({ files: [new AttachmentBuilder(Buffer.from(transcriptData.html, "utf8"), { name: transcriptData.fileName })] });
     }
     const member = interaction.options.getMember("member"); if (!member || member.user.bot) return interaction.reply({ content: "Choose a human server member.", ephemeral: true });
-    if (subcommand === "add") { await interaction.channel.permissionOverwrites.edit(member.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true }); return interaction.reply({ content: `Added ${member} to this ticket.` }); }
-    if (subcommand === "remove") { if (member.id === ticket.ownerId) return interaction.reply({ content: "The ticket owner cannot be removed.", ephemeral: true }); await interaction.channel.permissionOverwrites.delete(member.id); return interaction.reply({ content: `Removed ${member} from this ticket.` }); }
+    const targetRole = (await analytics.isStaffMember(member, interaction.guildId)) ? "staff" : "member";
+    if (subcommand === "add") { await interaction.channel.permissionOverwrites.edit(member.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true }); try { await analytics.recordMemberDelta(ticket, interaction.user, member.user, targetRole, "added"); } catch (error) { console.error("[analytics] add log failed:", error); } return interaction.reply({ content: `Added ${member} to this ticket.` }); }
+    if (subcommand === "remove") { if (member.id === ticket.ownerId) return interaction.reply({ content: "The ticket owner cannot be removed.", ephemeral: true }); await interaction.channel.permissionOverwrites.delete(member.id); try { await analytics.recordMemberDelta(ticket, interaction.user, member.user, targetRole, "removed"); } catch (error) { console.error("[analytics] remove log failed:", error); } return interaction.reply({ content: `Removed ${member} from this ticket.` }); }
   } catch (error) {
     console.error(error);
     const payload = { content: "Something went wrong. Check the bot console and its channel permissions.", ephemeral: true };
@@ -484,4 +557,30 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-client.login(process.env.DISCORD_TOKEN);
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n${signal} received — shutting down…`);
+  try {
+    const { stopDashboard } = require("../dashboard/server");
+    await stopDashboard();
+    console.log("Analytics website stopped.");
+  } catch (error) {
+    console.error("Error stopping analytics website:", error);
+  }
+  try { client.destroy(); } catch (error) { console.error("Error destroying client:", error); }
+  process.exit(0);
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("unhandledRejection", error => { console.error("Unhandled rejection:", error); });
+process.on("uncaughtException", error => { console.error("Uncaught exception:", error); shutdown("uncaughtException").catch(() => process.exit(1)); });
+
+client.login(process.env.DISCORD_TOKEN).catch(error => {
+  console.error("Discord login failed:", error?.message || error);
+  if (/disallowed intents/i.test(String(error?.message || ""))) {
+    console.error("Enable the Message Content Intent in the Discord Developer Portal (Bot → Privileged Gateway Intents).");
+  }
+  process.exit(1);
+});

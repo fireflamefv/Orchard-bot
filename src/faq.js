@@ -3,6 +3,7 @@ const {
   StringSelectMenuBuilder, TextInputBuilder, TextInputStyle
 } = require("discord.js");
 const { getGuild, setGuild } = require("./store");
+const analytics = require("../dashboard/lib/analytics");
 
 const CATEGORIES = ["support", "report", "billing", "miscellaneous", "bug_report"];
 const CATEGORY_LABELS = { support:"Support", report:"Report", billing:"Billing", miscellaneous:"Miscellaneous", bug_report:"Bug Report" };
@@ -121,18 +122,20 @@ async function handleFAQModal(i) {
   if(!i.customId?.startsWith("faq:modal:")) return false;
   const c=await getConfig(i.guildId); if(!(await isHighStaff(i,c))) return true;
   const parts=i.customId.split(":"), action=parts[2];
-  if(action==="guidelines") { c.bugReportGuidelines=i.fields.getTextInputValue("value"); await saveConfig(i.guildId,c); return i.reply({content:"Bug Report Guidelines updated.",ephemeral:true}); }
+  if(action==="guidelines") { c.bugReportGuidelines=i.fields.getTextInputValue("value"); await saveConfig(i.guildId,c); try{await analytics.recordFaqSettingsChanged(i.user,"Bug Report Guidelines updated")}catch(error){console.error("[analytics] faq log failed:",error)} return i.reply({content:"Bug Report Guidelines updated.",ephemeral:true}); }
   const question=i.fields.getTextInputValue("question").trim(), answer=i.fields.getTextInputValue("answer").trim();
   if(!question||!answer) return i.reply({content:"Both the question and answer are required.",ephemeral:true});
   if(action==="add") {
     const id="faq-"+Date.now().toString(36);
     c.faqs.push({id,question,answer,categories:["support"],enabled:true,order:Math.max(0,...c.faqs.map(x=>x.order))+10});
     await saveConfig(i.guildId,c);
+    try{await analytics.recordFaqSettingsChanged(i.user,`FAQ created: ${question.slice(0,80)}`)}catch(error){console.error("[analytics] faq log failed:",error)}
     return i.reply({content:"FAQ created. Assign its ticket categories from FAQ Management.",ephemeral:true});
   }
   if(action==="edit") {
     const entry=c.faqs.find(x=>x.id===parts[3]); if(!entry) return i.reply({content:"FAQ entry not found.",ephemeral:true});
     entry.question=question; entry.answer=answer; await saveConfig(i.guildId,c);
+    try{await analytics.recordFaqSettingsChanged(i.user,`FAQ updated: ${parts[3]}`)}catch(error){console.error("[analytics] faq log failed:",error)}
     return i.reply({content:"FAQ updated.",ephemeral:true});
   }
   return false;
@@ -154,7 +157,7 @@ async function handleFAQAdmin(i) {
       new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:admin:home:"+page).setLabel("Cancel").setStyle(ButtonStyle.Secondary))
     ]});
   }
-  if(action==="savecategories"&&i.isStringSelectMenu()) { if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true}); x.categories=i.values.filter(k=>CATEGORIES.includes(k)); await saveConfig(i.guildId,c); return i.update(faqDetail(x,page)); }
+  if(action==="savecategories"&&i.isStringSelectMenu()) { if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true}); x.categories=i.values.filter(k=>CATEGORIES.includes(k)); await saveConfig(i.guildId,c); try{await analytics.recordFaqSettingsChanged(i.user,`FAQ categories updated for: ${id}`)}catch(error){console.error("[analytics] faq log failed:",error)} return i.update(faqDetail(x,page)); }
   if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true});
   if(action==="toggle") x.enabled=x.enabled===false;
   else if(action==="delete") c.faqs=c.faqs.filter(y=>y.id!==id);
@@ -163,6 +166,7 @@ async function handleFAQAdmin(i) {
     if(other) { const old=x.order; x.order=other.order; other.order=old; }
   } else return false;
   await saveConfig(i.guildId,c);
+  try{await analytics.recordFaqSettingsChanged(i.user,`FAQ ${action}: ${id}`)}catch(error){console.error("[analytics] faq log failed:",error)}
   return i.update(action==="delete"?adminHome(c,page):faqDetail(x,page));
 }
 async function handleFAQInteraction(i,ticketForm) {
