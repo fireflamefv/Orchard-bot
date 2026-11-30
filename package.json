@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node test/integration.test.js"
+    "test": "node test/integration.test.js",
+    "preview": "node scripts/preview-dashboard.js"
   },
   "engines": {
     "node": ">=19.0.0"
