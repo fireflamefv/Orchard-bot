@@ -65,11 +65,18 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 
 **Date filters**: Today, Yesterday, Last 7/30/90 days, This year, All time, and Custom (max 5 years) — every page and export honours the selected range.
 
+**Access modes**
+
+- **Default (recommended): localhost-only.** The site binds to `127.0.0.1`, needs no login, and is never reachable from outside the machine. For a server/VPS, reach it with `ssh -L 3000:127.0.0.1:3000 user@server` and open `http://127.0.0.1:3000` locally.
+- **Shared hosting / public port (opt-in, token-gated).** If your host only exposes one port and you cannot SSH in, set `DASHBOARD_BIND=0.0.0.0`, `DASHBOARD_ACCESS_TOKEN=<16+ random chars>` (and `DASHBOARD_PORT` to the allocated port, e.g. `25827`). Visitors must sign in at `/login`; sessions are HttpOnly cookies valid 7 days; the login is rate-limited; API routes answer `401` without a session. **The dashboard refuses to start publicly without a strong token.** This server does not provide TLS — where possible put nginx/caddy/Cloudflare in front with HTTPS, or keep using the SSH tunnel.
+
 **Configuration** (in `.env`, all optional)
 
 - `DASHBOARD_PORT` — website port (default `3000`). Change it if 3000 is taken; the port is never exposed externally.
 - `DASHBOARD_NO_OPEN` — set to `true` to stop the browser opening automatically (also auto-disabled when `CI=true`).
 - `ORCHARD_DATA_DIR` — override the `data/` directory (used by the test suite).
+- `DASHBOARD_BIND` — bind address (default `127.0.0.1`). Non-loopback values require `DASHBOARD_ACCESS_TOKEN`.
+- `DASHBOARD_ACCESS_TOKEN` — shared-hosting access token (min 16 chars; use 32+ random chars). Required iff `DASHBOARD_BIND` is non-loopback.
 
 **Files**
 
