@@ -346,6 +346,61 @@ async function seed() {
     assert.match(second.error || '', /in use/i);
   });
 
+  console.log('\nPublic (shared-hosting) mode checks…');
+  const { startDashboard: startPub, stopDashboard: stopPub } = require('../dashboard/server');
+  process.env.DASHBOARD_BIND = '0.0.0.0';
+  delete process.env.DASHBOARD_ACCESS_TOKEN;
+  await step('Public bind WITHOUT a token is refused', async () => {
+    const refused = await startPub({ client: fakeClient(), port: 3738 });
+    assert.equal(refused.started, false);
+    assert.match(refused.error || '', /token/i);
+  });
+  process.env.DASHBOARD_ACCESS_TOKEN = 'integration-test-token-0123456789abcdef';
+  const pub = await startPub({ client: fakeClient(), port: 3739 });
+  assert.equal(pub.started, true, 'public mode with strong token starts');
+  const PUB = 'http://127.0.0.1:3739';
+  const rawPub = async (p, opts = {}) => {
+    const r = await fetch(PUB + p, { redirect: 'manual', ...opts });
+    return { status: r.status, headers: r.headers, body: Buffer.from(await r.arrayBuffer()) };
+  };
+  await step('Public mode: pages redirect to /login, API answers 401', async () => {
+    const page = await rawPub('/');
+    assert.ok([301, 302, 303, 307].includes(page.status));
+    assert.match(page.headers.get('location') || '', /^\/login/);
+    const api = await rawPub('/api/status');
+    assert.equal(api.status, 401);
+  });
+  await step('Public mode: /login renders and wrong token is rejected', async () => {
+    const login = await rawPub('/login');
+    assert.equal(login.status, 200);
+    assert.match(login.body.toString('utf8'), /access token/i);
+    const bad = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=wrong&next=/' });
+    assert.equal(bad.status, 401);
+  });
+  await step('Public mode: correct token sets session and grants access', async () => {
+    const good = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef&next=/' });
+    assert.ok([301, 302, 303].includes(good.status));
+    assert.equal(good.headers.get('location'), '/');
+    const cookie = (good.headers.getSetCookie ? good.headers.getSetCookie() : [good.headers.get('set-cookie')])[0].split(';')[0];
+    const home = await rawPub('/', { headers: { cookie } });
+    assert.equal(home.status, 200);
+    assert.match(home.body.toString('utf8'), /Orchard/i);
+    const api = await rawPub('/api/status', { headers: { cookie } });
+    assert.equal(api.status, 200);
+    const dash = JSON.parse(api.body.toString('utf8'));
+    assert.equal(dash.dashboard.authProtected, true);
+  });
+  await step('Public mode: open redirect is blocked and logout clears the session', async () => {
+    const evil = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef&next=https://evil.example.com/' });
+    assert.equal(evil.headers.get('location'), '/');
+    const out = await rawPub('/auth/logout');
+    assert.match((out.headers.getSetCookie ? out.headers.getSetCookie() : [out.headers.get('set-cookie')])[0], /Max-Age=0/);
+  });
+  await stopPub();
+  delete process.env.DASHBOARD_BIND;
+  delete process.env.DASHBOARD_ACCESS_TOKEN;
+  console.log('Public mode checks done.');
+
   await stopDashboard();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 
@@ -359,3 +414,8 @@ async function seed() {
   console.error('\nTest harness crashed:', err);
   process.exit(1);
 });
+
+// ──────────────────────────────────────────────────────────────────────────
+// Token-gated public mode (shared hosting) — appended so the main flow above
+// still runs against the default localhost-only behaviour.
+// ──────────────────────────────────────────────────────────────────────────

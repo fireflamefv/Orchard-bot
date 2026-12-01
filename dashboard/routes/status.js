@@ -7,6 +7,7 @@ const tsource = require('../lib/ticketSource');
 const activity = require('../lib/activity');
 const settings = require('../lib/settings');
 const paths = require('../lib/paths');
+const { publicAccessMode } = require('../lib/publicAccess');
 const { asyncHandler } = require('../lib/http');
 
 let clientRef = null;
@@ -41,6 +42,7 @@ function getDashboardInfo() {
       refreshMs: s.refreshMs,
       defaultRange: s.defaultRange,
       timezone: s.timezone,
+      authProtected: publicAccessMode().public,
     },
   };
 }
