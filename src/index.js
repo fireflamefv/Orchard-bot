@@ -304,9 +304,12 @@ client.once(Events.ClientReady, async readyClient => {
   // Local analytics website (127.0.0.1 only). Never let dashboard failure affect the bot.
   try {
     const { startDashboard } = require("../dashboard/server");
-    const rawPort = process.env.DASHBOARD_PORT || "3000";
+    // DASHBOARD_PORT wins; otherwise fall back to SERVER_PORT (Pterodactyl/shared hosting) then 3000.
+    const fromServerPort = !process.env.DASHBOARD_PORT && process.env.SERVER_PORT ? String(process.env.SERVER_PORT).trim() : null;
+    const rawPort = process.env.DASHBOARD_PORT || fromServerPort || "3000";
     const parsed = Number.parseInt(rawPort, 10);
     const port = Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : 3000;
+    if (fromServerPort) console.log(`[dashboard] DASHBOARD_PORT not set — using SERVER_PORT=${port} provided by the hosting panel`);
     const result = await startDashboard({ client, port });
     if (result.started) {
       console.log(`Analytics website: http://127.0.0.1:${result.port} (localhost only)`);

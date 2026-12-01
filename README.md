@@ -68,7 +68,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 **Access modes**
 
 - **Default (recommended): localhost-only.** The site binds to `127.0.0.1`, needs no login, and is never reachable from outside the machine. For a server/VPS, reach it with `ssh -L 3000:127.0.0.1:3000 user@server` and open `http://127.0.0.1:3000` locally.
-- **Shared hosting / public port (opt-in, token-gated).** If your host only exposes one port and you cannot SSH in, set `DASHBOARD_BIND=0.0.0.0`, `DASHBOARD_ACCESS_TOKEN=<16+ random chars>` (and `DASHBOARD_PORT` to the allocated port, e.g. `25827`). Visitors must sign in at `/login`; sessions are HttpOnly cookies valid 7 days; the login is rate-limited; API routes answer `401` without a session. **The dashboard refuses to start publicly without a strong token.** This server does not provide TLS — where possible put nginx/caddy/Cloudflare in front with HTTPS, or keep using the SSH tunnel.
+- **Shared hosting / public port (opt-in, token-gated).** If your host only exposes one port and you cannot SSH in, set `DASHBOARD_BIND=0.0.0.0`, `DASHBOARD_ACCESS_TOKEN=<16+ random chars>` ((the allocated port is picked up automatically from the panel's `SERVER_PORT`; set `DASHBOARD_PORT` only to override it). Visitors must sign in at `/login`; sessions are HttpOnly cookies valid 7 days; the login is rate-limited; API routes answer `401` without a session. **The dashboard refuses to start publicly without a strong token.** This server does not provide TLS — where possible put nginx/caddy/Cloudflare in front with HTTPS, or keep using the SSH tunnel.
 
 **Configuration** (in `.env`, all optional)
 
