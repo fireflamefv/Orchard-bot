@@ -495,3 +495,24 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ═══ Ticket Management (Phase 3) ═══ */
+.tickets-toolbar { display: flex; gap: 12px; align-items: center; padding: 16px 18px 0; }
+.tickets-search { flex: 1; display: flex; align-items: center; gap: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); border-radius: 10px; height: 42px; padding: 0 14px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.tickets-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+.tickets-search svg { color: var(--text-faint); flex: none; }
+.tickets-search input { border: 0; background: transparent; outline: none; color: var(--text); font-size: 13px; width: 100%; font-family: inherit; }
+.tickets-search input::placeholder { color: var(--text-faint); }
+.filters-toggle.active { border-color: var(--accent); color: var(--accent-strong); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--accent-soft); }
+.filters-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10.5px; font-weight: 700; display: inline-grid; place-items: center; }
+.tickets-seg { margin: 14px 18px 0; }
+.filter-panel { border-top: 1px solid var(--border); margin-top: 14px; padding: 16px 18px 14px; background: var(--surface-2); }
+.filter-panel-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.filter-panel-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.cell-actions { white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+tr.row-click { cursor: pointer; }
+.ticket-modal-actions { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
+.ticket-staff-chips { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 6px; }
+.staff-chip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px 4px 4px; font-size: 12px; font-weight: 600; background: var(--surface-2); }
+@media (max-width: 1200px) { .filter-panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .filter-panel-grid { grid-template-columns: 1fr; } .tickets-toolbar { flex-direction: column; align-items: stretch; } }

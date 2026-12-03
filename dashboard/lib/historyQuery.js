@@ -18,6 +18,10 @@ function ticketSummary(t) {
     staffMessageCount: t.staffMessageCount || 0,
     staff: staffList(t),
     transcript: Boolean(t.transcript && t.transcript.generated),
+    firstResponseAt: t.firstResponseAt || null,
+    firstResponderId: t.firstResponderId || null,
+    firstResponderName: t.firstResponderName || null,
+    staffIds: Array.isArray(t.staffIds) ? t.staffIds.slice() : [],
   };
 }
 
@@ -43,6 +47,24 @@ function filterTickets(tickets, query, resolveRangeFn) {
       t.firstResponderId === staff ||
       t.closedBy === staff ||
       staffList(t).some(s => s.name.toLowerCase().includes(q))
+    );
+  }
+
+  const creator = String(query.creator || '').trim();
+  if (creator) {
+    const q = creator.toLowerCase();
+    out = out.filter(t =>
+      t.ownerId === creator ||
+      (t.ownerName && t.ownerName.toLowerCase().includes(q))
+    );
+  }
+
+  const closer = String(query.closer || '').trim();
+  if (closer) {
+    const q = closer.toLowerCase();
+    out = out.filter(t =>
+      t.closedBy === closer ||
+      (t.closedByName && t.closedByName.toLowerCase().includes(q))
     );
   }
 

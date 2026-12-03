@@ -154,38 +154,47 @@
       </div>
     </div>
 
-    <!-- ══════════ PAGE: TICKET HISTORY ══════════ -->
+    <!-- ══════════ PAGE: TICKET MANAGEMENT ══════════ -->
     <section class="page" id="page-history" hidden>
-      <div class="card filters-card">
-        <div class="filters-grid">
-          <div class="field search-field">
-            <label for="histSearch">Search</label>
-            <input type="text" id="histSearch" placeholder="Ticket #, username, user ID or channel…" autocomplete="off">
-          </div>
-          <div class="field">
-            <label for="histCategory">Category</label>
-            <select id="histCategory"></select>
-          </div>
-          <div class="field">
-            <label for="histStatus">Status</label>
-            <select id="histStatus">
-              <option value="all">All statuses</option>
-              <option value="open">Open</option>
-              <option value="requested_close">Close requested</option>
-              <option value="closed">Closed</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="histStaff">Staff member</label>
-            <input type="text" id="histStaff" placeholder="Staff ID or username…" autocomplete="off">
-          </div>
-          <button class="btn btn-primary" id="histApply">Apply filters</button>
-          <button class="btn btn-ghost" id="histReset">Reset</button>
-        </div>
-      </div>
+      <div class="stat-tiles ops-tiles" id="histTiles" aria-label="Queue snapshot"></div>
       <div class="card">
-        <div class="card-head"><h2>Tickets <span class="muted" id="histCount"></span></h2></div>
-        <div class="table-wrap"><table class="table" id="historyTable"><thead><tr><th>Ticket</th><th>Owner</th><th>Category</th><th>Status</th><th>Created</th><th>Closed</th><th>Duration</th><th>Msgs</th><th>Staff</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="card-head">
+          <div><h2>Tickets <span class="muted" id="histCount"></span></h2><p class="card-sub">Search, filter and inspect every recorded ticket</p></div>
+          <button class="btn btn-ghost btn-sm" id="histExportCsv" type="button">⬇ Export CSV</button>
+        </div>
+
+        <div class="tickets-toolbar">
+          <div class="tickets-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input type="text" id="histSearch" placeholder="Search tickets — #number, creator, user ID, channel…" autocomplete="off" aria-label="Search tickets">
+          </div>
+          <button class="btn btn-ghost btn-sm filters-toggle" id="histFiltersToggle" type="button" aria-expanded="true" aria-controls="histFilterPanel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Filters <span class="filters-badge" id="histFiltersBadge" hidden>0</span>
+          </button>
+        </div>
+
+        <div class="segmented tickets-seg" id="histStatusSeg" role="group" aria-label="Filter by status">
+          <button type="button" class="seg-btn active" data-hstatus="all" aria-pressed="true">All</button>
+          <button type="button" class="seg-btn" data-hstatus="open" aria-pressed="false">Open</button>
+          <button type="button" class="seg-btn" data-hstatus="requested_close" aria-pressed="false">Close requested</button>
+          <button type="button" class="seg-btn" data-hstatus="closed" aria-pressed="false">Closed</button>
+        </div>
+
+        <div class="filter-panel" id="histFilterPanel">
+          <div class="filter-panel-grid">
+            <div class="field"><label for="histCategory">Category</label><select id="histCategory"></select></div>
+            <div class="field"><label for="histCreator">Creator</label><input type="text" id="histCreator" placeholder="Created by…" autocomplete="off"></div>
+            <div class="field"><label for="histStaff">Staff member</label><input type="text" id="histStaff" placeholder="Handled by…" autocomplete="off"></div>
+            <div class="field"><label for="histCloser">Closed by</label><input type="text" id="histCloser" placeholder="Closed by…" autocomplete="off"></div>
+          </div>
+          <div class="filter-panel-foot">
+            <button class="btn btn-ghost btn-sm" id="histReset" type="button">Reset</button>
+            <button class="btn btn-primary btn-sm" id="histApply" type="button">✓ Apply Filters</button>
+          </div>
+        </div>
+
+        <div class="table-wrap"><table class="table" id="historyTable"><thead><tr><th>Ticket</th><th>Creator</th><th>Category</th><th>Status</th><th>Created</th><th>Closed</th><th>Duration</th><th>Msgs</th><th>Staff</th><th></th></tr></thead><tbody></tbody></table></div>
         <div class="pagination" id="histPagination"></div>
       </div>
     </section>
