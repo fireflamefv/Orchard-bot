@@ -247,6 +247,9 @@ function onClick(event) {
 }
 
 async function renderTicketSettings() {
+  // Never rebuild the form under the user's hands (auto-refresh fires every few seconds).
+  const active = document.activeElement;
+  if (active && active.closest && active.closest('#page-ticket-settings')) return;
   await loadSettings(false);
 }
 

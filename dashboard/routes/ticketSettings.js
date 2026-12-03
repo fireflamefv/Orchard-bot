@@ -19,26 +19,41 @@ function cleanSnowflake(value, label, errors) {
   return v;
 }
 
-/** Best-effort Discord option lists for the dropdowns. Degrades to manual ID entry. */
+const REST_FALLBACK_TIMEOUT_MS = 4000;
+
+function withTimeout(promise, ms, fallback) {
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(fallback), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function cachedValues(manager) {
+  try {
+    if (manager && manager.cache && typeof manager.cache.values === 'function') return [...manager.cache.values()];
+  } catch { /* fall through */ }
+  return [];
+}
+
+/** Best-effort Discord option lists for the dropdowns.
+ *  Cache-first (the bot already holds channels/roles from GUILD_CREATE) — only hits REST as a
+ *  timed fallback when the cache is empty. Degrades to manual ID entry, never hangs the page. */
 async function discordOptions(client, guildId) {
   const out = { discord: false, textChannels: [], categories: [], roles: [] };
   try {
     if (!client || typeof client.isReady !== 'function' || !client.isReady()) return out;
-    const cache = client.guilds && client.guilds.cache;
-    let guild = cache && typeof cache.get === 'function' ? cache.get(guildId) : null;
+    const guildCache = client.guilds && client.guilds.cache;
+    let guild = guildCache && typeof guildCache.get === 'function' ? guildCache.get(guildId) : null;
     if (!guild && client.guilds && typeof client.guilds.fetch === 'function') {
-      guild = await client.guilds.fetch(guildId).catch(() => null);
+      guild = await withTimeout(client.guilds.fetch(guildId).catch(() => null), REST_FALLBACK_TIMEOUT_MS, null);
     }
     if (!guild) return out;
 
     // Channels — Discord channel types: 0 = text, 5 = announcement, 4 = category
     const channels = guild.channels;
-    let channelList = [];
-    if (channels && typeof channels.fetch === 'function') {
-      const fetched = await channels.fetch().catch(() => null);
+    let channelList = cachedValues(channels);
+    if (!channelList.length && channels && typeof channels.fetch === 'function') {
+      const fetched = await withTimeout(channels.fetch().catch(() => null), REST_FALLBACK_TIMEOUT_MS, null);
       channelList = fetched ? [...fetched.values()] : [];
-    } else if (channels && channels.cache && typeof channels.cache.values === 'function') {
-      channelList = [...channels.cache.values()];
     }
     for (const ch of channelList) {
       if (!ch || !ch.id || !ch.name) continue;
@@ -50,19 +65,17 @@ async function discordOptions(client, guildId) {
 
     // Roles — hide managed (integration) roles and @everyone
     const roles = guild.roles;
-    let roleList = [];
-    if (roles && typeof roles.fetch === 'function') {
-      const fetched = await roles.fetch().catch(() => null);
+    let roleList = cachedValues(roles);
+    if (!roleList.length && roles && typeof roles.fetch === 'function') {
+      const fetched = await withTimeout(roles.fetch().catch(() => null), REST_FALLBACK_TIMEOUT_MS, null);
       roleList = fetched ? [...fetched.values()] : [];
-    } else if (roles && roles.cache && typeof roles.cache.values === 'function') {
-      roleList = [...roles.cache.values()];
     }
     out.roles = roleList
       .filter(r => r && r.id && !r.managed && r.name !== '@everyone')
       .map(r => ({ id: r.id, name: r.name }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    out.discord = Boolean(out.textChannels.length || out.categories.length || out.roles.length || channels || roles);
+    out.discord = Boolean(out.textChannels.length || out.categories.length || out.roles.length);
     return out;
   } catch (err) {
     console.error('[ticket-settings] discord options failed:', err.message);
@@ -93,9 +106,10 @@ module.exports = function ticketSettingsRouter(ctx = {}) {
     const resolved = resolveGuildId(req.query.guildId, ctx.client);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
-    let cfg = null;
-    try { cfg = await store.getGuild(guildId); } catch (err) { console.error('[ticket-settings] read failed:', err.message); }
-    const options = await discordOptions(ctx.client, guildId);
+    const [cfg, options] = await Promise.all([
+      store.getGuild(guildId).catch(err => { console.error('[ticket-settings] read failed:', err.message); return null; }),
+      discordOptions(ctx.client, guildId),
+    ]);
     res.json({ guildId, config: publicConfig(cfg), options });
   }));
 
