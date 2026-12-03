@@ -46,13 +46,14 @@ async function seed() {
     const totalMessages = staffMessages + 1 + Math.floor(rand() * 8);
     const t = {
       channelId: String(700000000000000000n + BigInt(i)),
-      guildId: 'preview-guild', ownerId: String(900000000000000000n + BigInt(i)),
-      ownerName: `${pick(owners)}${i}`, ownerAvatar: null,
+      guildId: 'preview-guild', ownerId: i % 14 === 3 ? '800000000000000101' : i % 14 === 9 ? '800000000000000102' : String(900000000000000000n + BigInt(i)),
+      ownerName: i % 14 === 3 ? staff[0].name : i % 14 === 9 ? staff[1].name : `${pick(owners)}${i}`, ownerAvatar: null,
       number: number++, type, panelName: 'Support Panel',
       status: closed ? 'closed' : 'open',
       createdAt: iso(created), lastActiveAt: iso(created),
       totalMessages, staffMessageCount: staffMessages, messagesByStaff: msgs,
       staffIds: names ? Object.keys(staffNames) : [], staffNames,
+      staffAvatars: names ? Object.fromEntries(Object.keys(staffNames).map((id, i) => [id, `https://cdn.discordapp.com/embed/avatars/${i % 5}.png`])) : {},
       firstResponseAt: firstResponder ? iso(new Date(created.getTime() + (2 + rand() * 45) * 60000)) : null,
       firstResponderId: firstResponder ? firstResponder.id : null,
       firstResponderName: firstResponder ? firstResponder.name : null,

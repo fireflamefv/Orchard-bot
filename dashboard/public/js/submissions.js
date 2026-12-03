@@ -36,7 +36,7 @@ function renderTiles(counts) {
     accentTile('Pending review', counts.pending, 'amber', 'Awaiting Accept / Deny in the review channels'),
     accentTile('Accepted', counts.accepted, 'green', 'Offered the role'),
     accentTile('Denied', counts.denied, 'red', 'Not accepted'),
-    accentTile('Cancelled', counts.cancelled, 'blue', 'Started & abandoned or timed out'),
+    accentTile('Cancelled', counts.cancelled, 'accent-strong', 'Started & abandoned or timed out'),
   ].join('');
 }
 

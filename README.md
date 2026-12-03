@@ -50,7 +50,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 
 `npm start` also launches a local analytics website for the ticket system — no hosting or database required. It binds to **127.0.0.1 only** (never publicly accessible), opens automatically in your default browser, and stops cleanly with the bot. If the port is already in use, the bot keeps running and the website is simply not served.
 
-**Pages**: Home, Analytics (with the staff leaderboard under the Team tab), Tickets → Configuration / Ticket Panels / Ticket Management, Applications → Configuration / Application Panels / Submissions, Categories, Activity Logs, Exports, Settings.
+**Pages**: Home, Analytics (with the staff leaderboard under the Team tab), Tickets → Configuration / Ticket Panels / Ticket Management / Staff Tracker, Applications → Configuration / Application Panels / Submissions, Categories, Activity Logs, Exports, Settings.
 
 **What it shows**
 

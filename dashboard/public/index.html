@@ -24,6 +24,7 @@
 <script src="js/applications.js" defer></script>
 <script src="js/appPanels.js" defer></script>
 <script src="js/submissions.js" defer></script>
+<script src="js/staffTracker.js" defer></script>
 <script src="js/settings.js" defer></script>
 </head>
 <body>
@@ -36,7 +37,6 @@
       </div>
       <div class="brand-text">
         <div class="brand-name">Orchard <span>Dashboard</span></div>
-        <div class="brand-sub">Ticket analytics</div>
       </div>
     </div>
     <nav class="nav" id="nav" aria-label="Sections"></nav>
@@ -87,7 +87,7 @@
         <button class="config-card" data-nav="panel"><span class="config-icon icon-violet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5v2a2 2 0 0 0 0 4v2a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 15.5v-2a2 2 0 0 0 0-4v-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Ticket Panel</b><small>Edit panel, options &amp; questions</small></span><span class="config-arrow">→</span></button>
         <button class="config-card" data-nav="categories"><span class="config-icon icon-violet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Categories</b><small id="dashConfigCategories">Ticket categories</small></span><span class="config-arrow">→</span></button>
         <button class="config-card" data-nav="stats"><span class="config-icon icon-green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 16l4-4 4 3 5-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Statistics</b><small>Volume, averages, categories</small></span><span class="config-arrow">→</span></button>
-        <button class="config-card" data-nav="history"><span class="config-icon icon-blue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18" cy="18" r="2.4" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="config-text"><b>Ticket Management</b><small>Browse, search and inspect tickets</small></span><span class="config-arrow">→</span></button>
+        <button class="config-card" data-nav="history"><span class="config-icon icon-violet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18" cy="18" r="2.4" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="config-text"><b>Ticket Management</b><small>Browse, search and inspect tickets</small></span><span class="config-arrow">→</span></button>
         <button class="config-card" data-nav="settings"><span class="config-icon icon-amber"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19 12a7 7 0 0 0-.14-1.4l2-1.3-2-3.4-2.3.8a7 7 0 0 0-2.4-1.4l-.4-2.4h-4l-.4 2.4a7 7 0 0 0-2.4 1.4l-2.3-.8-2 3.4 2 1.3a7 7 0 0 0 0 2.8l-2 1.3 2 3.4 2.3-.8a7 7 0 0 0 2.4 1.4l.4 2.4h4l.4-2.4a7 7 0 0 0 2.4-1.4l2.3.8 2-3.4-2-1.3c.1-.46.14-.93.14-1.4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Settings</b><small>Theme, refresh, timezone, port</small></span><span class="config-arrow">→</span></button>
       </div>
 
@@ -481,6 +481,27 @@
         </div>
         <div class="table-wrap"><table class="table" id="subTable"><thead><tr><th>Application</th><th>Applicant</th><th>Type</th><th>Status</th><th>Answers</th><th>Submitted</th><th></th></tr></thead><tbody></tbody></table></div>
         <div class="pagination" id="subPagination"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-staff-tracker" hidden>
+      <div class="stat-tiles ops-tiles" id="trackerTiles" aria-label="Staff tracker snapshot"></div>
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Staff Tracker <span class="muted" id="trackerCount"></span></h2><p class="card-sub">Per-staff participation, solo vs shared tickets, messages and openers — computed from recorded ticket data. Click a column to sort.</p></div>
+        </div>
+        <div class="table-wrap"><table class="table tracker-table" id="trackerTable">
+          <thead><tr>
+            <th><button class="th-sort" type="button" data-sort="name" aria-label="Sort by staff">Staff <span class="sort-caret" data-caret="name"></span></button></th>
+            <th class="num"><button class="th-sort num" type="button" data-sort="participated" aria-label="Sort by participated">Participated <span class="sort-caret" data-caret="participated"></span></button></th>
+            <th class="num"><button class="th-sort num" type="button" data-sort="solo" aria-label="Sort by solo tickets">Solo <span class="sort-caret" data-caret="solo"></span></button></th>
+            <th class="num"><button class="th-sort num" type="button" data-sort="shared" aria-label="Sort by shared tickets">Shared <span class="sort-caret" data-caret="shared"></span></button></th>
+            <th class="num"><button class="th-sort num" type="button" data-sort="messages" aria-label="Sort by messages">Messages <span class="sort-caret" data-caret="messages"></span></button></th>
+            <th class="num"><button class="th-sort num" type="button" data-sort="openers" aria-label="Sort by openers">Openers <span class="sort-caret" data-caret="openers"></span></button></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <p class="field-hint tracker-notes" id="trackerNotes"></p>
       </div>
     </section>
 

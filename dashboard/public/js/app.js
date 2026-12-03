@@ -23,6 +23,7 @@ const NAV = [
     { id: 'ticket-settings', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 7.2 12 11.4l7.5-4.2M12 11.4V21" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     { id: 'panel', label: 'Ticket Panels', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4.5" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="7.5" y="8.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' },
     { id: 'history', label: 'Ticket Management', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.4a2.4 2.4 0 0 0 0 5.2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.4a2.4 2.4 0 0 0 0-5.2V7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 5v14" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.4"/></svg>' },
+    { id: 'staff-tracker', label: 'Staff Tracker', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.4" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>' },
   ] },
   { group: 'Applications', items: [
     { id: 'applications', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 9.5h5M9.5 13h5M9.5 16.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
@@ -47,7 +48,7 @@ const RANGE_OPTIONS = [
   { id: 'custom', label: 'Custom range' },
 ];
 
-const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports']);
+const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports', 'staff-tracker']);
 
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
@@ -253,6 +254,7 @@ function refreshCurrentPage() {
     exports: window.renderExports, settings: window.renderSettings,
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
     'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
+    'staff-tracker': window.renderStaffTracker,
   };
   const fn = renderers[state.currentPage];
   if (typeof fn === 'function') {

@@ -49,7 +49,7 @@ async function renderQueueTiles(force) {
     const t = data.totals;
     el.innerHTML = [
       accentTile('Open queue', fmtNumber(t.currentlyOpen), 'accent-violet', 'Currently open tickets'),
-      accentTile('Created (7d)', fmtNumber(t.createdThisWeek), 'accent-blue', `Today: <b>${fmtNumber(t.createdToday)}</b>`),
+      accentTile('Created (7d)', fmtNumber(t.createdThisWeek), 'accent-violet', `Today: <b>${fmtNumber(t.createdToday)}</b>`),
       accentTile('Closed (7d)', fmtNumber(t.closedThisWeek), 'accent-green', `Today: <b>${fmtNumber(t.closedToday)}</b>`),
       accentTile('All-time created', fmtNumber(t.allTimeCreated), 'accent-amber', `Closed: <b>${fmtNumber(t.allTimeClosed)}</b> all time`),
     ].join('');
