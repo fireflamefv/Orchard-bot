@@ -618,3 +618,12 @@ input[type="color"].color-swatch { width: 46px; height: 36px; padding: 2px; bord
 .active-badge{font-size:10px;font-weight:800;letter-spacing:.08em;color:#3ddc97;border:1px solid rgba(61,220,151,.45);border-radius:999px;padding:2px 8px;text-transform:uppercase}
 .live-panel-actions{display:flex;gap:6px}
 .de-empty{display:flex;align-items:center;justify-content:center;min-height:120px;color:#949ba4;font-size:13px;text-align:center;padding:18px}
+
+/* FAQ editor (Ticket Settings) */
+.faq-list { display: flex; flex-direction: column; gap: 12px; }
+.faq-item .type-label-input { flex: 1 1 220px; min-width: 180px; }
+.faq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.faq-chip { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-dim); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-family: inherit; transition: background .12s ease, color .12s ease, border-color .12s ease; }
+.faq-chip:hover { color: var(--text); border-color: var(--text-faint); }
+.faq-chip.active { background: var(--accent-soft, rgba(122,162,255,.14)); color: var(--accent, #7aa2ff); border-color: var(--accent, #7aa2ff); }
+.faq-item .field { margin: 0; }

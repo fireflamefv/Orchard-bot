@@ -39,7 +39,7 @@ const {
   createOrUpdateControlPanel,
   customizationPanel,
 } = require("./controlPanel");
-const { startFAQ, handleFAQInteraction, handleFAQModal } = require("./faq");
+const { startFAQ, handleFAQInteraction } = require("./faq");
 const { getTicketPanel, buildPanelPayload, answersFromSubmission, recordPanelMessage } = require("./ticketPanels");
 const analytics = require("../dashboard/lib/analytics");
 const ticketSource = require("../dashboard/lib/ticketSource");
@@ -331,8 +331,6 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    const faqModalHandled = await handleFAQModal(interaction);
-    if (faqModalHandled) return;
     const controlPanelModalHandled = await handleControlPanelModal(interaction);
     if (controlPanelModalHandled) return;
     const faqHandled = await handleFAQInteraction(interaction);

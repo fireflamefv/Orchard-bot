@@ -20,6 +20,7 @@
 <script src="js/exports.js" defer></script>
 <script src="js/panel.js" defer></script>
 <script src="js/ticketSettings.js" defer></script>
+<script src="js/faqs.js" defer></script>
 <script src="js/settings.js" defer></script>
 </head>
 <body>
@@ -346,7 +347,7 @@
             <div class="field"><label>High staff roles</label>
               <div class="check-list" id="tsHighStaffList"><p class="field-hint" style="margin:0">Loading roles…</p></div>
               <input type="text" id="tsHighStaffInput" class="mono hidden" autocomplete="off" spellcheck="false" placeholder="Role IDs separated by commas">
-              <p class="field-hint">Can post the ticket panel, edit the Control Panel / FAQs, and use staff-only setup commands.</p>
+              <p class="field-hint">Can post the ticket panel, use staff-only setup commands, and manage the ticket configuration.</p>
             </div>
           </div>
         </div>
@@ -354,6 +355,26 @@
       <div class="card">
         <div class="card-head"><div><h2>Category channels</h2><p class="card-sub">New ticket channels are created inside these categories</p></div></div>
         <div class="form-body grid-2" id="tsCategoryGrid"></div>
+      </div>
+      <div class="card" id="faqCard">
+        <div class="card-head">
+          <div><h2>FAQ</h2><p class="card-sub">Shown to members before the ticket form, per ticket type — uncategorized FAQs never appear</p></div>
+          <button class="btn btn-ghost btn-sm" id="faqAddBtn" type="button">+ Add FAQ</button>
+        </div>
+        <div class="form-body">
+          <div class="field">
+            <label for="faqGuidelines">Bug report guidelines</label>
+            <textarea id="faqGuidelines" rows="6" maxlength="4096" spellcheck="false" placeholder="Shown to members before they open a Bug Report ticket."></textarea>
+            <p class="field-hint"><span id="faqGuidelinesCounter" class="mono">0 / 4096</span> · shown when a member picks Bug Report in the panel</p>
+          </div>
+          <div id="faqList" class="faq-list"><p class="field-hint" style="margin:0">Loading the FAQ…</p></div>
+          <div class="panel-errors" id="faqErrors" hidden><strong>Fix these before saving:</strong><ul id="faqErrorList"></ul></div>
+          <div class="ts-actions">
+            <button class="btn btn-primary" id="faqSaveBtn" type="button">Save FAQ</button>
+            <button class="btn btn-ghost" id="faqRevertBtn" type="button">Revert</button>
+            <span class="muted-xs" id="faqCount"></span>
+          </div>
+        </div>
       </div>
       <div class="panel-errors" id="tsErrors" hidden><strong>Fix these before saving:</strong><ul id="tsErrorList"></ul></div>
     </section>

@@ -251,6 +251,8 @@ async function renderTicketSettings() {
   const active = document.activeElement;
   if (active && active.closest && active.closest('#page-ticket-settings')) return;
   await loadSettings(false);
+  const faqEditor = window.renderFaqEditor;
+  if (typeof faqEditor === 'function') await faqEditor();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
