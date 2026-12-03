@@ -364,6 +364,51 @@ async function seed() {
     assert.ok(['no-channel', 'no-guild', 'no-discord', 'error'].includes(body.sync.status));
   });
 
+  await step('GET /api/ticket-settings returns guild config + Discord option lists', async () => {
+    const { status, body } = await getJson('/api/ticket-settings');
+    assert.equal(status, 200);
+    assert.equal(body.guildId, 'guild-test');
+    assert.ok(body.config && typeof body.config === 'object');
+    for (const key of ['support', 'report', 'billing', 'miscellaneous', 'bug_report']) {
+      assert.ok(key in body.config.categoryIds, `categoryIds.${key} present`);
+    }
+    assert.ok(Array.isArray(body.config.highStaffRoleIds));
+    assert.ok(body.options && typeof body.options.discord === 'boolean');
+    assert.ok(Array.isArray(body.options.textChannels) && Array.isArray(body.options.categories) && Array.isArray(body.options.roles));
+  });
+
+  await step('PUT /api/ticket-settings validates IDs and persists to the shared store', async () => {
+    const bad = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ panelChannelId: 'not-a-snowflake' }) });
+    assert.equal(bad.status, 422);
+    const invalidRole = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ highStaffRoleIds: ['not-a-role-id'] }) });
+    assert.equal(invalidRole.status, 422);
+    const good = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      panelChannelId: '1453587959298265262', transcriptChannelId: '', staffRoleId: '1134025077634125874',
+      highStaffRoleIds: ['1538048089502261258'], categoryIds: { support: '200000000000000000' },
+    }) });
+    assert.equal(good.status, 200);
+    const goodBody = await good.json();
+    assert.equal(goodBody.ok, true);
+    const { body } = await getJson('/api/ticket-settings');
+    assert.equal(body.config.panelChannelId, '1453587959298265262');
+    assert.equal(body.config.staffRoleId, '1134025077634125874');
+    assert.deepEqual(body.config.highStaffRoleIds, ['1538048089502261258']);
+    assert.equal(body.config.categoryIds.support, '200000000000000000');
+  });
+
+  await step('GET /api/panels/live degrades gracefully without Discord access', async () => {
+    const { status, body } = await getJson('/api/panels/live');
+    assert.equal(status, 200);
+    assert.ok(Array.isArray(body.panels));
+  });
+
+  await step('POST /api/panels/live/action rejects invalid input safely', async () => {
+    const res = await fetch(BASE + '/api/panels/live/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guildId: 'guild-test', messageId: 'bogus!!', action: 'delete' }) });
+    assert.equal(res.status, 422);
+    const body = await res.json();
+    assert.equal(body.ok, false);
+  });
+
   await step('Unknown API routes return JSON 404, not HTML', async () => {
     const { status, body } = await getJson('/api/definitely-not-a-route');
     assert.equal(status, 404);

@@ -195,8 +195,16 @@ function markdownLite(src) {
 }
 
 function renderPreview() {
-  if (!state.panel) return;
   const p = state.panel;
+  if (!p) {
+    const embed = document.getElementById('discordPanelPreview');
+    if (embed) { embed.style.borderLeftColor = '#3f3f46'; embed.innerHTML = '<div class="de-empty">Panel failed to load.<br>See the error banner above, then press Retry.</div>'; }
+    const modal = document.getElementById('discordModalPreview');
+    if (modal) modal.innerHTML = '<p class="muted-xs">Nothing to preview until the panel loads.</p>';
+    const tabs = document.getElementById('previewTypeTabs');
+    if (tabs) tabs.innerHTML = '';
+    return;
+  }
   const color = COLOR_RE.test(p.color || '') ? p.color : '#A435FF';
   const embed = document.getElementById('discordPanelPreview');
   if (embed) {
@@ -246,6 +254,18 @@ function renderAll() {
 }
 
 /* ───────────────── Load / save ───────────────── */
+function showLoadError(message) {
+  const banner = document.getElementById('panelLoadError');
+  const text = document.getElementById('panelLoadErrorText');
+  if (!banner || !text) return;
+  text.textContent = message;
+  banner.hidden = false;
+}
+function hideLoadError() {
+  const banner = document.getElementById('panelLoadError');
+  if (banner) banner.hidden = true;
+}
+
 async function loadPanel() {
   state.loading = true;
   try {
@@ -256,13 +276,18 @@ async function loadPanel() {
     state.baseline = JSON.stringify(state.panel);
     state.loaded = true;
     markClean();
+    hideLoadError();
     renderAll();
     showErrors(null);
   } catch (err) {
-    showErrors([`Could not load the panel config: ${err.message}`]);
+    if (err.status === 401) { window.location.assign('/login?next=' + encodeURIComponent(window.location.pathname)); return; }
+    const message = `Could not load the panel config: ${err.message}. Check the bot console and that the dashboard was redeployed after the latest update.`;
+    showLoadError(message);
+    showErrors([message]);
     O8().toast(err.message, 'error');
     if (!state.panel) {
-      document.getElementById('panelTypes').innerHTML = '<div class="empty-state"><h3>Panel config unavailable</h3><div>Check the bot console, then reopen this page.</div></div>';
+      document.getElementById('panelTypes').innerHTML = '<div class="empty-state"><h3>Panel config unavailable</h3><div>Fix the error above and press Retry.</div></div>';
+      renderPreview();
     }
   } finally {
     state.loading = false;
@@ -270,7 +295,8 @@ async function loadPanel() {
 }
 
 async function savePanel() {
-  if (!state.panel || state.saving) return;
+  if (!state.panel) { O8().toast('The panel has not loaded yet — press Retry first.', 'error'); return; }
+  if (state.saving) return;
   const errors = collectErrors(state.panel);
   if (errors.length) { showErrors(errors); O8().toast('Fix the highlighted problems before saving.', 'error'); return; }
   state.saving = true;
@@ -349,6 +375,72 @@ async function repostPanel() {
   }
 }
 
+
+/* ───────────────── Live panels (scan / make active / delete) ───────────────── */
+function renderLivePanels(data) {
+  const tracked = document.getElementById('livePanelsTracked');
+  const list = document.getElementById('livePanelsList');
+  if (tracked) tracked.textContent = data.trackedMessageId || 'none';
+  if (!list) return;
+  if (data.error && (!data.panels || !data.panels.length)) {
+    list.innerHTML = `<p class="field-hint" style="margin:0">Could not scan: ${esc(data.error)}</p>`;
+    return;
+  }
+  if (!data.panels.length) {
+    list.innerHTML = '<p class="field-hint" style="margin:0">No panel messages found in the panel channel. Use <strong>Repost panel</strong> or <code>/ticket panel</code> to post one.</p>';
+    return;
+  }
+  list.innerHTML = data.panels.map(p => {
+    const date = p.createdAt ? new Date(p.createdAt).toLocaleString() : 'unknown date';
+    return `<div class="live-panel-row${p.active ? ' is-active' : ''}">
+      <div class="live-panel-meta">
+        <div class="live-panel-id">${esc(p.id)}${p.active ? ' <span class="active-badge">Active</span>' : ''}</div>
+        <div class="live-panel-date">posted ${esc(date)} · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">jump to message ↗</a></div>
+      </div>
+      <div class="live-panel-actions">
+        ${p.active ? '' : `<button class="btn btn-ghost btn-sm" type="button" data-live-action="make-active" data-message-id="${esc(p.id)}">Make active</button>`}
+        <button class="btn btn-danger btn-sm" type="button" data-live-action="delete" data-message-id="${esc(p.id)}">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function scanLivePanels() {
+  const btn = document.getElementById('livePanelsScanBtn');
+  if (btn) btn.disabled = true;
+  const list = document.getElementById('livePanelsList');
+  if (list) list.innerHTML = '<p class="field-hint" style="margin:0">Scanning the panel channel…</p>';
+  try {
+    const data = await O8().api('/api/panels/live');
+    renderLivePanels(data);
+  } catch (err) {
+    if (err.status === 401) { window.location.assign('/login?next=' + encodeURIComponent(window.location.pathname)); return; }
+    if (list) list.innerHTML = `<p class="field-hint" style="margin:0">Could not scan: ${esc(err.message)}</p>`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function actOnLivePanel(action, messageId) {
+  if (action === 'delete' && !window.confirm('Delete this panel message from Discord?')) return;
+  try {
+    const res = await fetch('/api/panels/live/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ guildId: state.guildId, messageId, action }),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !(body && body.ok)) {
+      O8().toast((body && body.error) || `Action failed (${res.status})`, 'error');
+      return;
+    }
+    O8().toast(body.message || 'Done.', 'success');
+    await scanLivePanels();
+  } catch (err) {
+    O8().toast(err.message, 'error');
+  }
+}
+
 /* ───────────────── Event wiring ───────────────── */
 function closestTypeCard(target) { return target.closest ? target.closest('[data-type-index]') : null; }
 function typeIndexOf(target) {
@@ -415,6 +507,10 @@ function onClick(event) {
   if (t.id === 'panelSaveBtn') return savePanel();
   if (t.id === 'panelRevertBtn') return revertPanel();
   if (t.id === 'panelRepostBtn') return repostPanel();
+  if (t.id === 'panelLoadRetryBtn') { hideLoadError(); return loadPanel(); }
+  if (t.id === 'livePanelsScanBtn') return scanLivePanels();
+  const liveAction = t.dataset && t.dataset.liveAction;
+  if (liveAction) return actOnLivePanel(liveAction, t.dataset.messageId);
   if (t.id === 'panelAddTypeBtn') {
     if (state.panel.types.length >= MAX_TYPES) { O8().toast(`At most ${MAX_TYPES} options (Discord select menu limit).`, 'error'); return; }
     state.panel.types.push({ id: newTypeId(), label: 'New option', emoji: '🎟️', description: 'Describe this option', modalTitle: '', panelName: '', categoryId: '', enabled: true,

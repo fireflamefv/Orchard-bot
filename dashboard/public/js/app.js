@@ -25,6 +25,7 @@ const NAV = [
   { group: 'System', items: [
     { id: 'categories', label: 'Categories', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     { id: 'panel', label: 'Ticket Panel', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.6a2.4 2.4 0 0 0 0 4.8V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.6a2.4 2.4 0 0 0 0-4.8V8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' },
+    { id: 'ticket-settings', label: 'Ticket Settings', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7h9M17.5 7H20M4 12h3M11.5 12H20M4 17h12M20 17h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="7" r="1.7" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="12" r="1.7" stroke="currentColor" stroke-width="1.5"/><circle cx="18.5" cy="17" r="1.7" stroke="currentColor" stroke-width="1.5"/></svg>' },
     { id: 'logs', label: 'Activity Logs', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 10h14M5 14h9M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
     { id: 'exports', label: 'Exports', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v12M8 11l4 4 4-4M4 19h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
     { id: 'settings', label: 'Settings', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.8v2.3M12 18.9v2.3M2.8 12h2.3M18.9 12h2.3M5 5l1.6 1.6M17.4 17.4 19 19M5 19l1.6-1.6M17.4 6.6 19 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
@@ -204,7 +205,7 @@ function refreshCurrentPage() {
     dashboard: window.renderDashboard, analytics: window.renderAnalytics,
     history: window.renderHistory, categories: window.renderCategories, logs: window.renderLogs,
     exports: window.renderExports, settings: window.renderSettings,
-    panel: window.renderPanel,
+    panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings,
   };
   const fn = renderers[state.currentPage];
   if (typeof fn === 'function') {
