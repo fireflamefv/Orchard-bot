@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Applications: the old Discord Control Panel’s applications section, on the web.
  * Saves channels/roles/embed text to the shared guild config and can post the picker panel
@@ -270,3 +272,4 @@ async function renderApplications() {
 }
 
 window.renderApplications = renderApplications;
+})();

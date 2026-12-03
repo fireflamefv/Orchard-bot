@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Activity Logs page */
 const O6 = () => window.Orchard;
@@ -85,3 +87,4 @@ function bindLogsControls() {
 
 window.renderLogs = renderLogs;
 document.addEventListener('DOMContentLoaded', () => { bindLogsControls(); loadLogTypes(); });
+})();

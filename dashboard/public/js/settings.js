@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Settings page (theme, refresh interval, default range, timezone, storage info) */
 const O8 = () => window.Orchard;
@@ -64,3 +66,4 @@ function bindSettingsControls() {
 
 window.renderSettings = renderSettings;
 document.addEventListener('DOMContentLoaded', bindSettingsControls);
+})();

@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Ticket Management queue (search, filters, tiles, pagination, detail modal + transcript) */
 const O4 = () => window.Orchard;
@@ -238,3 +240,4 @@ function bindHistoryControls() {
 
 window.renderHistory = renderHistory;
 document.addEventListener('DOMContentLoaded', bindHistoryControls);
+})();

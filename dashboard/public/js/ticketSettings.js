@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Ticket Settings: web editor for the ticket system configuration.
  * Channels/roles/categories are picked from live Discord lists when the bot client is reachable;
@@ -280,3 +282,4 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.renderTicketSettings = renderTicketSettings;
+})();

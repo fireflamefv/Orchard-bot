@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Application Panels: preview + post the “Select an application” picker embed. */
 const O8 = () => window.Orchard;
@@ -150,3 +152,4 @@ async function renderAppPanels() {
 }
 
 window.renderAppPanels = renderAppPanels;
+})();

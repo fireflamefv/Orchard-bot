@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Analytics page: Overview / Team / Operations tabs (real data only) */
 const OA = () => window.Orchard;
@@ -280,3 +282,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
 window.renderAnalytics = renderAnalytics;
 window.switchAnalyticsTab = switchAnalyticsTab;
+})();

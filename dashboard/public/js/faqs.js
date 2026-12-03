@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — FAQ editor (Ticket Settings page). Edits the FAQs members see before the ticket
  * form + the bug report guidelines. Category chips come from the enabled panel ticket types.
@@ -252,3 +254,4 @@ document.addEventListener('DOMContentLoaded', () => {
 window.renderFaqEditor = function renderFaqEditor() {
   return loadFaqs(false);
 };
+})();
