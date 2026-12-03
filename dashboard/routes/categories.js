@@ -15,7 +15,7 @@ module.exports = function categoriesRouter() {
     const cats = stats.categoryBreakdown(tickets, range);
     const popular = stats.mostPopular(cats);
 
-    // Surface the Control Panel's configured channel categories (informational; the five ticket
+    // Surface the saved channel categories (informational; the five ticket
     // types are always available). Never fail the page if guild config is missing.
     let configured = null;
     try {

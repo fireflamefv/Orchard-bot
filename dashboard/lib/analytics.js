@@ -154,6 +154,12 @@ async function recordTicketSettingsChanged(user, details) {
 async function recordFaqSettingsChanged(user, details) {
   try { await activity.logActivity('faq_settings_changed', { actorId: user?.id, actorName: userName(user), details }); } catch (err) { console.error('[analytics] faq log failed:', err.message); }
 }
+async function recordApplicationPanelCreated(channel, user) {
+  try { await activity.logActivity('application_panel_created', { actorId: user?.id, actorName: userName(user), details: `Application panel posted in #${channel?.name || 'unknown'}` }); } catch (err) { console.error('[analytics] application panel log failed:', err.message); }
+}
+async function recordApplicationsSettingsChanged(user, details) {
+  try { await activity.logActivity('applications_settings_changed', { actorId: user?.id, actorName: userName(user), details }); } catch (err) { console.error('[analytics] applications log failed:', err.message); }
+}
 
 module.exports = {
   isStaffMember,
@@ -170,4 +176,6 @@ module.exports = {
   recordPanelCreated,
   recordTicketSettingsChanged,
   recordFaqSettingsChanged,
+  recordApplicationPanelCreated,
+  recordApplicationsSettingsChanged,
 };

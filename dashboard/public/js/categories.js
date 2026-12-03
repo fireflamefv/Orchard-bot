@@ -61,6 +61,6 @@ async function renderCategories() {
         <td>${g.panelChannelId ? `<span class="cell-id">${escapeHtml(g.panelChannelId)}</span>` : '<span class="muted">Not set</span>'}</td>
         <td>${g.transcriptChannelId ? `<span class="cell-id">${escapeHtml(g.transcriptChannelId)}</span>` : '<span class="muted">Not set</span>'}</td>
       </tr>`).join('')
-    : '<tr class="empty-row"><td colspan="8"><span class="muted">No guild configuration found yet — set it up with <code>/controlepannel</code> in Discord.</span></td></tr>';
+    : '<tr class="empty-row"><td colspan="8"><span class="muted">No guild configuration found yet — finish setup on the dashboard first.</span></td></tr>';
 }
 window.renderCategories = renderCategories;

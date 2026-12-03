@@ -6,7 +6,7 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 
 - Support, Report, Billing, Miscellaneous, and Bug Report ticket panels
 - FAQ suggestions before ticket creation, with category-specific questions and pagination
-- High Staff FAQ management for questions, answers, categories, status, ordering, and separate Bug Report Guidelines
+- FAQ editor in the dashboard (Ticket Settings) for questions, answers, categories, status, ordering, and separate Bug Report Guidelines
 - Application forms with staff Accept / Deny review buttons
 - One active ticket per member
 - Private ticket channels visible only to the opener and designated staff
@@ -24,9 +24,9 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 4. In the Discord Developer Portal, create a bot, enable the **Message Content Intent**, and invite it with the `bot` and `applications.commands` scopes.
 5. Give the bot a role above the roles it must manage, with **Manage Channels**, **View Channels**, **Send Messages**, **Read Message History**, and **Manage Roles** permissions.
 6. Run `npm start`.
-7. Configure the ticket system and application review settings using the Control Panel in Discord.
-8. Configure the Bug Report ticket category under Control Panel → Tickets.
-9. Open Control Panel → FAQ Management to review the supplied defaults or add and edit FAQ entries. Only configured High Staff roles can manage FAQs.
+7. Open the dashboard (see “Analytics website” below) and configure the ticket system on **Ticket Settings** and the application review settings on **Applications** — both save to the same config the bot reads and apply immediately.
+8. Configure the Bug Report ticket category on the dashboard under Ticket Settings.
+9. Open the dashboard → Ticket Settings and use the FAQ card to review the supplied defaults or add and edit FAQ entries. Changes apply immediately.
 10. Use the ticket and application panels to let members submit requests.
 
 For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwise, global slash commands can take up to an hour to appear.
@@ -40,7 +40,6 @@ For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwis
 - `/add` and `/remove` — manage ticket participants (staff)
 - `/application panel` — post another application panel
 - `/application list` — list configured application types
-- `/controlepannel` — create or update the server Control Panel
 
 ## Hosting
 

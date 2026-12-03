@@ -1,13 +1,10 @@
 const {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ModalBuilder,
-  StringSelectMenuBuilder, TextInputBuilder, TextInputStyle
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
+  StringSelectMenuBuilder
 } = require("discord.js");
 const { getGuild, setGuild } = require("./store");
-const analytics = require("../dashboard/lib/analytics");
 const { getTicketPanel, buildTicketModal } = require("./ticketPanels");
 
-const CATEGORIES = ["support", "report", "billing", "miscellaneous", "bug_report"];
-const CATEGORY_LABELS = { support:"Support", report:"Report", billing:"Billing", miscellaneous:"Miscellaneous", bug_report:"Bug Report" };
 const DEFAULT_FAQS = [
   { id:"install", question:"How do I install Orchard?", answer:"Follow the [Orchard Client Installation Tutorial](https://www.youtube.com/watch?v=r-MT2AiC2vI).\n\nRequired:\n- [Fabric Installer](https://fabricmc.net/use/installer/)\n- [Fabric API](https://modrinth.com/mod/fabric-api)", categories:["support","miscellaneous"], enabled:true, order:10 },
   { id:"download", question:"Where do I download Orchard?", answer:"Use the [📨 Download Channel](https://discord.com/channels/1134025077634125874/1453587959298265262).", categories:["support","miscellaneous"], enabled:true, order:20 },
@@ -42,12 +39,30 @@ const DEFAULT_BUG_GUIDELINES = [
 
 function normalizeFaqs(config) {
   if (!Array.isArray(config.faqs)) config.faqs = DEFAULT_FAQS.map(x => ({...x, categories:[...x.categories]}));
-  config.faqs = config.faqs.map((x,i)=>({...x, id:String(x.id||("faq-"+i)), categories:Array.isArray(x.categories)?x.categories.filter(c=>CATEGORIES.includes(c)):["support"], enabled:x.enabled!==false, order:Number.isFinite(Number(x.order))?Number(x.order):(i+1)*10}));
-  config.bugReportGuidelines = typeof config.bugReportGuidelines==="string" ? config.bugReportGuidelines : DEFAULT_BUG_GUIDELINES;
+  const SLUG = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+  config.faqs = config.faqs.slice(0, 100).map((x,i)=>{
+    const id = String(x.id || ("faq-" + i)).slice(0, 64);
+    const question = String(x.question || "").slice(0, 100) || `FAQ ${i + 1}`;
+    const answer = String(x.answer || "").slice(0, 4000);
+    const categories = [];
+    for (const raw of Array.isArray(x.categories) ? x.categories : []) {
+      const c = String(raw).trim().toLowerCase();
+      if (SLUG.test(c) && !categories.includes(c) && categories.length < 10) categories.push(c);
+    }
+    return { id, question, answer, categories, enabled: x.enabled !== false, order: Number.isFinite(Number(x.order)) ? Number(x.order) : (i + 1) * 10 };
+  });
+  config.bugReportGuidelines = typeof config.bugReportGuidelines === "string" ? config.bugReportGuidelines.slice(0, 4096) : DEFAULT_BUG_GUIDELINES;
   return config;
 }
 async function getConfig(guildId) { const raw=(await getGuild(guildId))||{}; const c=normalizeFaqs({...raw}); if(!Array.isArray(raw.faqs)||typeof raw.bugReportGuidelines!=="string") await setGuild(guildId,c); return c; }
-async function saveConfig(guildId,c) { normalizeFaqs(c); await setGuild(guildId,c); return c; }
+async function saveFaqs(guildId, patch) {
+  const existing = (await getGuild(guildId)) || {};
+  const merged = { ...existing };
+  if (patch && Array.isArray(patch.faqs)) merged.faqs = patch.faqs;
+  if (patch && typeof patch.bugReportGuidelines === "string") merged.bugReportGuidelines = patch.bugReportGuidelines;
+  const normalized = normalizeFaqs(merged);
+  return setGuild(guildId, normalized);
+}
 function warningEmbed() {
   return new EmbedBuilder().setColor(0xA435FF).setTitle("❓ FREQUENTLY ASKED QUESTIONS")
     .setDescription("**⚠️ READ BEFORE OPENING A TICKET**\n\nIf your question is answered below, please do not open a ticket. Repeated tickets may result in a ticket blacklist.");
@@ -78,96 +93,7 @@ async function startFAQ(i,topic) {
   return i.reply({...payload,ephemeral:true});
 }
 
-function adminHome(c,page=0) {
-  normalizeFaqs(c);
-  const entries=[...c.faqs].sort((a,b)=>a.order-b.order), pages=Math.max(1,Math.ceil(entries.length/25)), p=Math.min(Math.max(0,page),pages-1), chunk=entries.slice(p*25,(p+1)*25);
-  const components=[];
-  components.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("faq:admin:select:"+p).setPlaceholder("Select an FAQ to manage").addOptions(chunk.length?chunk.map(x=>({label:x.question.slice(0,100),value:x.id,description:(x.enabled===false?"Disabled":"Enabled")+" • "+x.categories.join(", ")})):[{label:"No FAQs configured",value:"none"}])));
-  components.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:admin:add").setLabel("Create FAQ").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId("faq:admin:guidelines").setLabel("Edit Bug Report Guidelines").setStyle(ButtonStyle.Secondary)));
-  if(pages>1) components.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:admin:page:"+(p-1)).setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(p===0),new ButtonBuilder().setCustomId("faq:admin:page:"+(p+1)).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(p===pages-1)));
-  components.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("cp:main").setLabel("Back to Control Panel").setStyle(ButtonStyle.Secondary)));
-  return {embeds:[new EmbedBuilder().setColor(0xA435FF).setTitle("❓ FAQ Management").setDescription("Create, edit, organize, enable or disable FAQ entries. Changes are saved automatically.")],components};
-}
-function faqDetail(x,page=0) {
-  return {embeds:[new EmbedBuilder().setColor(0xA435FF).setTitle("FAQ Entry").setDescription("**Question**\n"+x.question+"\n\n**Answer**\n"+x.answer.slice(0,2500)).addFields(
-    {name:"Categories",value:x.categories.map(k=>CATEGORY_LABELS[k]).join(", ")||"None",inline:true},
-    {name:"Status",value:x.enabled===false?"Disabled":"Enabled",inline:true},
-    {name:"Display order",value:String(x.order),inline:true}
-  )],components:[
-    new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:admin:edit:"+x.id+":"+page).setLabel("Edit Question & Answer").setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId("faq:admin:categories:"+x.id+":"+page).setLabel("Assign Categories").setStyle(ButtonStyle.Secondary)),
-    new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:admin:toggle:"+x.id+":"+page).setLabel(x.enabled===false?"Enable":"Disable").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId("faq:admin:delete:"+x.id+":"+page).setLabel("Delete").setStyle(ButtonStyle.Danger)),
-    new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:admin:up:"+x.id+":"+page).setLabel("Move Up").setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId("faq:admin:down:"+x.id+":"+page).setLabel("Move Down").setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId("faq:admin:home:"+page).setLabel("FAQ List").setStyle(ButtonStyle.Secondary))
-  ]};
-}
-function faqModal(id,title,question="",answer="") {
-  const q=new TextInputBuilder().setCustomId("question").setLabel("FAQ question").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(200);
-  const a=new TextInputBuilder().setCustomId("answer").setLabel("FAQ answer").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(4000);
-  if(question) q.setValue(String(question).slice(0,200));
-  if(answer) a.setValue(String(answer).slice(0,4000));
-  return new ModalBuilder().setCustomId(id).setTitle(title).addComponents(
-    new ActionRowBuilder().addComponents(q),
-    new ActionRowBuilder().addComponents(a)
-  );
-}
-async function isHighStaff(i,c) {
-  const roles=Array.isArray(c.highStaffRoleIds)&&c.highStaffRoleIds.length?c.highStaffRoleIds:(c.highStaffRoleId?[c.highStaffRoleId]:[]);
-  if(roles.some(id=>i.member?.roles?.cache?.has(id))) return true;
-  if(!i.replied&&!i.deferred) await i.reply({content:"Only configured High Staff roles can manage FAQs.",ephemeral:true});
-  return false;
-}
-async function handleFAQModal(i) {
-  if(!i.customId?.startsWith("faq:modal:")) return false;
-  const c=await getConfig(i.guildId); if(!(await isHighStaff(i,c))) return true;
-  const parts=i.customId.split(":"), action=parts[2];
-  if(action==="guidelines") { c.bugReportGuidelines=i.fields.getTextInputValue("value"); await saveConfig(i.guildId,c); try{await analytics.recordFaqSettingsChanged(i.user,"Bug Report Guidelines updated")}catch(error){console.error("[analytics] faq log failed:",error)} return i.reply({content:"Bug Report Guidelines updated.",ephemeral:true}); }
-  const question=i.fields.getTextInputValue("question").trim(), answer=i.fields.getTextInputValue("answer").trim();
-  if(!question||!answer) return i.reply({content:"Both the question and answer are required.",ephemeral:true});
-  if(action==="add") {
-    const id="faq-"+Date.now().toString(36);
-    c.faqs.push({id,question,answer,categories:["support"],enabled:true,order:Math.max(0,...c.faqs.map(x=>x.order))+10});
-    await saveConfig(i.guildId,c);
-    try{await analytics.recordFaqSettingsChanged(i.user,`FAQ created: ${question.slice(0,80)}`)}catch(error){console.error("[analytics] faq log failed:",error)}
-    return i.reply({content:"FAQ created. Assign its ticket categories from FAQ Management.",ephemeral:true});
-  }
-  if(action==="edit") {
-    const entry=c.faqs.find(x=>x.id===parts[3]); if(!entry) return i.reply({content:"FAQ entry not found.",ephemeral:true});
-    entry.question=question; entry.answer=answer; await saveConfig(i.guildId,c);
-    try{await analytics.recordFaqSettingsChanged(i.user,`FAQ updated: ${parts[3]}`)}catch(error){console.error("[analytics] faq log failed:",error)}
-    return i.reply({content:"FAQ updated.",ephemeral:true});
-  }
-  return false;
-}
-async function handleFAQAdmin(i) {
-  if(!i.customId?.startsWith("faq:admin:")) return false;
-  const c=await getConfig(i.guildId); if(!(await isHighStaff(i,c))) return true;
-  const parts=i.customId.split(":"), action=parts[2];
-  if(action==="page"||action==="home") return i.update(adminHome(c,Number(parts[3]||0)));
-  if(action==="add") return i.showModal(faqModal("faq:modal:add","Create FAQ"));
-  if(action==="guidelines") return i.showModal(new ModalBuilder().setCustomId("faq:modal:guidelines").setTitle("Edit Bug Report Guidelines").addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("value").setLabel("Guidelines").setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(4000).setValue(c.bugReportGuidelines.slice(0,4000)))));
-  if(action==="select" && i.isStringSelectMenu()) { const x=c.faqs.find(y=>y.id===i.values[0]); if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true}); return i.update(faqDetail(x,Number(parts[3]||0))); }
-  const id=parts[3], page=Number(parts[4]||0), x=c.faqs.find(y=>y.id===id);
-  if(action==="edit") { if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true}); return i.showModal(faqModal("faq:modal:edit:"+id,"Edit FAQ",x.question,x.answer)); }
-  if(action==="categories") {
-    if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true});
-    return i.update({embeds:[new EmbedBuilder().setColor(0xA435FF).setTitle("Assign FAQ Categories").setDescription("Choose every ticket category where this FAQ should appear.")],components:[
-      new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("faq:admin:savecategories:"+id+":"+page).setPlaceholder("Select ticket categories").setMinValues(1).setMaxValues(CATEGORIES.length).addOptions(CATEGORIES.map(k=>({label:CATEGORY_LABELS[k],value:k,default:x.categories.includes(k)})))),
-      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("faq:admin:home:"+page).setLabel("Cancel").setStyle(ButtonStyle.Secondary))
-    ]});
-  }
-  if(action==="savecategories"&&i.isStringSelectMenu()) { if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true}); x.categories=i.values.filter(k=>CATEGORIES.includes(k)); await saveConfig(i.guildId,c); try{await analytics.recordFaqSettingsChanged(i.user,`FAQ categories updated for: ${id}`)}catch(error){console.error("[analytics] faq log failed:",error)} return i.update(faqDetail(x,page)); }
-  if(!x)return i.reply({content:"FAQ entry not found.",ephemeral:true});
-  if(action==="toggle") x.enabled=x.enabled===false;
-  else if(action==="delete") c.faqs=c.faqs.filter(y=>y.id!==id);
-  else if(action==="up"||action==="down") {
-    const sorted=[...c.faqs].sort((a,b)=>a.order-b.order), n=sorted.findIndex(y=>y.id===id), other=sorted[n+(action==="up"?-1:1)];
-    if(other) { const old=x.order; x.order=other.order; other.order=old; }
-  } else return false;
-  await saveConfig(i.guildId,c);
-  try{await analytics.recordFaqSettingsChanged(i.user,`FAQ ${action}: ${id}`)}catch(error){console.error("[analytics] faq log failed:",error)}
-  return i.update(action==="delete"?adminHome(c,page):faqDetail(x,page));
-}
 async function handleFAQInteraction(i) {
-  if(i.customId?.startsWith("faq:admin:")) return handleFAQAdmin(i);
   return handleFAQInteractionUser(i);
 }
 async function handleFAQInteractionUser(i) {
@@ -190,4 +116,4 @@ async function handleFAQInteractionImpl(i) {
   if(action==="continue"||action==="bug-continue") { const topic=action==="bug-continue"?"bug_report":parts[2], panelId=action==="bug-continue"?parts[2]:parts[3]; const panel=await getTicketPanel(i.guildId); const type=panel.types.find(t=>t.id===topic&&t.enabled); if(!type)return i.update({content:"That ticket type is unavailable.",embeds:[],components:[]}); return i.showModal(buildTicketModal(panel,type,panelId)); }
   return false;
 }
-module.exports={DEFAULT_FAQS,DEFAULT_BUG_GUIDELINES,normalizeFaqs,getConfig,adminHome,startFAQ,handleFAQInteraction,handleFAQModal};
+module.exports={DEFAULT_FAQS,DEFAULT_BUG_GUIDELINES,normalizeFaqs,getConfig,saveFaqs,startFAQ,handleFAQInteraction};

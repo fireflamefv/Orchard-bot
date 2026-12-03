@@ -6,7 +6,6 @@ const {
   getGuild, saveApplication, getApplication, updateApplication,
   getOpenApplicationsByUser, getPendingApplications,
 } = require("./store");
-const { handleAutoResponderMessage } = require("./autoResponder");
 
 const APPLICATION_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 const applicationTimeouts = new Map();
@@ -71,8 +70,8 @@ function applicationPanel(config) {
   const options = Object.entries(applications).slice(0, 25).map(([value, form]) => ({
     label: form.name.slice(0, 100), value, description: (form.description || "Submit an application.").slice(0, 100), emoji: form.emoji || "📝",
   }));
-  const staffText = applications.staff?.panelDescription || "**Want to join the Orchard staff team?**\\n\\nSelect Support Staff below and complete the application honestly.";
-  const mediaText = applications.media?.panelDescription || "**Want to apply for the Orchard Media rank?**\\n\\nSelect Media below and complete the application honestly.";
+  const staffText = applications.staff?.panelDescription || "**Want to join the Orchard staff team?**\n\nSelect Support Staff below and complete the application honestly.";
+  const mediaText = applications.media?.panelDescription || "**Want to apply for the Orchard Media rank?**\n\nSelect Media below and complete the application honestly.";
   return {
     embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Applications").setDescription([
       staffText, "", mediaText, "", "**Select an application below to get started.**",
@@ -353,7 +352,7 @@ async function handleApplicationInteraction(interaction) {
   return false;
 }
 async function handleApplicationMessage(message) {
-  if (message?.guildId) return handleAutoResponderMessage(message); if (!message || message.author?.bot || message.guildId || !message.channel?.isDMBased()) return false;
+  if (!message || message.author?.bot || message.guildId || !message.channel?.isDMBased()) return false;
   await initializeApplicationTimeouts(message.client); const applications = await getOpenApplicationsByUser(message.author.id, message.channel.id), application = applications[0]; if (!application || application.completedAt) return false;
   if (application.startedAt && Date.now() >= Date.parse(application.startedAt) + APPLICATION_TIMEOUT_MS) { await timeoutApplication(message.client, application.id); return true; }
   const form = getApplicationForm(await getGuild(application.guildId), application.type), index = Number(application.currentQuestionIndex), question = form?.questions[index];

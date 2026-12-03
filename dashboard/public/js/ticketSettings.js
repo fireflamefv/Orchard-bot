@@ -1,7 +1,7 @@
 'use strict';
-/* Orchard — Ticket Settings: the Discord Control Panel’s ticket settings, on the web.
+/* Orchard — Ticket Settings: web editor for the ticket system configuration.
  * Channels/roles/categories are picked from live Discord lists when the bot client is reachable;
- * otherwise raw IDs can be typed in. Saves straight to the shared guild config (no restart needed). */
+ * otherwise raw IDs can be typed in. Saves straight to the shared guild config (applies immediately). */
 const O8 = () => window.Orchard;
 
 const CATEGORY_KEYS = [
@@ -247,7 +247,12 @@ function onClick(event) {
 }
 
 async function renderTicketSettings() {
+  // Never rebuild the form under the user's hands (auto-refresh fires every few seconds).
+  const active = document.activeElement;
+  if (active && active.closest && active.closest('#page-ticket-settings')) return;
   await loadSettings(false);
+  const faqEditor = window.renderFaqEditor;
+  if (typeof faqEditor === 'function') await faqEditor();
 }
 
 document.addEventListener('DOMContentLoaded', () => {

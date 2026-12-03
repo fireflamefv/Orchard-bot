@@ -251,10 +251,10 @@ async function seed() {
     assert.equal(body.items[0].action, 'Ticket closed');
   });
 
-  await step('GET /api/activity/types lists 15 event types', async () => {
+  await step('GET /api/activity/types lists 17 event types', async () => {
     const { status, body } = await getJson('/api/activity/types');
     assert.equal(status, 200);
-    assert.equal(body.types.length, 15);
+    assert.equal(body.types.length, 17);
   });
 
   await step('GET /api/categories returns per-category stats + configured table', async () => {
