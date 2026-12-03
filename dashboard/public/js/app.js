@@ -1,5 +1,5 @@
 'use strict';
-/* Orchard Ticket Analytics — core app: navigation, range filter, API client, helpers, refresh loop */
+/* Orchard Dashboard — core app: navigation, range filter, API client, helpers, refresh loop */
 
 const ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ESCAPE_MAP[ch]); }
