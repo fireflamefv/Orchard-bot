@@ -64,12 +64,12 @@ async function seed() {
     createdAt: t1Created, lastActiveAt: t1Created, ...extra,
   });
 
-  await mk('1111111111111111111', { number: 1, type: 'support', ownerId: '800000000000000001', ownerName: 'Owner One', createdAt: t1Created, lastActiveAt: t1Created,
+  await mk('1111111111111111111', { number: 1, type: 'support', ownerId: '800000000000000001', ownerName: 'Owner One', createdAt: t1Created, lastActiveAt: t1Created, reasonText: 'how to download the mod',
     totalMessages: 5, staffMessageCount: 2, messagesByStaff: { '800000000000000101': 2 }, staffIds: ['800000000000000101'],
     staffNames: { '800000000000000101': 'Staff One' }, firstResponseAt: new Date(new Date(t1Created).getTime() + 300000).toISOString(), firstResponderId: '800000000000000101', firstResponderName: 'Staff One' });
 
   const t2Created = daysAgo(3);
-  await mk('2222222222222222222', { number: 2, type: 'billing', ownerId: '800000000000000002', ownerName: 'Owner Two', status: 'closed', createdAt: t2Created, closedAt: new Date(new Date(t2Created).getTime() + 7200000).toISOString(),
+  await mk('2222222222222222222', { number: 2, type: 'billing', ownerId: '800000000000000002', ownerName: 'Owner Two', status: 'closed', createdAt: t2Created, closedAt: new Date(new Date(t2Created).getTime() + 7200000).toISOString(), reasonText: 'How to download the mod',
     closedBy: '800000000000000101', closedByName: 'Staff One' });
 
   const t3Created = daysAgo(10);
@@ -394,6 +394,104 @@ async function seed() {
     assert.equal(body.config.staffRoleId, '1134025077634125874');
     assert.deepEqual(body.config.highStaffRoleIds, ['1538048089502261258']);
     assert.equal(body.config.categoryIds.support, '200000000000000000');
+  });
+
+  await step('blacklist helpers: phrase matching, member roles, reason extraction', async () => {
+    const blacklist = require('../src/blacklist');
+    assert.equal(blacklist.normalizeText('  How\nTo   DOWNLOAD '), 'how to download');
+    assert.equal(blacklist.findMatchingPhrase('How To Download the mod please', ['how to download']), 'how to download');
+    assert.equal(blacklist.findMatchingPhrase('how to downloading it', ['how to download']), 'how to download'); // contiguous substring, documented
+    assert.equal(blacklist.findMatchingPhrase('download', ['how to download']), null);
+    assert.equal(blacklist.findMatchingPhrase('how to download', []), null);
+    assert.deepEqual(blacklist.cleanPhraseList([' How TO   Download', 'HOW TO DOWNLOAD', '', 'configs channel']), ['how to download', 'configs channel']);
+    assert.equal(blacklist.memberHasRole({ roles: { cache: new Map([['r1', {}]]) } }, 'r1'), true);
+    assert.equal(blacklist.memberHasRole({ roles: { cache: new Map() } }, 'r1'), false);
+    assert.equal(blacklist.memberHasRole({ roles: ['r1', 'r2'] }, 'r2'), true);
+    assert.equal(blacklist.memberHasRole(null, 'r1'), false);
+    assert.equal(blacklist.memberHasRole({ roles: { cache: new Map([['r1', {}]]) } }, ''), false);
+    const type = { questions: [
+      { id: 'a', inputType: 'paragraph' }, { id: 'b', inputType: 'dropdown' }, { id: 'c', inputType: 'short' },
+    ] };
+    assert.equal(blacklist.joinFreeTextAnswers(type, q => ({ a: 'install help', b: 'opt', c: 'how do I do this' }[q.id] || '')), 'install help\nhow do I do this');
+    const reasons = blacklist.countReasons(['how to download the mod', 'How to download the mod', 'install help']);
+    assert.equal(reasons[0].reason.toLowerCase(), 'how to download the mod');
+    assert.equal(reasons[0].count, 2);
+    assert.equal(reasons[1].reason, 'install help');
+    assert.equal(reasons[1].count, 1);
+  });
+
+  await step('GET /api/ticket-settings includes the blacklist config and reason statistics', async () => {
+    const { status, body } = await getJson('/api/ticket-settings');
+    assert.equal(status, 200);
+    assert.ok(Array.isArray(body.config.blacklistPhrases));
+    assert.equal(typeof body.config.ticketBlacklistRoleId, 'string');
+    assert.ok(body.reasonStats && typeof body.reasonStats === 'object', 'reasonStats present');
+    assert.equal(body.reasonStats.recorded, 2, 'two seeded tickets carry a reason');
+    assert.ok(body.reasonStats.unrecorded >= 1 && body.reasonStats.total >= 5);
+    assert.equal(body.reasonStats.topReasons[0].reason.toLowerCase(), 'how to download the mod');
+    assert.equal(body.reasonStats.topReasons[0].count, 2, 'reasons count case-insensitively');
+  });
+
+  await step('PUT /api/ticket-settings validates and persists the blacklist fields', async () => {
+    const badType = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ blacklistPhrases: 'how to download' }) });
+    assert.equal(badType.status, 422);
+    const badLen = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ blacklistPhrases: ['x'.repeat(101)] }) });
+    assert.equal(badLen.status, 422);
+    const badRole = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticketBlacklistRoleId: 'not-a-role' }) });
+    assert.equal(badRole.status, 422);
+    const good = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      panelChannelId: '1453587959298265262', transcriptChannelId: '', staffRoleId: '1134025077634125874',
+      highStaffRoleIds: ['1538048089502261258'], categoryIds: { support: '200000000000000000' },
+      ticketBlacklistRoleId: '1134025077634125877',
+      blacklistPhrases: [' How TO   Download ', 'configs channel', 'how to download', '   ', ''],
+    }) });
+    assert.equal(good.status, 200);
+    const goodBody = await good.json();
+    assert.deepEqual(goodBody.config.blacklistPhrases, ['how to download', 'configs channel']);
+    assert.equal(goodBody.config.ticketBlacklistRoleId, '1134025077634125877');
+    const { body } = await getJson('/api/ticket-settings');
+    assert.deepEqual(body.config.blacklistPhrases, ['how to download', 'configs channel']);
+    assert.equal(body.config.ticketBlacklistRoleId, '1134025077634125877');
+    // Preserve-if-absent: a payload WITHOUT the blacklist keys must not wipe them.
+    const keep = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      panelChannelId: '1453587959298265262', transcriptChannelId: '', staffRoleId: '1134025077634125874',
+      highStaffRoleIds: ['1538048089502261258'], categoryIds: { support: '200000000000000000' },
+    }) });
+    assert.equal(keep.status, 200);
+    const kept = await getJson('/api/ticket-settings');
+    assert.deepEqual(kept.body.config.blacklistPhrases, ['how to download', 'configs channel']);
+    assert.equal(kept.body.config.ticketBlacklistRoleId, '1134025077634125877');
+    // Clear explicitly
+    const cleared = await fetch(BASE + '/api/ticket-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      panelChannelId: '1453587959298265262', transcriptChannelId: '', staffRoleId: '1134025077634125874',
+      highStaffRoleIds: ['1538048089502261258'], categoryIds: { support: '200000000000000000' },
+      ticketBlacklistRoleId: '', blacklistPhrases: [],
+    }) });
+    assert.equal(cleared.status, 200);
+    const clearedBody = await cleared.json();
+    assert.deepEqual(clearedBody.config.blacklistPhrases, []);
+    assert.equal(clearedBody.config.ticketBlacklistRoleId, '');
+  });
+
+  await step('PUT /api/applications validates and persists the application blacklist role', async () => {
+    const full = {
+      applicationPanelChannelId: '1453587959298265262', applicationReviewChannelId: '1453587959298265263',
+      mediaApplicationReviewChannelId: '1453587959298265264', mediaApplicationRoleId: '1134025077634125874',
+      staffRoleId: '1134025077634125875', applicationBlacklistRoleId: '1134025077634125876',
+      staffPanelDescription: '', mediaPanelDescription: '',
+    };
+    const bad = await fetch(BASE + '/api/applications', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...full, applicationBlacklistRoleId: 'not-a-role' }) });
+    assert.equal(bad.status, 422);
+    const good = await fetch(BASE + '/api/applications', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(full) });
+    assert.equal(good.status, 200);
+    const goodBody = await good.json();
+    assert.equal(goodBody.config.applicationBlacklistRoleId, '1134025077634125876');
+    const { body } = await getJson('/api/applications');
+    assert.equal(body.config.applicationBlacklistRoleId, '1134025077634125876');
+    const cleared = await fetch(BASE + '/api/applications', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...full, applicationBlacklistRoleId: '' }) });
+    assert.equal(cleared.status, 200);
+    const clearedBody = await cleared.json();
+    assert.equal(clearedBody.config.applicationBlacklistRoleId, '');
   });
 
   await step('GET /api/panels/live degrades gracefully without Discord access', async () => {

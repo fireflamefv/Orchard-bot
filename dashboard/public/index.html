@@ -20,7 +20,6 @@
 <script src="js/exports.js" defer></script>
 <script src="js/panel.js" defer></script>
 <script src="js/ticketSettings.js" defer></script>
-<script src="js/faqs.js" defer></script>
 <script src="js/applications.js" defer></script>
 <script src="js/appPanels.js" defer></script>
 <script src="js/submissions.js" defer></script>
@@ -327,7 +326,7 @@
     <section class="page" id="page-ticket-settings" hidden>
       <div class="ts-note">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span><strong>Everything from the old Discord Control Panel’s ticket section lives here now.</strong> Changes are saved to the same config the bot reads and take effect immediately. Panel content lives on the <button class="card-link" data-nav-link="panel" type="button">Ticket Panel page</button>. FAQ changes apply to the next member who opens the ticket flow.</span>
+        <span><strong>Everything from the old Discord Control Panel’s ticket section lives here now.</strong> Changes are saved to the same config the bot reads and take effect immediately. Panel content lives on the <button class="card-link" data-nav-link="panel" type="button">Ticket Panel page</button>. Blacklist changes apply immediately.</span>
       </div>
       <div class="ts-actions" style="margin-bottom:14px">
         <span class="ts-discord-pill" id="tsDiscordStatus">Loading saved settings…</span>
@@ -359,24 +358,34 @@
         <div class="card-head"><div><h2>Category channels</h2><p class="card-sub">New ticket channels are created inside these categories</p></div></div>
         <div class="form-body grid-2" id="tsCategoryGrid"></div>
       </div>
-      <div class="card" id="faqCard">
+      <div class="card" id="blacklistCard">
         <div class="card-head">
-          <div><h2>FAQ</h2><p class="card-sub">Shown to members before the ticket form, per ticket type — uncategorized FAQs never appear</p></div>
-          <button class="btn btn-ghost btn-sm" id="faqAddBtn" type="button">+ Add FAQ</button>
+          <div><h2>Ticket blacklist</h2><p class="card-sub">Members who are blocked from opening tickets — role and reason-phrase checks apply before any channel is created</p></div>
         </div>
-        <div class="form-body">
+        <div class="form-body grid-2">
           <div class="field">
-            <label for="faqGuidelines">Bug report guidelines</label>
-            <textarea id="faqGuidelines" rows="6" maxlength="4096" spellcheck="false" placeholder="Shown to members before they open a Bug Report ticket."></textarea>
-            <p class="field-hint"><span id="faqGuidelinesCounter" class="mono">0 / 4096</span> · shown when a member picks Bug Report in the panel</p>
+            <label for="tsBlacklistRole">Ticket blacklist role</label>
+            <select id="tsBlacklistRole"></select>
+            <input type="text" id="tsBlacklistRoleInput" class="mono hidden" autocomplete="off" spellcheck="false" placeholder="Role ID — leave empty to disable">
+            <p class="field-hint ts-current" id="tsBlacklistRoleCurrent">Currently: Not set</p>
+            <p class="field-hint">Members with this role can’t open tickets and get a DM: “You are blacklisted from opening a ticket.”</p>
           </div>
-          <div id="faqList" class="faq-list"><p class="field-hint" style="margin:0">Loading the FAQ…</p></div>
-          <div class="panel-errors" id="faqErrors" hidden><strong>Fix these before saving:</strong><ul id="faqErrorList"></ul></div>
-          <div class="ts-actions">
-            <button class="btn btn-primary" id="faqSaveBtn" type="button">Save FAQ</button>
-            <button class="btn btn-ghost" id="faqRevertBtn" type="button">Revert</button>
-            <span class="muted-xs" id="faqCount"></span>
+          <div class="field">
+            <label for="tsPhraseInput">Blacklisted phrases <span class="muted-xs">(max 50)</span></label>
+            <div class="phrase-add">
+              <input type="text" id="tsPhraseInput" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. how to download">
+              <button class="btn btn-ghost btn-sm" id="tsPhraseAddBtn" type="button">+ Add</button>
+            </div>
+            <div id="tsPhraseList" class="phrase-list"><p class="field-hint" style="margin:0">No blacklisted phrases yet.</p></div>
+            <p class="field-hint">Case-insensitive, complete-phrase match: “how to download” blocks that phrase as a whole — never the individual words “how”, “to”, or “download”. Members who use one get a DM: “You can’t open a ticket for that reason.”</p>
           </div>
+        </div>
+      </div>
+      <div class="card" id="topReasonsCard">
+        <div class="card-head"><div><h2>Top ticket reasons</h2><p class="card-sub">The most common reasons members give when opening tickets — recorded since reason tracking started</p></div></div>
+        <div class="form-body">
+          <div class="table-wrap"><table class="table" id="tsTopReasons"><thead><tr><th style="width:44px">#</th><th>Reason</th><th class="num">Tickets</th></tr></thead><tbody><tr class="loading-row"><td colspan="3"><span class="skeleton" style="display:inline-block;width:60%"></span></td></tr></tbody></table></div>
+          <p class="field-hint" id="tsReasonsNote" style="margin-top:10px"></p>
         </div>
       </div>
       <div class="panel-errors" id="tsErrors" hidden><strong>Fix these before saving:</strong><ul id="tsErrorList"></ul></div>
@@ -405,6 +414,7 @@
           <div class="form-body">
             <div class="field ts-field"><label for="appStaffRole">Support Staff role <span class="muted-xs">(also the ticket staff role)</span></label><select id="appStaffRole" data-app-role></select><input type="text" id="appStaffRoleInput" class="mono" data-app-role-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint ts-current" id="appStaffRoleCurrent">Currently: Not set</p><p class="field-hint">Accepted Support Staff applicants get this role — the same role that sees tickets.</p></div>
             <div class="field ts-field"><label for="appMediaRole">Media rank role</label><select id="appMediaRole" data-app-role-media></select><input type="text" id="appMediaRoleInput" class="mono" data-app-role-media-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint ts-current" id="appMediaRoleCurrent">Currently: Not set</p><p class="field-hint">Accepted Media applicants get this role.</p></div>
+            <div class="field ts-field"><label for="appBlacklistRole">Application blacklist role</label><select id="appBlacklistRole" data-app-blacklist></select><input type="text" id="appBlacklistRoleInput" class="mono" data-app-blacklist-manual autocomplete="off" spellcheck="false" placeholder="Role ID — leave empty to disable"><p class="field-hint ts-current" id="appBlacklistRoleCurrent">Currently: Not set</p><p class="field-hint">Members with this role can’t start or submit an application and get a DM: “You are blacklisted from submitting an application.”</p></div>
           </div>
         </div>
       </div>
@@ -445,7 +455,7 @@
               <div class="discord-menu"><span>Select an application</span><span class="d-select-caret">▾</span></div>
             </div>
             <p class="preview-caption" style="margin-top:14px">Options in the dropdown</p>
-            <div class="faq-chips" id="appPickerChoices"><p class="field-hint" style="margin:0">Loading…</p></div>
+            <div class="picker-chips" id="appPickerChoices"><p class="field-hint" style="margin:0">Loading…</p></div>
           </div>
         </div>
         <div class="card">

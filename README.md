@@ -5,8 +5,10 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 ## Features
 
 - Support, Report, Billing, Miscellaneous, and Bug Report ticket panels
-- FAQ suggestions before ticket creation, with category-specific questions and pagination
-- FAQ editor in the dashboard (Ticket Settings) for questions, answers, categories, status, ordering, and separate Bug Report Guidelines
+- Reason blacklist for ticket openings: complete-phrase, case-insensitive matching on the ticket reason; members who match receive a DM and no ticket is opened
+- Ticket blacklist role: members with the configured role cannot open tickets (DM: “You are blacklisted from opening a ticket.”)
+- Application blacklist role: members with the configured role cannot start or submit applications (DM: “You are blacklisted from submitting an application.”)
+- “Top ticket reasons” statistics on the ticket configuration page (reasons are recorded for new tickets; older tickets are reported as not recorded)
 - Applications managed on the web: panel channel, review channels, accepted roles, panel text, panel posting, and a Submissions queue (pending/accepted/denied/cancelled) with answer review
 - Application forms with staff Accept / Deny review buttons
 - One active ticket per member
@@ -27,7 +29,7 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 6. Run `npm start`.
 7. Open the dashboard (see “Analytics website” below) and configure the ticket system on **Ticket Settings** and the application review settings on **Applications** — both save to the same config the bot reads and apply immediately.
 8. Configure the Bug Report ticket category on the dashboard under Ticket Settings.
-9. Open the dashboard → Ticket Settings and use the FAQ card to review the supplied defaults or add and edit FAQ entries. Changes apply immediately.
+9. Open the dashboard → Ticket Settings to configure the reason blacklist (role + phrases) and review the “Top ticket reasons” statistics. Blacklist changes apply immediately.
 10. Use the ticket and application panels to let members submit requests.
 
 For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwise, global slash commands can take up to an hour to appear.
@@ -59,7 +61,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 - Staff Statistics: per-member tickets handled/closed, messages in tickets, average response and closing time, last activity, leaderboards, per-staff drill-down.
 - Ticket History: search by ticket number, owner name/ID; filter by category/status/staff/date; pagination; detail modal with event history; transcript download (when archived).
 - Categories: real per-category totals/open/closed/average closing time/percent of total for the configured categories (Support, Report, Billing, Miscellaneous, Bug Report).
-- Activity Logs: ticket opened/closed, close requests submitted/accepted/denied, staff added/removed, member added/removed, transcript generated/failed, panel created, ticket settings and FAQ changes — with search and filters.
+- Activity Logs: ticket opened/closed, close requests submitted/accepted/denied, staff added/removed, member added/removed, transcript generated/failed, panel created, ticket and application settings changes — with search and filters. (Historical “FAQ settings changed” entries remain visible.)
 - Exports: ticket stats, staff stats, ticket history, activity logs and category stats as **CSV or JSON**, filtered by the selected date range. Downloads are real files.
 - Settings: dark (default) or light theme, refresh interval, default date filter, IANA timezone — saved to `data/dashboard-settings.json` and restored on boot. Port info and bot connection status are shown on the same page.
 

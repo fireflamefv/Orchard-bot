@@ -200,7 +200,6 @@ async function startDashboard({ client, port }) {
   app.use('/api/panels', require('./routes/panels')(ctx));
   app.use('/api/ticket-settings', require('./routes/ticketSettings')(ctx));
   app.use('/api/applications', require('./routes/applications')(ctx));
-  app.use('/api/faqs', require('./routes/faqs')(ctx));
   app.use('/api/staff-tracker', require('./routes/staffTracker')(ctx));
   app.use('/api/status', require('./routes/status')(ctx));
 

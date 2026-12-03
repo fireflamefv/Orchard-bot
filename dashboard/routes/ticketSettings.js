@@ -1,14 +1,17 @@
 'use strict';
 /** routes/ticketSettings.js — ticket settings on the web.
  *  GET/PUT /api/ticket-settings — panel channel, transcript channel, staff role, high staff
- *  roles, default + per-type category channels. Reads/writes the same guild config store the
- *  bot uses, so changes apply immediately. */
+ *  roles, default + per-type category channels, the reason blacklist (phrases), the ticket
+ *  blacklist role, and the "Top ticket reasons" statistics. Reads/writes the same guild
+ *  config store the bot uses, so changes apply immediately. */
 const express = require('express');
 const store = require('../../src/store');
 const { asyncHandler } = require('../lib/http');
+const tsource = require('../lib/ticketSource');
 const { resolveGuildId } = require('../lib/panelResync');
 const analytics = require('../lib/analytics');
 const { discordOptions } = require('../lib/discordOptions');
+const { cleanPhraseList, countReasons } = require('../../src/blacklist');
 
 const SNOWFLAKE_RE = /^\d{5,25}$/;
 const CATEGORY_KEYS = ['support', 'report', 'billing', 'miscellaneous', 'bug_report'];
@@ -33,7 +36,27 @@ function publicConfig(cfg) {
     highStaffRoleIds: Array.isArray(c.highStaffRoleIds) ? c.highStaffRoleIds.filter(x => typeof x === 'string') : (c.highStaffRoleId ? [c.highStaffRoleId] : []),
     defaultCategoryId: c.categoryId || '',
     categoryIds,
+    ticketBlacklistRoleId: typeof c.ticketBlacklistRoleId === 'string' ? c.ticketBlacklistRoleId : '',
+    blacklistPhrases: cleanPhraseList(c.blacklistPhrases),
   };
+}
+
+/** Top reason phrases across everything this bot recorded (reasons are only stored for tickets
+ *  opened after the feature shipped — older records honestly show up in `unrecorded`). */
+async function reasonStatsFor() {
+  try {
+    const tickets = await tsource.listTickets();
+    const reasonTexts = [];
+    let unrecorded = 0;
+    for (const t of tickets) {
+      if (typeof t.reasonText === 'string' && t.reasonText.trim()) reasonTexts.push(t.reasonText);
+      else unrecorded += 1;
+    }
+    return { topReasons: countReasons(reasonTexts, { limit: 10 }), recorded: reasonTexts.length, unrecorded, total: tickets.length };
+  } catch (err) {
+    console.error('[ticket-settings] reason stats failed:', err.message);
+    return null;
+  }
 }
 
 module.exports = function ticketSettingsRouter(ctx = {}) {
@@ -43,11 +66,12 @@ module.exports = function ticketSettingsRouter(ctx = {}) {
     const resolved = resolveGuildId(req.query.guildId, ctx.client);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
-    const [cfg, options] = await Promise.all([
+    const [cfg, options, reasonStats] = await Promise.all([
       store.getGuild(guildId).catch(err => { console.error('[ticket-settings] read failed:', err.message); return null; }),
       discordOptions(ctx.client, guildId, { force: req.query.refresh === '1' }),
+      reasonStatsFor(),
     ]);
-    res.json({ guildId, config: publicConfig(cfg), options });
+    res.json({ guildId, config: publicConfig(cfg), options, reasonStats });
   }));
 
   router.put('/', asyncHandler(async (req, res) => {
@@ -64,6 +88,17 @@ module.exports = function ticketSettingsRouter(ctx = {}) {
     patch.transcriptChannelId = cleanSnowflake(body.transcriptChannelId, 'Transcript channel', errors);
     patch.staffRoleId = cleanSnowflake(body.staffRoleId, 'Staff role', errors);
     patch.defaultCategoryId = cleanSnowflake(body.defaultCategoryId, 'Default category', errors);
+    patch.ticketBlacklistRoleId = cleanSnowflake(body.ticketBlacklistRoleId, 'Ticket blacklist role', errors);
+    if (body.blacklistPhrases !== undefined) {
+      if (!Array.isArray(body.blacklistPhrases)) {
+        errors.push('Blacklist phrases must be a list of text lines.');
+      } else {
+        const tooLong = body.blacklistPhrases.find(p => typeof p === 'string' && p.trim().length > 100);
+        if (tooLong) errors.push('Blacklist phrases must be 100 characters or fewer.');
+        if (body.blacklistPhrases.length > 50) errors.push('At most 50 blacklisted phrases.');
+        patch.blacklistPhrases = cleanPhraseList(body.blacklistPhrases);
+      }
+    }
 
     const highStaffRaw = Array.isArray(body.highStaffRoleIds) ? body.highStaffRoleIds : [];
     const highStaffRoleIds = [];
@@ -94,6 +129,10 @@ module.exports = function ticketSettingsRouter(ctx = {}) {
       highStaffRoleIds: patch.highStaffRoleIds,
       categoryIds: patch.categoryIds,
       categoryId: patch.defaultCategoryId,
+      // New blacklist keys are preserve-if-absent: a cached pre-update page that doesn't send them
+      // must not wipe them (older keys above are always replaced, as before).
+      ...(body.ticketBlacklistRoleId !== undefined ? { ticketBlacklistRoleId: patch.ticketBlacklistRoleId } : {}),
+      ...(patch.blacklistPhrases !== undefined ? { blacklistPhrases: patch.blacklistPhrases } : {}),
     };
     // The web editor is authoritative for high staff roles — a cleared list must win over the legacy single role.
     delete merged.highStaffRoleId;

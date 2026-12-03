@@ -68,6 +68,7 @@ function publicConfig(cfg) {
     applicationReviewChannelId: c.applicationReviewChannelId || '',
     mediaApplicationReviewChannelId: c.mediaApplicationReviewChannelId || '',
     mediaApplicationRoleId: c.mediaApplicationRoleId || '',
+    applicationBlacklistRoleId: typeof c.applicationBlacklistRoleId === 'string' ? c.applicationBlacklistRoleId : '',
     // The Support Staff application hands out the staff role — shared with the ticket system on purpose.
     staffRoleId: c.staffRoleId || '',
     staffPanelDescription: apps.staff && typeof apps.staff.panelDescription === 'string' ? apps.staff.panelDescription : '',
@@ -109,6 +110,7 @@ module.exports = function applicationsRouter(ctx = {}) {
     const applicationReviewChannelId = cleanSnowflake(body.applicationReviewChannelId, 'Staff review channel', errors);
     const mediaApplicationReviewChannelId = cleanSnowflake(body.mediaApplicationReviewChannelId, 'Media review channel', errors);
     const mediaApplicationRoleId = cleanSnowflake(body.mediaApplicationRoleId, 'Media accepted role', errors);
+    const applicationBlacklistRoleId = cleanSnowflake(body.applicationBlacklistRoleId, 'Application blacklist role', errors);
     const staffRoleId = cleanSnowflake(body.staffRoleId, 'Staff accepted role (ticket staff role)', errors);
     const staffPanelDescription = cleanPanelText(body.staffPanelDescription, 'Support Staff panel text', errors);
     const mediaPanelDescription = cleanPanelText(body.mediaPanelDescription, 'Media panel text', errors);
@@ -123,6 +125,7 @@ module.exports = function applicationsRouter(ctx = {}) {
       applicationReviewChannelId,
       mediaApplicationReviewChannelId,
       mediaApplicationRoleId,
+      applicationBlacklistRoleId,
       staffRoleId,
       applications: {
         ...existingApps,
