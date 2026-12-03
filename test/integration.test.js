@@ -102,7 +102,8 @@ async function seed() {
   await seed();
 
   console.log('\nStarting analytics website…');
-  const started = await startDashboard({ client: fakeClient(), port: PORT });
+  const mainClient = fakeClient();
+  const started = await startDashboard({ client: mainClient, port: PORT });
   assert.equal(started.started, true, `dashboard should start: ${started.error || ''}`);
   ok('dashboard listening on 127.0.0.1');
 
@@ -312,6 +313,55 @@ async function seed() {
     // restore
     const back = await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: 'dark', refreshMs: 10000, defaultRange: 'last30', timezone: 'UTC' }) });
     assert.equal(back.status, 200);
+  });
+
+  await step('GET /api/panels lazily migrates the legacy hardcoded panel', async () => {
+    const { status, body } = await getJson('/api/panels');
+    assert.equal(status, 200);
+    assert.equal(body.guildId, 'guild-test');
+    const panel = body.panel;
+    assert.equal(panel.title, 'Orchard Client Support');
+    assert.equal(panel.color, '#A435FF');
+    assert.equal(panel.footer, 'Please open only one ticket at a time.');
+    assert.ok(Array.isArray(panel.types) && panel.types.length === 5);
+    assert.deepEqual(panel.types.map(t => t.id), ['support', 'report', 'billing', 'miscellaneous', 'bug_report']);
+    const report = panel.types.find(t => t.id === 'report');
+    assert.deepEqual(report.questions.map(q => q.id), ['reported_username', 'reported_reason']);
+    assert.equal(report.questions[0].inputType, 'short');
+    assert.equal(report.questions[1].inputType, 'paragraph');
+  });
+
+  await step('PUT /api/panels rejects invalid payloads with detailed errors', async () => {
+    const bad = await fetch(BASE + '/api/panels', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: '', description: '', color: 'purple', types: [] }) });
+    assert.equal(bad.status, 422);
+    const badBody = await bad.json();
+    assert.ok(Array.isArray(badBody.errors) && badBody.errors.length >= 3, `expected multiple validation errors, got: ${JSON.stringify(badBody)}`);
+  });
+
+  await step('PUT /api/panels saves, persists and reports Discord sync honestly', async () => {
+    const current = (await getJson('/api/panels')).body.panel;
+    current.description = 'Integration test panel body **bold**.';
+    current.types[0].label = 'Support (renamed)';
+    const res = await fetch(BASE + '/api/panels', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...current, guildId: 'guild-test' }) });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.panel.types[0].label, 'Support (renamed)');
+    assert.equal(body.panel.description, 'Integration test panel body **bold**.');
+    assert.ok(body.sync && typeof body.sync.status === 'string', 'sync status reported');
+    // The fake client has an empty guild cache entry with no channels — resync must
+    // degrade gracefully (never edit/crash) but still report what happened.
+    assert.ok(['no-channel', 'no-guild', 'no-discord', 'error'].includes(body.sync.status), `unexpected sync status: ${body.sync.status}`);
+    const reloaded = (await getJson('/api/panels')).body.panel;
+    assert.equal(reloaded.types[0].label, 'Support (renamed)');
+    assert.equal(reloaded.description, 'Integration test panel body **bold**.');
+  });
+
+  await step('POST /api/panels/repost degrades gracefully without a Discord channel', async () => {
+    const res = await fetch(BASE + '/api/panels/repost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guildId: 'guild-test' }) });
+    const body = await res.json();
+    assert.ok(body.sync && typeof body.sync.status === 'string');
+    assert.ok(['no-channel', 'no-guild', 'no-discord', 'error'].includes(body.sync.status));
   });
 
   await step('Unknown API routes return JSON 404, not HTML', async () => {

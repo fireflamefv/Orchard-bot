@@ -38,9 +38,9 @@ const {
   handleControlPanelModal,
   createOrUpdateControlPanel,
   customizationPanel,
-  DEFAULT_TICKET_DESCRIPTION,
 } = require("./controlPanel");
 const { startFAQ, handleFAQInteraction, handleFAQModal } = require("./faq");
+const { getTicketPanel, buildPanelPayload, answersFromSubmission, recordPanelMessage } = require("./ticketPanels");
 const analytics = require("../dashboard/lib/analytics");
 const ticketSource = require("../dashboard/lib/ticketSource");
 const { migrateActivityData } = require("../dashboard/lib/activity");
@@ -95,31 +95,17 @@ const client = new Client({
   ],
 });
 
-function panel(config = {}) {
-  const description = config.ticketPanelDescription || DEFAULT_TICKET_DESCRIPTION;
-  return {
-    embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Client Support").setDescription(description).setFooter({ text: "Please open only one ticket at a time." })],
-    components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId("ticket:create").setPlaceholder("Select a ticket type").addOptions(
-      { label: "Support Ticket", value: "support", description: "General support or server help", emoji: "🎫" },
-      { label: "Report Ticket", value: "report", description: "Report a person or suspicious content", emoji: "🆘" },
-      { label: "Billing Ticket", value: "billing", description: "Billing for Orchard Nitro and Orchard+", emoji: "💵" },
-      { label: "Miscellaneous Ticket", value: "miscellaneous", description: "Questions that don't fit another category", emoji: "❓" },
-      { label: "Bug Report", value: "bug_report", description: "Report an Orchard bug with proof", emoji: "🐛" },
-    ))],
-  };
+/** Build the ticket panel message payload from the saved (or lazily-migrated) panel config. */
+async function panel(guildId, config = {}) {
+  const saved = await getTicketPanel(guildId, config.ticketPanelDescription);
+  return buildPanelPayload(saved);
 }
 
-const ticketForms = {
-  support: { title: "Support Ticket", panelName: "Support Panel", fields: [{ id: "details", label: "What can we help you with?", placeholder: "Tell us what you need help with." }] },
-  report: { title: "Report Ticket", panelName: "Report Panel", fields: [
-    { id: "reported_username", label: "Username of the person you're reporting", placeholder: "Username" },
-    { id: "reported_reason", label: "What did they do?", placeholder: "Describe what happened." },
-  ] },
-  billing: { title: "Billing Ticket", panelName: "Billing Panel", fields: [{ id: "billing_issue", label: "What's your Billing issue?", placeholder: "Describe your billing issue." }] },
-  miscellaneous: { title: "Miscellaneous Ticket", panelName: "Miscellaneous Panel", fields: [{ id: "details", label: "What can we help you with?", placeholder: "Tell us what you need help with." }] },
-  bug_report: { title: "Bug Report", panelName: "Bug Report Panel", fields: [{ id: "bug_details", label: "Describe the bug and provide proof", placeholder: "Include your Orchard version, steps to reproduce, and proof." }] },
-};
-function ticketForm(topic) { return ticketForms[topic]; }
+/** Look up a ticket type in the saved panel config; falls back to legacy ids for old tickets. */
+async function ticketType(guildId, config, topic) {
+  const saved = await getTicketPanel(guildId, config?.ticketPanelDescription);
+  return saved.types.find(t => t.id === topic) || null;
+}
 function isStaff(member, config) { return member.permissions.has(PermissionFlagsBits.ManageChannels) || member.roles.cache.has(config.staffRoleId); }
 function isHighStaff(member, config, selectedRoleId = null) {
   const roleIds = Array.isArray(config?.highStaffRoleIds) && config.highStaffRoleIds.length
@@ -190,8 +176,8 @@ async function fetchTranscriptMessages(channel) {
   do { const batch = await channel.messages.fetch({ limit: 100, before }); messages.push(...batch.values()); before = batch.last()?.id; } while (before);
   return messages.reverse();
 }
-function buildTranscriptHtml({ ticket, channel, messages, closedBy }) {
-  const form = ticketForm(ticket.type) || { title: ticket.type, panelName: "Support Panel" };
+function buildTranscriptHtml({ ticket, channel, messages, closedBy, panelName }) {
+  const panelNameText = panelName || "Support Panel";
   const openedAt = new Date(ticket.createdAt), closedAt = new Date(), uniqueUsers = new Map();
   for (const message of messages) if (message.author) uniqueUsers.set(message.author.id, message.author);
   if (channel.guild.members.me?.user) uniqueUsers.set(channel.guild.members.me.user.id, channel.guild.members.me.user);
@@ -208,9 +194,9 @@ function buildTranscriptHtml({ ticket, channel, messages, closedBy }) {
     return `<article class="message"><img class="avatar" src="${escapeHtml(avatar)}" alt=""><div class="message-body"><div class="message-header"><span class="display-name">${escapeHtml(displayName)}</span><span class="tag">${escapeHtml(author)}</span><time>${escapeHtml(timestamp)}</time></div><div class="message-content">${content || "<span class=\"muted\">(no text)</span>"}</div>${attachments ? `<div class="attachments">${attachments}</div>` : ""}</div></article>`;
   }).join("");
   const closedByUser = channel.guild.members.cache.get(closedBy)?.user, closedByName = closedByUser?.tag || closedBy || "Unknown user";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Transcript - ${escapeHtml(ticketName)}</title><style>:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}body{margin:0;background:#17181c;color:#f2f3f5}.page{max-width:1100px;margin:0 auto;padding:28px 18px 48px}.header{background:#24262b;border:1px solid #353840;border-radius:14px;padding:24px;margin-bottom:18px}.brand{color:#8ea8ff;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}h1{margin:6px 0 18px;font-size:30px}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.meta-card{background:#1c1e22;border-radius:10px;padding:13px 14px}.label{color:#a7abb4;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.value{margin-top:4px;font-size:15px;word-break:break-word}.section{background:#24262b;border:1px solid #353840;border-radius:14px;padding:20px;margin-top:18px}.section h2{margin:0 0 14px;font-size:19px}.users{display:grid;gap:8px}.user-row{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#1c1e22;border-radius:9px}.user-index{width:24px;color:#9ca0aa;text-align:right;font-weight:700}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#303238;flex:0 0 auto}.avatar.small{width:34px;height:34px}.user-info{min-width:0}.user-mention{color:#9db5ff;font-weight:700}.user-tag{color:#a7abb4;font-size:12px;margin-top:2px}.messages{display:grid;gap:3px}.message{display:flex;gap:12px;padding:13px 8px;border-bottom:1px solid #34363d}.message:last-child{border-bottom:0}.message-body{min-width:0;flex:1}.message-header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.display-name{font-weight:700}.tag{color:#8f939d;font-size:12px}time{color:#777b85;font-size:11px;margin-left:auto}.message-content{margin-top:4px;color:#e5e7eb;line-height:1.5;overflow-wrap:anywhere}.muted{color:#777b85}.attachments{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.attachment{color:#9db5ff;text-decoration:none;background:#1b1d22;border:1px solid #383b44;padding:6px 9px;border-radius:7px}.footer{color:#777b85;text-align:center;margin-top:20px;font-size:12px}@media(max-width:620px){.page{padding:14px 10px 30px}.header,.section{padding:15px}h1{font-size:24px}time{width:100%;margin-left:0}}</style></head><body><div class="page"><header class="header"><div class="brand">Orchard Ticket Transcript</div><h1>${escapeHtml(ticketName)}</h1><div class="meta"><div class="meta-card"><div class="label">Ticket Owner</div><div class="value">&lt;@${escapeHtml(ticket.ownerId)}&gt;</div></div><div class="meta-card"><div class="label">Ticket Name</div><div class="value">${escapeHtml(ticketName)}</div></div><div class="meta-card"><div class="label">Panel Name</div><div class="value">${escapeHtml(form.panelName)}</div></div><div class="meta-card"><div class="label">Messages</div><div class="value">${messages.length}</div></div><div class="meta-card"><div class="label">Opened</div><div class="value">${escapeHtml(openedAt.toLocaleString("en-NZ"))}</div></div><div class="meta-card"><div class="label">Closed By</div><div class="value">${escapeHtml(closedByName)}</div></div><div class="meta-card"><div class="label">Duration</div><div class="value">${escapeHtml(formatDuration(closedAt-openedAt))}</div></div></div></header><section class="section"><h2>Users in transcript</h2><div class="users">${userRows || "<div class=\"muted\">No users found.</div>"}</div></section><section class="section"><h2>Messages</h2><div class="messages">${messageRows || "<div class=\"muted\">No messages in this ticket.</div>"}</div></section><div class="footer">Generated by Orchard Ticket System • ${escapeHtml(closedAt.toISOString())}</div></div></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Transcript - ${escapeHtml(ticketName)}</title><style>:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}*{box-sizing:border-box}body{margin:0;background:#17181c;color:#f2f3f5}.page{max-width:1100px;margin:0 auto;padding:28px 18px 48px}.header{background:#24262b;border:1px solid #353840;border-radius:14px;padding:24px;margin-bottom:18px}.brand{color:#8ea8ff;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}h1{margin:6px 0 18px;font-size:30px}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.meta-card{background:#1c1e22;border-radius:10px;padding:13px 14px}.label{color:#a7abb4;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.value{margin-top:4px;font-size:15px;word-break:break-word}.section{background:#24262b;border:1px solid #353840;border-radius:14px;padding:20px;margin-top:18px}.section h2{margin:0 0 14px;font-size:19px}.users{display:grid;gap:8px}.user-row{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#1c1e22;border-radius:9px}.user-index{width:24px;color:#9ca0aa;text-align:right;font-weight:700}.avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#303238;flex:0 0 auto}.avatar.small{width:34px;height:34px}.user-info{min-width:0}.user-mention{color:#9db5ff;font-weight:700}.user-tag{color:#a7abb4;font-size:12px;margin-top:2px}.messages{display:grid;gap:3px}.message{display:flex;gap:12px;padding:13px 8px;border-bottom:1px solid #34363d}.message:last-child{border-bottom:0}.message-body{min-width:0;flex:1}.message-header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.display-name{font-weight:700}.tag{color:#8f939d;font-size:12px}time{color:#777b85;font-size:11px;margin-left:auto}.message-content{margin-top:4px;color:#e5e7eb;line-height:1.5;overflow-wrap:anywhere}.muted{color:#777b85}.attachments{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.attachment{color:#9db5ff;text-decoration:none;background:#1b1d22;border:1px solid #383b44;padding:6px 9px;border-radius:7px}.footer{color:#777b85;text-align:center;margin-top:20px;font-size:12px}@media(max-width:620px){.page{padding:14px 10px 30px}.header,.section{padding:15px}h1{font-size:24px}time{width:100%;margin-left:0}}</style></head><body><div class="page"><header class="header"><div class="brand">Orchard Ticket Transcript</div><h1>${escapeHtml(ticketName)}</h1><div class="meta"><div class="meta-card"><div class="label">Ticket Owner</div><div class="value">&lt;@${escapeHtml(ticket.ownerId)}&gt;</div></div><div class="meta-card"><div class="label">Ticket Name</div><div class="value">${escapeHtml(ticketName)}</div></div><div class="meta-card"><div class="label">Panel Name</div><div class="value">${escapeHtml(panelNameText)}</div></div><div class="meta-card"><div class="label">Messages</div><div class="value">${messages.length}</div></div><div class="meta-card"><div class="label">Opened</div><div class="value">${escapeHtml(openedAt.toLocaleString("en-NZ"))}</div></div><div class="meta-card"><div class="label">Closed By</div><div class="value">${escapeHtml(closedByName)}</div></div><div class="meta-card"><div class="label">Duration</div><div class="value">${escapeHtml(formatDuration(closedAt-openedAt))}</div></div></div></header><section class="section"><h2>Users in transcript</h2><div class="users">${userRows || "<div class=\"muted\">No users found.</div>"}</div></section><section class="section"><h2>Messages</h2><div class="messages">${messageRows || "<div class=\"muted\">No messages in this ticket.</div>"}</div></section><div class="footer">Generated by Orchard Ticket System • ${escapeHtml(closedAt.toISOString())}</div></div></body></html>`;
 }
-async function createTranscript(channel, ticket, closedBy) { const messages = await fetchTranscriptMessages(channel); return { html: buildTranscriptHtml({ ticket, channel, messages, closedBy }), messages, fileName: `transcript-closed-${String(ticket.number).padStart(4, "0")}.html` }; }
+async function createTranscript(channel, ticket, closedBy, panelName) { const messages = await fetchTranscriptMessages(channel); return { html: buildTranscriptHtml({ ticket, channel, messages, closedBy, panelName }), messages, fileName: `transcript-closed-${String(ticket.number).padStart(4, "0")}.html` }; }
 function buildTranscriptUserList(messages, ticket, guild) {
   const users = new Map();
   const addUser = (user, messageCount = 0) => {
@@ -246,8 +232,9 @@ async function closeTicketChannel(channel, config, closedBy) {
   const closedByMember = channel.guild.members.cache.get(closedBy) || await channel.guild.members.fetch(closedBy).catch(() => null);
   const closedByName = closedByMember?.user?.username || null;
   const ticket = await closeTicket(channel.id, closedBy, closedByName); if (!ticket) return null;
+  const panelType = (await ticketType(channel.guild.id, config, ticket.type)) || { label: ticket.type, panelName: "Support Panel" };
   let transcriptError = null, transcriptData = null;
-  try { transcriptData = await createTranscript(channel, ticket, closedBy); } catch (error) { transcriptError = error; console.error("[tickets] transcript generation failed:", error); }
+  try { transcriptData = await createTranscript(channel, ticket, closedBy, panelType.panelName); } catch (error) { transcriptError = error; console.error("[tickets] transcript generation failed:", error); }
   // Archive a local copy so the dashboard can offer downloads even after the archive channel message expires.
   if (transcriptData) {
     try {
@@ -266,12 +253,12 @@ async function closeTicketChannel(channel, config, closedBy) {
     const logChannel = await channel.guild.channels.fetch(config.transcriptChannelId).catch(() => null);
     if (logChannel?.isTextBased()) {
       const uploaded = await logChannel.send({ files: [transcriptFile] }), attachment = uploaded.attachments.first();
-      const form = ticketForm(ticket.type) || { title: ticket.type, panelName: "Support Panel" }, ticketName = `closed-${String(ticket.number).padStart(4, "0")}`, owner = `<@${ticket.ownerId}>`;
+      const ticketName = `closed-${String(ticket.number).padStart(4, "0")}`, owner = `<@${ticket.ownerId}>`;
       const userFields = buildDiscordUserFields(buildTranscriptUserList(transcriptData.messages, ticket, channel.guild));
       const directButton = attachment?.url ? new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel("Direct Link").setStyle(ButtonStyle.Link).setURL(attachment.url).setEmoji("📎")) : null;
       const logMessage = await logChannel.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setAuthor({ name: channel.guild.members.me?.user?.tag || "Orchard Ticket System", iconURL: channel.guild.members.me?.user?.displayAvatarURL({ extension: "png" }) }).setTitle("Ticket Closed").addFields(
-        { name: "Ticket Owner", value: owner, inline: false }, { name: "Ticket Name", value: ticketName, inline: false }, { name: "Panel Name", value: form.panelName, inline: false }, { name: "Direct Transcript", value: "Use Button", inline: false }, ...userFields,
-      ).setTimestamp().setFooter({ text: `${form.title} • ${ticketName}` })], components: directButton ? [directButton] : [] });
+        { name: "Ticket Owner", value: owner, inline: false }, { name: "Ticket Name", value: ticketName, inline: false }, { name: "Panel Name", value: panelType.panelName, inline: false }, { name: "Direct Transcript", value: "Use Button", inline: false }, ...userFields,
+      ).setTimestamp().setFooter({ text: `${panelType.label} • ${ticketName}` })], components: directButton ? [directButton] : [] });
       if (attachment && !directButton) await logMessage.edit({ components: [] }).catch(() => {});
     }
   }
@@ -348,7 +335,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (faqModalHandled) return;
     const controlPanelModalHandled = await handleControlPanelModal(interaction);
     if (controlPanelModalHandled) return;
-    const faqHandled = await handleFAQInteraction(interaction, ticketForm);
+    const faqHandled = await handleFAQInteraction(interaction);
     if (faqHandled) return;
     const controlPanelHandled = await handleControlPanelInteraction(interaction);
     if (controlPanelHandled) return;
@@ -357,13 +344,15 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
       const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
       const existing = await getOpenTicket(interaction.guildId, interaction.user.id); if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
-      const topic = interaction.values[0], form = ticketForm(topic); if (!form) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
+      const topic = interaction.values[0], type = await ticketType(interaction.guildId, config, topic);
+      if (!type || type.enabled === false) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
       return startFAQ(interaction, topic);
     }
 
     if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
-      const [, , topic, panelMessageId] = interaction.customId.split(":"), form = ticketForm(topic), config = await getGuild(interaction.guildId);
-      if (!form || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
+      const [, , topic, panelMessageId] = interaction.customId.split(":"), config = await getGuild(interaction.guildId);
+      const type = config ? await ticketType(interaction.guildId, config, topic) : null;
+      if (!type || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
       const lockKey = interaction.guildId + ":" + interaction.user.id;
       if (ticketCreationLocks.has(lockKey)) return interaction.reply({ content: "Your ticket is already being created. Please wait a moment.", ephemeral: true });
       ticketCreationLocks.add(lockKey);
@@ -371,19 +360,19 @@ client.on(Events.InteractionCreate, async interaction => {
         const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
         if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
         await interaction.deferReply({ ephemeral: true });
-        const number = await nextTicketNumber(interaction.guildId, topic), answers = form.fields.map(field => ({ name: field.label, value: "`" + interaction.fields.getTextInputValue(field.id) + "`" }));
-        const channel = await interaction.guild.channels.create({ name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90), type: ChannelType.GuildText, parent: config.categoryIds?.[topic] || config.categoryId, topic: `Ticket ${number} - ${form.title} | owner:${interaction.user.id} | type:${topic}`, permissionOverwrites: [
+        const number = await nextTicketNumber(interaction.guildId, topic), answers = answersFromSubmission(interaction, type);
+        const channel = await interaction.guild.channels.create({ name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90), type: ChannelType.GuildText, parent: type.categoryId || config.categoryIds?.[topic] || config.categoryId, topic: `Ticket ${number} - ${type.label} | owner:${interaction.user.id} | type:${topic}`, permissionOverwrites: [
           { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
           { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
           ...(config.staffRoleId ? [{ id: config.staffRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : []),
         ] });
         const createdAt = new Date().toISOString();
         const ownerAvatar = (() => { try { return interaction.user.displayAvatarURL({ extension: "png", size: 128 }); } catch { return null; } })();
-        const ticket = await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, ownerName: interaction.user.username, ownerAvatar, number, type: topic, panelName: form.panelName, status: "open", createdAt, lastActiveAt: createdAt });
+        const ticket = await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, ownerName: interaction.user.username, ownerAvatar, number, type: topic, panelName: type.panelName, status: "open", createdAt, lastActiveAt: createdAt });
         try { await analytics.recordTicketOpened(ticket, interaction.user); } catch (error) { console.error("[analytics] recordTicketOpened failed:", error); }
-        if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) await panelMessage.edit(panel(config)).catch(() => {}); }
+        if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) { await panelMessage.edit(await panel(interaction.guildId, config)).catch(() => {}); await recordPanelMessage(interaction.guildId, interaction.channel.id, panelMessageId).catch(() => {}); } }
         const openingMessage = await channel.send({ content: `<@${interaction.user.id}> ${config.staffRoleId ? `<@&${config.staffRoleId}>` : ""}`, embeds: [
-          new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${form.title}`).setDescription(`Thanks for opening a **${topic}** ticket. A staff member will be with you as soon as possible.`),
+          new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${type.label}`).setDescription(`Thanks for opening a **${type.label}** ticket. A staff member will be with you as soon as possible.`),
           new EmbedBuilder().setColor(0xA435FF).setTitle("Submitted ticket details").addFields(answers).setFooter({ text: "Pinned for staff." }),
         ], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("ticket:close").setLabel("Close ticket").setStyle(ButtonStyle.Danger).setEmoji("🔒"))] });
         await openingMessage.pin().catch(() => {});
@@ -498,7 +487,8 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true });
       const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
       if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured ticket panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
-      await panelChannel.send(panel(config));
+      const sentPanel = await panelChannel.send(await panel(interaction.guildId, config));
+      try { await recordPanelMessage(interaction.guildId, panelChannel.id, sentPanel?.id); } catch (error) { console.error("[ticketPanels] failed to record panel message:", error); }
       try { await analytics.recordPanelCreated(panelChannel, interaction.user); } catch (error) { console.error("[analytics] panel log failed:", error); }
       return interaction.reply({ content: `Ticket panel posted in ${panelChannel}.`, ephemeral: true });
     }
@@ -542,7 +532,9 @@ client.on(Events.InteractionCreate, async interaction => {
       return closeTicketChannel(interaction.channel, config, interaction.user.id);
     }
     if (subcommand === "transcript") {
-      await interaction.deferReply({ ephemeral: true }); const transcriptData = await createTranscript(interaction.channel, ticket, interaction.user.id);
+      await interaction.deferReply({ ephemeral: true });
+      const transcriptPanelType = (await ticketType(interaction.guildId, config, ticket.type)) || { panelName: "Support Panel" };
+      const transcriptData = await createTranscript(interaction.channel, ticket, interaction.user.id, transcriptPanelType.panelName);
       try {
         const archived = archiveTranscript(`transcript-manual-${String(ticket.number).padStart(4, "0")}-${interaction.channelId}.html`, transcriptData.html);
         try { await analytics.recordTranscriptGenerated(ticket, archived.file, interaction.user.id, interaction.user.username); } catch (error) { console.error("[analytics] transcript log failed:", error); }

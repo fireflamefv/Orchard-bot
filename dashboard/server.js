@@ -162,6 +162,7 @@ async function startDashboard({ client, port }) {
   app.use('/api/activity', require('./routes/activity')(ctx));
   app.use('/api/export', require('./routes/exports')(ctx));
   app.use('/api/settings', require('./routes/settings')(ctx));
+  app.use('/api/panels', require('./routes/panels')(ctx));
   app.use('/api/status', require('./routes/status')(ctx));
 
   app.use('/api', (req, res) => res.status(404).json({ error: `Unknown endpoint: ${req.method} ${req.path}` }));
