@@ -135,13 +135,13 @@ async function loadApplications(force) {
   if (state.loading) return;
   if (state.loaded && state.dirty && !force) return; // never clobber unsaved edits on auto-refresh
   state.loading = true;
-  setPill('Loading saved settings…', false);
+  setPill(force ? 'Refreshing from Discord…' : 'Loading saved settings…', false);
   clearTimeout(state.loadTimer);
   state.loadTimer = setTimeout(() => {
     if (state.loading) setPill('Still loading… Discord can be slow — the bot may be busy, or this host cannot reach it.', false);
   }, SLOW_LOAD_MS);
   try {
-    const data = await O8().api('/api/applications');
+    const data = await O8().api(force ? '/api/applications?refresh=1' : '/api/applications');
     state.guildId = data.guildId;
     state.options = data.options || OFFLINE();
     populate(data.config || {}, state.options);
@@ -264,10 +264,9 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function renderApplications() {
-  // Never rebuild the form under the user's hands (auto-refresh fires every few seconds).
-  const active = document.activeElement;
-  if (active && active.closest && active.closest('#page-applications')) return;
-  await loadApplications(false);
+  // Fetch once per page activation, or when the user clicks “Reload from Discord”.
+  // The global auto-refresh never re-fetches (Discord lists are cached at bot startup).
+  if (!state.loaded) await loadApplications(false);
 }
 
 window.renderApplications = renderApplications;

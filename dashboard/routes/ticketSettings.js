@@ -45,7 +45,7 @@ module.exports = function ticketSettingsRouter(ctx = {}) {
     const { guildId } = resolved;
     const [cfg, options] = await Promise.all([
       store.getGuild(guildId).catch(err => { console.error('[ticket-settings] read failed:', err.message); return null; }),
-      discordOptions(ctx.client, guildId),
+      discordOptions(ctx.client, guildId, { force: req.query.refresh === '1' }),
     ]);
     res.json({ guildId, config: publicConfig(cfg), options });
   }));

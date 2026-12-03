@@ -306,6 +306,12 @@ client.once(Events.ClientReady, async readyClient => {
     const port = Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : 3000;
     if (fromServerPort) console.log(`[dashboard] DASHBOARD_PORT not set — using SERVER_PORT=${port} provided by the hosting panel`);
     const result = await startDashboard({ client, port });
+    // Prime the Discord channel/role/category lists once, in the background — the dashboard
+    // serves them from memory instantly and only rebuilds on an explicit Reload click.
+    try {
+      const { warmOptionsCache } = require("../dashboard/lib/discordOptions");
+      warmOptionsCache(client).catch(() => {});
+    } catch (error) { console.error("[discordOptions] warm scheduling failed:", error); }
     if (result.started) {
       console.log(`Analytics website: http://127.0.0.1:${result.port} (localhost only)`);
     } else {
