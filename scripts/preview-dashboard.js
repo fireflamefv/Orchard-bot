@@ -40,6 +40,12 @@ async function seed() {
     const msgs = {};
     let staffMessages = 0;
     for (const s of assigned) { const m = 1 + Math.floor(rand() * 6); msgs[s.id] = m; staffMessages += m; }
+    const reasons = [
+      'how to download the mod', 'how to download the mod', 'how to download the mod',
+      'Orchard is crashing on launch', 'Orchard is crashing on launch',
+      'I lost my config file', 'how do I install Fabric', 'payment not received',
+    ];
+    const reasonText = i % 9 !== 4 ? reasons[i % reasons.length] : null; // every 9th stays unrecorded (pre-feature)
     const firstResponder = assigned[0] || null;
     const staffNames = Object.fromEntries(assigned.map(s => [s.id, s.name]));
     const names = Object.keys(staffNames).length;
@@ -59,6 +65,7 @@ async function seed() {
       firstResponderName: firstResponder ? firstResponder.name : null,
       lastMessageAuthorId: (assigned.length && rand() > 0.5) ? assigned[assigned.length - 1].id : String(900000000000000000n + BigInt(i)),
       lastMessageAt: iso(new Date(created.getTime() + Math.floor(rand() * 20) * 3600000 + 600000)),
+      reasonText,
     };
     if (closed) {
       t.closedAt = iso(new Date(created.getTime() + (20 + rand() * 4000) * 60000));
@@ -75,8 +82,14 @@ async function seed() {
     await activity.logActivity('ticket_opened', { actorId: t.ownerId, actorName: t.ownerName, ticket: t, details: `Category: ${t.type}` });
     if (t.status === 'closed') await activity.logActivity('ticket_closed', { actorId: t.closedBy, actorName: t.closedByName, ticket: t });
   }
+  if (typeof store.setGuild === 'function') {
+    try {
+      const existing = (await store.getGuild('preview-guild')) || {};
+      await store.setGuild('preview-guild', { ...existing, blacklistPhrases: ['how to download', 'cracked', 'free nitro'], ticketBlacklistRoleId: '', applicationBlacklistRoleId: '' });
+    } catch (err) { console.error('[preview] could not seed blacklist config:', err.message); }
+  }
   await activity.logActivity('ticket_panel_created', { actorId: staff[0].id, actorName: staff[0].name, details: 'Panel posted in #tickets' });
-  await activity.logActivity('faq_settings_changed', { actorId: staff[0].id, actorName: staff[0].name, details: 'FAQ updated: Support & Billing' });
+  await activity.logActivity('ticket_settings_changed', { actorId: staff[0].id, actorName: staff[0].name, details: 'Ticket blacklist updated: 3 phrases' });
   // Demo applications for the Submissions page.
   const appNow = Date.now();
   const demoApps = [

@@ -28,8 +28,8 @@ const {
   getApplications, applicationPanel,
   handleApplicationInteraction, handleApplicationMessage,
 } = require("./applications");
-const { startFAQ, handleFAQInteraction } = require("./faq");
-const { getTicketPanel, buildPanelPayload, answersFromSubmission, recordPanelMessage } = require("./ticketPanels");
+const { findMatchingPhrase, joinFreeTextAnswers, memberHasRole } = require("./blacklist");
+const { getTicketPanel, buildPanelPayload, answersFromSubmission, buildTicketModal, recordPanelMessage } = require("./ticketPanels");
 const analytics = require("../dashboard/lib/analytics");
 const ticketSource = require("../dashboard/lib/ticketSource");
 const { migrateActivityData } = require("../dashboard/lib/activity");
@@ -244,6 +244,28 @@ async function closeTicketChannel(channel, config, closedBy) {
 /** One-time boot migration: the Discord Control Panel is retired — its settings now live on the
  *  web Dashboard. Best-effort: edits the legacy posted panel message to an inert notice and
  *  scrubs the stored controlPanel* keys. Never blocks boot. */
+/** One-time boot migration: the ticket FAQ (and its Bug Report Guidelines gate) is retired.
+ *  Strips the legacy faqs / bugReportGuidelines keys from every guild config — mirrors
+ *  retireLegacyControlPanel. Idempotent; never blocks boot; deletes no other data. */
+async function retireFaqConfig(readyClient) {
+  for (const guild of readyClient.guilds.cache.values()) {
+    try {
+      const config = await getGuild(guild.id);
+      if (!config) continue;
+      const hadFaqs = typeof config.faqs !== "undefined";
+      const hadGuidelines = typeof config.bugReportGuidelines !== "undefined";
+      if (!hadFaqs && !hadGuidelines) continue;
+      const next = { ...config };
+      delete next.faqs;
+      delete next.bugReportGuidelines;
+      await setGuild(guild.id, next);
+      console.log(`[faqs] removed legacy FAQ settings from guild ${guild.id}`);
+    } catch (error) {
+      console.error(`[faqs] retire migration failed for guild ${guild.id}:`, error);
+    }
+  }
+}
+
 async function retireLegacyControlPanel(readyClient) {
   for (const guild of readyClient.guilds.cache.values()) {
     try {
@@ -295,6 +317,7 @@ client.once(Events.ClientReady, async readyClient => {
     console.error("[commands] failed to register slash commands (bot and dashboard continue):", error);
   }
   try { await retireLegacyControlPanel(readyClient); } catch (error) { console.error("[controlPanel] retire migration failed:", error); }
+  try { await retireFaqConfig(readyClient); } catch (error) { console.error("[faqs] retire migration failed:", error); }
   console.log(`Ready as ${readyClient.user.tag}`);
   // Local analytics website (127.0.0.1 only). Never let dashboard failure affect the bot.
   try {
@@ -345,22 +368,39 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    const faqHandled = await handleFAQInteraction(interaction);
-    if (faqHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
       const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
+      if (config.ticketBlacklistRoleId && memberHasRole(interaction.member, config.ticketBlacklistRoleId)) {
+        const msg = "You are blacklisted from opening a ticket.";
+        const dm = await interaction.user.send(msg).catch(() => null);
+        return interaction.reply({ content: dm ? "I've sent you a DM." : msg, ephemeral: true });
+      }
       const existing = await getOpenTicket(interaction.guildId, interaction.user.id); if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
-      const topic = interaction.values[0], type = await ticketType(interaction.guildId, config, topic);
-      if (!type || type.enabled === false) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
-      return startFAQ(interaction, topic);
+      const topic = interaction.values[0];
+      const panel = await getTicketPanel(interaction.guildId, config?.ticketPanelDescription);
+      const type = panel ? (panel.types || []).find(t => t.id === topic && t.enabled !== false) : null;
+      if (!type) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
+      return interaction.showModal(buildTicketModal(panel, type, interaction.message ? interaction.message.id : undefined));
     }
 
     if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket:form:")) {
       const [, , topic, panelMessageId] = interaction.customId.split(":"), config = await getGuild(interaction.guildId);
       const type = config ? await ticketType(interaction.guildId, config, topic) : null;
       if (!type || !config) return interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true });
+      if (config.ticketBlacklistRoleId && memberHasRole(interaction.member, config.ticketBlacklistRoleId)) {
+        const msg = "You are blacklisted from opening a ticket.";
+        const dm = await interaction.user.send(msg).catch(() => null);
+        return interaction.reply({ content: dm ? "I've sent you a DM." : msg, ephemeral: true });
+      }
+      const reasonText = joinFreeTextAnswers(type, q => { try { return interaction.fields.getTextInputValue(q.id) || ''; } catch { return ''; } });
+      const matchedPhrase = findMatchingPhrase(reasonText, config.blacklistPhrases);
+      if (matchedPhrase) {
+        const msg = "You can't open a ticket for that reason.";
+        const dm = await interaction.user.send(msg).catch(() => null);
+        return interaction.reply({ content: dm ? "I've sent you a DM." : msg, ephemeral: true });
+      }
       const lockKey = interaction.guildId + ":" + interaction.user.id;
       if (ticketCreationLocks.has(lockKey)) return interaction.reply({ content: "Your ticket is already being created. Please wait a moment.", ephemeral: true });
       ticketCreationLocks.add(lockKey);
@@ -376,7 +416,7 @@ client.on(Events.InteractionCreate, async interaction => {
         ] });
         const createdAt = new Date().toISOString();
         const ownerAvatar = (() => { try { return interaction.user.displayAvatarURL({ extension: "png", size: 128 }); } catch { return null; } })();
-        const ticket = await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, ownerName: interaction.user.username, ownerAvatar, number, type: topic, panelName: type.panelName, status: "open", createdAt, lastActiveAt: createdAt });
+        const ticket = await saveTicket({ channelId: channel.id, guildId: interaction.guildId, ownerId: interaction.user.id, ownerName: interaction.user.username, ownerAvatar, number, type: topic, panelName: type.panelName, status: "open", createdAt, lastActiveAt: createdAt, reasonText: reasonText || null });
         try { await analytics.recordTicketOpened(ticket, interaction.user); } catch (error) { console.error("[analytics] recordTicketOpened failed:", error); }
         if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) { await panelMessage.edit(await panel(interaction.guildId, config)).catch(() => {}); await recordPanelMessage(interaction.guildId, interaction.channel.id, panelMessageId).catch(() => {}); } }
         const openingMessage = await channel.send({ content: `<@${interaction.user.id}> ${config.staffRoleId ? `<@&${config.staffRoleId}>` : ""}`, embeds: [

@@ -6,6 +6,33 @@ const {
   getGuild, saveApplication, getApplication, updateApplication,
   getOpenApplicationsByUser, getPendingApplications,
 } = require("./store");
+const { memberHasRole } = require("./blacklist");
+
+/** Applications are closed to blacklisted members. The reply text is deliberately identical everywhere. */
+const APPLICATION_BLACKLIST_MESSAGE = "You are blacklisted from submitting an application.";
+
+/** DM the applicant; when the DM fails, the private interaction reply carries the same message instead. */
+async function notifyApplicationBlacklisted(interaction, user) {
+  const dm = user && typeof user.send === "function" ? await user.send(APPLICATION_BLACKLIST_MESSAGE).catch(() => null) : null;
+  return Boolean(dm);
+}
+
+/** True when the given user holds the guild's configured application blacklist role. Never throws. */
+async function isApplicationBlacklisted(client, guildId, userId, cachedMember) {
+  try {
+    const config = await getGuild(guildId);
+    const roleId = config && typeof config.applicationBlacklistRoleId === "string" ? config.applicationBlacklistRoleId.trim() : "";
+    if (!roleId) return false;
+    if (cachedMember) return memberHasRole(cachedMember, roleId);
+    const guild = client?.guilds?.cache?.get(guildId) || (client?.guilds && typeof client.guilds.fetch === "function" ? await client.guilds.fetch(guildId).catch(() => null) : null);
+    if (!guild || typeof guild.members?.fetch !== "function") return false;
+    const member = await guild.members.fetch(userId).catch(() => null);
+    return member ? memberHasRole(member, roleId) : false;
+  } catch (error) {
+    console.error("Application blacklist check failed:", error);
+    return false; // never block on an error — fail open, same as other optional checks
+  }
+}
 
 const APPLICATION_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 const applicationTimeouts = new Map();
@@ -220,8 +247,23 @@ async function cancelApplicationFromMessage(interaction, application) {
   if (interaction.deferred || interaction.replied) await interaction.editReply({ content: "Your application has been cancelled.", embeds: [], components: [] }).catch(() => {}); else await interaction.update({ content: "Your application has been cancelled.", components: [] }).catch(() => {});
 }
 async function completeApplication(source, application, form) {
-  clearApplicationTimeout(application.id); const client = source.client;
-  const guild = client.guilds.cache.get(application.guildId) || await client.guilds.fetch(application.guildId).catch(() => null), config = await getGuild(application.guildId);
+  const client = source.client;
+  const guild = client?.guilds?.cache?.get(application.guildId) || (client?.guilds && typeof client.guilds.fetch === "function" ? await client.guilds.fetch(application.guildId).catch(() => null) : null), config = await getGuild(application.guildId);
+  // Submission gate: a blacklisted member must not be able to submit — cancel and notify instead.
+  if (await isApplicationBlacklisted(client, application.guildId, application.userId)) {
+    clearApplicationTimeout(application.id);
+    await updateApplication(application.id, { status: "cancelled", cancelledAt: new Date().toISOString() }).catch(() => {});
+    const dm = await client?.users?.fetch(application.userId).then(u => u.send(APPLICATION_BLACKLIST_MESSAGE)).catch(() => null);
+    if (source.isRepliable?.()) {
+      const note = dm ? "I've sent you a DM." : APPLICATION_BLACKLIST_MESSAGE;
+      if (source.deferred || source.replied) await source.editReply({ content: note, embeds: [], components: [] }).catch(() => {});
+      else await source.reply({ content: note, ephemeral: true }).catch(() => {});
+    } else if (dm == null && typeof source.reply === "function") {
+      await source.reply(APPLICATION_BLACKLIST_MESSAGE).catch(() => {});
+    }
+    return false;
+  }
+  clearApplicationTimeout(application.id);
   const reviewChannelId = getApplicationReviewChannelId(config, application.type);
   const reviewChannel = await guild?.channels.fetch(reviewChannelId).catch(() => null);
   if (!reviewChannel?.isTextBased()) {
@@ -302,6 +344,11 @@ async function handleApplicationInteraction(interaction) {
   if (interaction.isStringSelectMenu() && interaction.customId === "application:create") {
     if (!interaction.guildId) return false; if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ ephemeral: true });
     const config = await getGuild(interaction.guildId);
+    if (await isApplicationBlacklisted(interaction.client, interaction.guildId, interaction.user.id, interaction.member)) {
+      const dm = await notifyApplicationBlacklisted(interaction, interaction.user);
+      await interaction.editReply({ content: dm ? "I've sent you a DM." : APPLICATION_BLACKLIST_MESSAGE, embeds: [], components: [] }).catch(() => {});
+      return true;
+    }
     const type = interaction.values[0];
     const reviewChannelId = getApplicationReviewChannelId(config, type);
     if (!config || !reviewChannelId) { await interaction.editReply({ content: "The application system has not been configured for this application type yet.", embeds: [], components: [] }); return true; }
@@ -331,7 +378,14 @@ async function handleApplicationInteraction(interaction) {
     const [, action, applicationId] = interaction.customId.split(":"), application = await getApplication(applicationId);
     if (["start", "cancel", "cancel_confirm", "cancel_keep"].includes(action)) {
       if (!application || application.userId !== interaction.user.id || application.status !== "pending") { await interaction.reply({ content: "That application is no longer available.", ephemeral: true }).catch(() => {}); return true; }
-      if (action === "start") { const form = getApplicationForm(await getGuild(application.guildId), application.type); if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; } return startApplicationDM(interaction, application, form); }
+      if (action === "start") {
+        if (await isApplicationBlacklisted(interaction.client, application.guildId, interaction.user.id)) {
+          const dm = await notifyApplicationBlacklisted(interaction, interaction.user);
+          await interaction.reply({ content: dm ? "I've sent you a DM." : APPLICATION_BLACKLIST_MESSAGE, ephemeral: true }).catch(() => {});
+          return true;
+        }
+        const form = getApplicationForm(await getGuild(application.guildId), application.type); if (!form) { await interaction.reply({ content: "That application type is unavailable.", ephemeral: true }); return true; } return startApplicationDM(interaction, application, form);
+      }
       if (action === "cancel") { await interaction.reply(buildCancellationConfirmation(application.id)); return true; }
       if (action === "cancel_keep") { await interaction.update({ content: "Application cancellation cancelled. Your application is still active.", components: [] }).catch(() => {}); return true; }
       await cancelApplicationFromMessage(interaction, application); return true;

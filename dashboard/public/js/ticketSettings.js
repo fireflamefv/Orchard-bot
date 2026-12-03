@@ -27,6 +27,7 @@ const state = {
   guildId: null,
   options: null,
   config: null,
+  blacklistPhrases: [],
   loadTimer: null,
 };
 
@@ -51,6 +52,48 @@ function fieldValue(selectId, manualId, discord) {
 }
 function setFieldValue(selectId, manualId, value, discord, options, hintId) {
   O8().setMappedField({ selectId, manualId, hintId: hintId || (selectId + 'Current'), value, discord, items: options, emptyLabel: '— Not set —' });
+}
+
+function phrasesFromConfig(config) {
+  const list = Array.isArray(config && config.blacklistPhrases) ? config.blacklistPhrases : [];
+  return list.filter(p => typeof p === 'string' && p.trim()).slice(0, 50);
+}
+
+function renderPhrases() {
+  const listEl = $('tsPhraseList');
+  if (!listEl) return;
+  if (!state.blacklistPhrases.length) { listEl.innerHTML = '<p class="field-hint" style="margin:0">No blacklisted phrases yet.</p>'; return; }
+  listEl.innerHTML = state.blacklistPhrases.map(phrase => `<span class="phrase-chip">${O8().escapeHtml(phrase)}<button type="button" data-remove-phrase="${O8().escapeHtml(phrase)}" title="Remove this phrase" aria-label="Remove ${O8().escapeHtml(phrase)}">✕</button></span>`).join('');
+}
+
+function addPhrase() {
+  const input = $('tsPhraseInput');
+  if (!input) return;
+  const raw = input.value.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!raw) return;
+  if (raw.length > 100) { O8().toast('Phrases must be 100 characters or fewer.', 'error'); return; }
+  if (state.blacklistPhrases.length >= 50) { O8().toast('At most 50 blacklisted phrases.', 'error'); return; }
+  if (state.blacklistPhrases.includes(raw)) { input.value = ''; return; }
+  state.blacklistPhrases.push(raw);
+  input.value = '';
+  renderPhrases();
+  markDirty();
+}
+
+function renderReasons(stats) {
+  const tbody = document.querySelector('#tsTopReasons tbody');
+  const note = $('tsReasonsNote');
+  if (!tbody) return;
+  if (!stats) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="3">Could not compute statistics — check the bot console.</td></tr>';
+    if (note) note.textContent = '';
+    return;
+  }
+  const top = Array.isArray(stats.topReasons) ? stats.topReasons : [];
+  tbody.innerHTML = top.length
+    ? top.map((r, i) => `<tr><td>${i + 1}</td><td>${O8().escapeHtml(r.reason)}</td><td class="num">${O8().escapeHtml(O8().fmtNumber(r.count))}</td></tr>`).join('')
+    : `<tr class="empty-row"><td colspan="3">${O8().emptyState('📭', 'No recorded reasons yet', 'Reasons are saved for tickets opened from now on.')}</td></tr>`;
+  if (note) note.textContent = `Reasons are recorded for tickets opened from now on — ${O8().fmtNumber(stats.recorded)} of ${O8().fmtNumber(stats.total)} tickets have a recorded reason; ${O8().fmtNumber(stats.unrecorded)} older ticket${stats.unrecorded === 1 ? '' : 's'} can’t be counted (never estimated).`;
 }
 
 function renderHighStaff(config, options) {
@@ -91,7 +134,7 @@ function renderCategoryFields() {
   }
 }
 
-function populate(config, options) {
+function populate(config, options, reasonStats) {
   state.config = config;
   state.options = options;
   const pill = $('tsDiscordStatus');
@@ -115,6 +158,10 @@ function populate(config, options) {
     setFieldValue(`tsCat_${key}`, `tsCat_${key}Input`, (config.categoryIds || {})[key] || '', options.discord && options.categories.length, options.categories, `tsCatCurrent_${key}`);
   }
   setFieldValue('tsStaffRole', 'tsStaffRoleInput', config.staffRoleId || '', options.discord && options.roles.length, options.roles, 'tsStaffRoleCurrent');
+  setFieldValue('tsBlacklistRole', 'tsBlacklistRoleInput', config.ticketBlacklistRoleId || '', options.discord && options.roles.length, options.roles, 'tsBlacklistRoleCurrent');
+  state.blacklistPhrases = phrasesFromConfig(config);
+  renderPhrases();
+  renderReasons(reasonStats);
   renderHighStaff(config, options);
 }
 
@@ -126,6 +173,7 @@ function refreshTsHints() {
     ['tsDefaultCategory', 'tsDefaultCategoryInput', 'tsDefaultCategoryCurrent', 'categories'],
     ...['support', 'report', 'billing', 'miscellaneous', 'bug_report'].map(k => [`tsCat_${k}`, `tsCat_${k}Input`, `tsCatCurrent_${k}`, 'categories']),
     ['tsStaffRole', 'tsStaffRoleInput', 'tsStaffRoleCurrent', 'roles'],
+    ['tsBlacklistRole', 'tsBlacklistRoleInput', 'tsBlacklistRoleCurrent', 'roles'],
   ];
   for (const [sel, man, hint, list] of pairs) {
     const items = (o && o[list]) || [];
@@ -142,6 +190,8 @@ function gather() {
     defaultCategoryId: fieldValue('tsDefaultCategory', 'tsDefaultCategoryInput', discord && state.options.categories.length),
     staffRoleId: fieldValue('tsStaffRole', 'tsStaffRoleInput', discord && state.options.roles.length),
     highStaffRoleIds: gatherHighStaff(),
+    ticketBlacklistRoleId: fieldValue('tsBlacklistRole', 'tsBlacklistRoleInput', discord && state.options.roles.length),
+    blacklistPhrases: [...state.blacklistPhrases],
     categoryIds: {},
   };
   for (const { key } of CATEGORY_KEYS) {
@@ -161,6 +211,9 @@ function clientValidate(config) {
   check(config.staffRoleId, 'Staff role');
   for (const { key } of CATEGORY_KEYS) check(config.categoryIds[key], `"${key}" category`);
   for (const id of config.highStaffRoleIds) if (!SNOWFLAKE_RE.test(id)) errors.push('High staff role IDs must be Discord role IDs (5–25 digits).');
+  if (config.ticketBlacklistRoleId && !SNOWFLAKE_RE.test(config.ticketBlacklistRoleId)) errors.push('Ticket blacklist role must be a Discord role ID (5–25 digits), or empty to disable it.');
+  if ((config.blacklistPhrases || []).length > 50) errors.push('At most 50 blacklisted phrases.');
+  for (const p of config.blacklistPhrases || []) if (p.length > 100) errors.push('Blacklist phrases must be 100 characters or fewer.');
   return errors;
 }
 
@@ -184,8 +237,9 @@ async function loadSettings(force) {
     const data = await O8().api(force ? '/api/ticket-settings?refresh=1' : '/api/ticket-settings');
     state.guildId = data.guildId;
     state.options = data.options || { discord: false, textChannels: [], categories: [], roles: [] };
-    populate(data.config || {}, state.options);
+    populate(data.config || {}, state.options, data.reasonStats || null);
     showTsErrors(null);
+    state.lastReasonStats = data.reasonStats || null;
     markClean();
     state.loaded = true;
   } catch (err) {
@@ -193,7 +247,7 @@ async function loadSettings(force) {
     showTsErrors([`Could not load ticket settings: ${err.message}`, 'You can still edit the IDs manually and save.']);
     O8().toast(err.message, 'error');
     // Fall back to manual ID entry with whatever we have, so the page stays useful.
-    populate(state.config || { categoryIds: {} }, { discord: false, textChannels: [], categories: [], roles: [] });
+    populate(state.config || { categoryIds: {} }, { discord: false, textChannels: [], categories: [], roles: [] }, null);
   } finally {
     clearTimeout(state.loadTimer);
     state.loading = false;
@@ -228,7 +282,7 @@ async function saveSettings() {
     showTsErrors(null);
     markClean();
     state.dirty = false;
-    populate(body.config || config, state.options || { discord: false, textChannels: [], categories: [], roles: [] });
+    populate(body.config || config, state.options || { discord: false, textChannels: [], categories: [], roles: [] }, state.lastReasonStats || null);
     O8().toast('Ticket settings saved — applies immediately.', 'success');
   } catch (err) {
     showTsErrors([err.message]);
@@ -236,6 +290,13 @@ async function saveSettings() {
   } finally {
     state.saving = false;
     if (btn) btn.disabled = false;
+  }
+}
+
+function onKeydown(event) {
+  if (event.target && event.target.id === 'tsPhraseInput' && event.key === 'Enter') {
+    event.preventDefault();
+    addPhrase();
   }
 }
 
@@ -249,6 +310,15 @@ function onClick(event) {
   const t = event.target.closest ? event.target.closest('button') : null;
   if (!t) return;
   if (t.id === 'tsSaveBtn') { saveSettings(); return; }
+  if (t.id === 'tsPhraseAddBtn') { addPhrase(); return; }
+  const removeBtn = t.closest('[data-remove-phrase]');
+  if (removeBtn) {
+    const phrase = removeBtn.dataset.removePhrase;
+    state.blacklistPhrases = state.blacklistPhrases.filter(p => p !== phrase);
+    renderPhrases();
+    markDirty();
+    return;
+  }
   if (t.id === 'tsReloadBtn') {
     if (state.dirty && !window.confirm('Discard unsaved changes and reload from the server?')) return;
     state.loaded = false;
@@ -268,8 +338,6 @@ async function renderTicketSettings() {
   // “Reload from Discord”. The global auto-refresh never re-fetches (Discord lists are
   // cached on the server at bot startup), so this is a no-op after the first load.
   if (!state.loaded) await loadSettings(false);
-  const faqEditor = window.renderFaqEditor;
-  if (typeof faqEditor === 'function') await faqEditor();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -278,6 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
   page.addEventListener('input', onInput);
   page.addEventListener('change', onInput);
   page.addEventListener('click', onClick);
+  page.addEventListener('keydown', onKeydown);
   renderCategoryFields();
 });
 

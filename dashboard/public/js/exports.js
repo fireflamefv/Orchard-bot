@@ -8,7 +8,7 @@ const EXPORT_TYPES = [
   { type: 'ticket-stats', title: 'Analytics KPIs', desc: 'KPIs (created/closed/open/today/week/month, averages) plus a per-category breakdown for the selected range.', formats: ['csv', 'json'] },
   { type: 'staff-stats', title: 'Team Statistics', desc: 'Per staff member: handled, closed, messages, average first response and close time, last activity.', formats: ['csv', 'json'] },
   { type: 'ticket-history', title: 'Ticket History', desc: 'Every recorded ticket with owner, category, status, timestamps, duration, messages and staff — filtered by the selected date range.', formats: ['csv', 'json'] },
-  { type: 'activity-logs', title: 'Activity Logs', desc: 'The full ticket event feed (opens, closes, close requests, member changes, transcripts, panel/settings/FAQ changes) — filtered by the selected date range.', formats: ['csv', 'json'] },
+  { type: 'activity-logs', title: 'Activity Logs', desc: 'The full ticket event feed (opens, closes, close requests, member changes, transcripts, panel/settings changes) — filtered by the selected date range.', formats: ['csv', 'json'] },
   { type: 'category-stats', title: 'Category Statistics', desc: 'Per-category totals, open/closed counts, average closing time and percentage of total for the selected range.', formats: ['csv', 'json'] },
 ];
 

@@ -13,6 +13,7 @@ const FIELDS = [
   { id: 'appMediaReviewChannel', manualId: 'appMediaReviewChannelInput', hintId: 'appMediaReviewChannelCurrent', items: 'textChannels', key: 'mediaApplicationReviewChannelId', label: 'Media review channel' },
   { id: 'appStaffRole', manualId: 'appStaffRoleInput', hintId: 'appStaffRoleCurrent', items: 'roles', key: 'staffRoleId', label: 'Support Staff accepted role' },
   { id: 'appMediaRole', manualId: 'appMediaRoleInput', hintId: 'appMediaRoleCurrent', items: 'roles', key: 'mediaApplicationRoleId', label: 'Media accepted role' },
+  { id: 'appBlacklistRole', manualId: 'appBlacklistRoleInput', hintId: 'appBlacklistRoleCurrent', items: 'roles', key: 'applicationBlacklistRoleId', label: 'Application blacklist role' },
 ];
 const TEXT_FIELDS = [
   { id: 'appStaffText', key: 'staffPanelDescription', counter: 'appStaffTextCounter' },

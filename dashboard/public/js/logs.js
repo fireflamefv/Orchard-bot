@@ -27,7 +27,7 @@ async function renderLogs() {
 
   $('#logCount').textContent = `· ${fmtNumber(data.total)} event(s)`;
   if (!data.items.length) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="5">${emptyState('📜', 'No activity logged', 'Ticket events (opens, closes, close requests, member changes, transcripts, panel/settings/FAQ changes) will appear here.')}</td></tr>`;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="5">${emptyState('📜', 'No activity logged', 'Ticket events (opens, closes, close requests, member changes, transcripts, panel/settings changes) will appear here.')}</td></tr>`;
   } else {
     tbody.innerHTML = data.items.map(e => `<tr>
       <td style="white-space:nowrap">${escapeHtml(fmtDateTime(e.at))}</td>

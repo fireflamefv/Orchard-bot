@@ -35,7 +35,7 @@ function renderPreview(data) {
     choices.innerHTML = options.length
       ? options.map(o => {
           const emoji = o.emoji && (o.emoji.name || o.emoji.id) ? `${esc(o.emoji.name || '🧩')} ` : '';
-          return `<span class="faq-chip active" style="cursor:default" title="${esc(o.description || '')}">${emoji}${esc(o.label || o.value)}</span>`;
+          return `<span class="picker-chip active" style="cursor:default" title="${esc(o.description || '')}">${emoji}${esc(o.label || o.value)}</span>`;
         }).join('')
       : '<span class="field-hint" style="margin:0">No enabled application types.</span>';
   }

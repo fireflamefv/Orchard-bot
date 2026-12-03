@@ -611,14 +611,11 @@ input[type="color"].color-swatch { width: 46px; height: 36px; padding: 2px; bord
 .live-panel-actions{display:flex;gap:6px}
 .de-empty{display:flex;align-items:center;justify-content:center;min-height:120px;color:#949ba4;font-size:13px;text-align:center;padding:18px}
 
-/* FAQ editor (Ticket Settings) */
-.faq-list { display: flex; flex-direction: column; gap: 12px; }
-.faq-item .type-label-input { flex: 1 1 220px; min-width: 180px; }
-.faq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.faq-chip { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-dim); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-family: inherit; transition: background .12s ease, color .12s ease, border-color .12s ease; }
-.faq-chip:hover { color: var(--text); border-color: var(--text-faint); }
-.faq-chip.active { background: var(--accent-soft, rgba(122,162,255,.14)); color: var(--accent, #7aa2ff); border-color: var(--accent, #7aa2ff); }
-.faq-item .field { margin: 0; }
+/* Picker chips (panel preview) */
+.picker-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.picker-chip { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-dim); border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-family: inherit; transition: background .12s ease, color .12s ease, border-color .12s ease; }
+.picker-chip:hover { color: var(--text); border-color: var(--text-faint); }
+.picker-chip.active { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent-strong); }
 
 /* Applications page */
 .app-forms { display: flex; flex-direction: column; gap: 8px; }
@@ -653,3 +650,11 @@ input[type="color"].color-swatch { width: 46px; height: 36px; padding: 2px; bord
 .tracker-table td.num, .tracker-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tracker-notes { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 4px; border-top: 1px solid var(--border); margin: 0; }
 .tracker-note { display: block; }
+
+/* Reason blacklist phrase editor */
+.phrase-add { display: flex; gap: 8px; margin-bottom: 10px; }
+.phrase-add input { flex: 1 1 auto; }
+.phrase-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.phrase-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--accent-strong); background: var(--accent-soft); color: var(--accent-strong); border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 12px; }
+.phrase-chip button { background: none; border: 0; color: inherit; cursor: pointer; font-size: 13px; line-height: 1; padding: 2px 6px; border-radius: 999px; }
+.phrase-chip button:hover { background: var(--accent-soft); }
