@@ -11,8 +11,7 @@
 <script src="vendor/chart.umd.js" defer></script>
 <script src="js/app.js" defer></script>
 <script src="js/dashboard.js" defer></script>
-<script src="js/stats.js" defer></script>
-<script src="js/staff.js" defer></script>
+<script src="js/analytics.js" defer></script>
 <script src="js/history.js" defer></script>
 <script src="js/categories.js" defer></script>
 <script src="js/logs.js" defer></script>
@@ -102,29 +101,47 @@
       </div>
     </section>
 
-    <!-- ══════════ PAGE: TICKET STATISTICS ══════════ -->
-    <section class="page" id="page-stats" hidden>
-      <div class="kpi-grid" id="statsKpis"></div>
-      <div class="grid-2">
-        <div class="card chart-card"><div class="card-head"><h2>Tickets created (selected range)</h2></div><div class="chart-wrap"><canvas id="statsDailyChart" role="img" aria-label="Tickets created per day"></canvas></div></div>
-        <div class="card chart-card"><div class="card-head"><h2>Tickets by category</h2></div><div class="chart-wrap"><canvas id="statsCategoryChart" role="img" aria-label="Bar chart of tickets by category"></canvas></div></div>
+    <!-- ══════════ PAGE: ANALYTICS ══════════ -->
+    <section class="page" id="page-analytics" hidden>
+      <div class="tabs" id="anTabs" role="tablist" aria-label="Analytics views">
+        <button class="tab active" role="tab" id="tab-aoverview" data-tab="aoverview" aria-selected="true" aria-controls="pane-aoverview">Overview</button>
+        <button class="tab" role="tab" id="tab-ateam" data-tab="ateam" aria-selected="false" aria-controls="pane-ateam">Team</button>
+        <button class="tab" role="tab" id="tab-aops" data-tab="aops" aria-selected="false" aria-controls="pane-aops">Operations</button>
       </div>
-      <div class="grid-2">
-        <div class="card chart-card"><div class="card-head"><h2>Created per week (ISO)</h2></div><div class="chart-wrap"><canvas id="statsWeeklyChart" role="img" aria-label="Tickets created per week"></canvas></div></div>
-        <div class="card chart-card"><div class="card-head"><h2>Created per month</h2></div><div class="chart-wrap"><canvas id="statsMonthlyChart" role="img" aria-label="Tickets created per month"></canvas></div></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><h2>Category breakdown</h2><span class="chip chip-purple" id="statsPopularChip">—</span></div>
-        <div class="table-wrap"><table class="table" id="statsCategoryTable"><thead><tr><th>Category</th><th>Total</th><th>Open</th><th>Closed</th><th>Avg closing</th><th>% of total</th></tr></thead><tbody></tbody></table></div>
-      </div>
-    </section>
 
-    <!-- ══════════ PAGE: STAFF STATISTICS ══════════ -->
-    <section class="page" id="page-staff" hidden>
-      <div class="grid-4 boards-row" id="staffBoards"></div>
-      <div class="card">
-        <div class="card-head"><h2>Staff leaderboard</h2><span class="chip" id="staffRangeChip">Last 30 days</span></div>
-        <div class="table-wrap"><table class="table" id="staffTable"><thead><tr><th>#</th><th>Staff member</th><th>Handled</th><th>Closed</th><th>Messages</th><th>Avg response</th><th>Avg close</th><th>Last activity</th><th></th></tr></thead><tbody></tbody></table></div>
+      <!-- Overview tab -->
+      <div class="tab-pane" id="pane-aoverview" role="tabpanel" aria-labelledby="tab-aoverview">
+        <div class="kpi-grid" id="anKpis"></div>
+        <div class="grid-2">
+          <div class="card chart-card"><div class="card-head"><div><h2>Ticket volume</h2><p class="card-sub">Tickets created and closed over the selected period</p></div></div><div class="chart-wrap tall"><canvas id="anVolumeChart" role="img" aria-label="Bar chart of tickets created and closed per day"></canvas></div></div>
+          <div class="card chart-card"><div class="card-head"><div><h2>Category distribution</h2><p class="card-sub">Tickets by category</p></div></div><div class="chart-wrap tall doughnut-wrap"><canvas id="anCategoryChart" role="img" aria-label="Doughnut chart of tickets by category"></canvas></div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card chart-card"><div class="card-head"><h2>Created per week (ISO)</h2></div><div class="chart-wrap"><canvas id="anWeeklyChart" role="img" aria-label="Tickets created per week"></canvas></div></div>
+          <div class="card chart-card"><div class="card-head"><h2>Created per month</h2></div><div class="chart-wrap"><canvas id="anMonthlyChart" role="img" aria-label="Tickets created per month"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Category breakdown</h2><span class="chip chip-accent" id="anPopularChip">—</span></div>
+          <div class="table-wrap"><table class="table" id="anCategoryTable"><thead><tr><th>Category</th><th>Total</th><th>Open</th><th>Closed</th><th>Avg closing</th><th>% of total</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- Team tab -->
+      <div class="tab-pane" id="pane-ateam" role="tabpanel" aria-labelledby="tab-ateam" hidden>
+        <div class="grid-4 boards-row" id="anBoards"></div>
+        <div class="card">
+          <div class="card-head"><h2>Staff leaderboard</h2><span class="chip" id="anRangeChip">Last 30 days</span></div>
+          <div class="table-wrap"><table class="table" id="anTable"><thead><tr><th>#</th><th>Staff member</th><th>Handled</th><th>Closed</th><th>Messages</th><th>Avg response</th><th>Avg close</th><th>Last activity</th><th></th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- Operations tab -->
+      <div class="tab-pane" id="pane-aops" role="tabpanel" aria-labelledby="tab-aops" hidden>
+        <div class="stat-tiles ops-tiles" id="anOpsTiles" aria-label="Operations snapshot"></div>
+        <div class="card">
+          <div class="card-head"><div><h2>Ticket flow</h2><p class="card-sub">Opened against closed, and what a normal day looks like here — expected is the period average</p></div><span class="chip" id="anOpsRangeChip">—</span></div>
+          <div class="chart-wrap tall"><canvas id="anFlowChart" role="img" aria-label="Line chart of tickets opened and closed per day"></canvas></div>
+        </div>
       </div>
     </section>
 

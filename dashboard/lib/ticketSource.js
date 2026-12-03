@@ -52,6 +52,8 @@ function normalizeTicket(raw) {
     staffAvatars: raw.staffAvatars && typeof raw.staffAvatars === 'object' ? raw.staffAvatars : {},
     memberIds: Array.isArray(raw.memberIds) ? raw.memberIds : [],
     lastActiveAt: raw.lastActiveAt || raw.closedAt || createdAt,
+    lastMessageAuthorId: raw.lastMessageAuthorId || null,
+    lastMessageAt: raw.lastMessageAt || null,
     transcript: raw.transcript && typeof raw.transcript === 'object' ? raw.transcript : null,
     analyticsV: Number.isInteger(raw.analyticsV) ? raw.analyticsV : 1,
   };

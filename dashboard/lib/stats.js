@@ -258,9 +258,43 @@ function kpis(allTickets, range, timezone) {
   };
 }
 
+/** Operations snapshot for the selected range (real fields only; unavailable metrics are null). */
+function operations(allTickets, range, timezone) {
+  const open = allTickets.filter(t => t.status !== 'closed');
+  const createdL = allTickets.filter(t => createdInRange(t, range.fromMs, range.toMs));
+  const closedL = allTickets.filter(t => closedInRange(t, range.fromMs, range.toMs));
+  const waitingStaff = open.filter(t => {
+    if (t.lastMessageAuthorId) return t.lastMessageAuthorId === t.ownerId;
+    return (t.totalMessages || 0) > 0 && (t.staffMessageCount || 0) === 0;
+  });
+  const unclaimed = open.filter(t => !Array.isArray(t.staffIds) || t.staffIds.length === 0);
+  let oldest = null;
+  for (const t of open) {
+    const ts = validTs(t.createdAt);
+    if (ts == null) continue;
+    if (!oldest || ts < validTs(oldest.createdAt)) oldest = t;
+  }
+  const closeDurations = closedL.map(durationOf).filter(v => v != null);
+  const responseValues = createdL.map(responseTimeOf).filter(v => v != null);
+  return {
+    openNow: open.length,
+    waitingStaff: waitingStaff.length,
+    unclaimed: unclaimed.length,
+    oldestOpen: oldest ? { number: oldest.number, channelId: oldest.channelId, createdAt: oldest.createdAt, ageMs: Date.now() - validTs(oldest.createdAt) } : null,
+    opened: createdL.length,
+    closed: closedL.length,
+    avgCloseMs: avg(closeDurations),
+    avgFirstResponseMs: avg(responseValues),
+    resolutionRate: createdL.length ? Math.round((closedL.length / createdL.length) * 100) : null,
+    resolvedInRange: closedL.length,
+    createdInRange: createdL.length,
+  };
+}
+
 module.exports = {
   PRESETS, DEFAULT_RANGE, resolveRange,
   createdInRange, closedInRange, responseTimeOf, durationOf,
   buildSeries, buildWeeklySeries, buildMonthlySeries,
   categoryBreakdown, mostPopular, staffBreakdown, kpis, avg, granularityFor,
+  operations,
 };

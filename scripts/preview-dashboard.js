@@ -56,6 +56,8 @@ async function seed() {
       firstResponseAt: firstResponder ? iso(new Date(created.getTime() + (2 + rand() * 45) * 60000)) : null,
       firstResponderId: firstResponder ? firstResponder.id : null,
       firstResponderName: firstResponder ? firstResponder.name : null,
+      lastMessageAuthorId: (assigned.length && rand() > 0.5) ? assigned[assigned.length - 1].id : String(900000000000000000n + BigInt(i)),
+      lastMessageAt: iso(new Date(created.getTime() + Math.floor(rand() * 20) * 3600000 + 600000)),
     };
     if (closed) {
       t.closedAt = iso(new Date(created.getTime() + (20 + rand() * 4000) * 60000));

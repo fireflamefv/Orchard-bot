@@ -126,18 +126,20 @@ async function recordTicketMessage(ticket, message, member) {
     await tsource.mutateTicket(ticket.channelId, t => {
       t.totalMessages = (t.totalMessages || 0) + 1;
       t.lastActiveAt = now;
-      if (staff) {
-        t.staffMessageCount = (t.staffMessageCount || 0) + 1;
-        t.messagesByStaff[author.id] = (t.messagesByStaff[author.id] || 0) + 1;
-        if (!t.staffIds.includes(author.id)) t.staffIds.push(author.id);
-        t.staffNames[author.id] = author.username;
-        const av = userAvatar(author); if (av) t.staffAvatars[author.id] = av;
-        if (!t.firstResponseAt && author.id !== t.ownerId) {
-          t.firstResponseAt = now;
-          t.firstResponderId = author.id;
-          t.firstResponderName = author.username;
+        if (staff) {
+          t.staffMessageCount = (t.staffMessageCount || 0) + 1;
+          t.messagesByStaff[author.id] = (t.messagesByStaff[author.id] || 0) + 1;
+          if (!t.staffIds.includes(author.id)) t.staffIds.push(author.id);
+          t.staffNames[author.id] = author.username;
+          const av = userAvatar(author); if (av) t.staffAvatars[author.id] = av;
+          if (!t.firstResponseAt && author.id !== t.ownerId) {
+            t.firstResponseAt = now;
+            t.firstResponderId = author.id;
+            t.firstResponderName = author.username;
+          }
         }
-      }
+        t.lastMessageAuthorId = author.id;
+        t.lastMessageAt = now;
       return t;
     });
   } catch (err) { console.error('[analytics] message tracking failed:', err.message); }

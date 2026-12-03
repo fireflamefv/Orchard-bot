@@ -19,8 +19,7 @@ const NAV = [
     { id: 'dashboard', label: 'Overview', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5M7 10.5V19h10v-8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
   ] },
   { group: 'Tickets', items: [
-    { id: 'stats', label: 'Ticket Statistics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 16.5l3.5-4 3.5 2.5 5-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
-    { id: 'staff', label: 'Staff Statistics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 12l1.9 1.9 3.4-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+    { id: 'analytics', label: 'Analytics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M6.5 16l4-5 3.5 3L19 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="7.5" r="1.15" fill="currentColor"/></svg>' },
     { id: 'history', label: 'Ticket Management', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.4a2.4 2.4 0 0 0 0 5.2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.4a2.4 2.4 0 0 0 0-5.2V7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 5v14" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.4"/></svg>' },
   ] },
   { group: 'System', items: [
@@ -42,7 +41,7 @@ const RANGE_OPTIONS = [
   { id: 'custom', label: 'Custom range' },
 ];
 
-const RANGE_PAGES = new Set(['stats', 'staff', 'history', 'categories', 'logs', 'exports']);
+const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports']);
 
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
@@ -201,7 +200,7 @@ function setRange(preset, from, to) {
 /* ───────── Refresh loop ───────── */
 function refreshCurrentPage() {
   const renderers = {
-    dashboard: window.renderDashboard, stats: window.renderStats, staff: window.renderStaff,
+    dashboard: window.renderDashboard, analytics: window.renderAnalytics,
     history: window.renderHistory, categories: window.renderCategories, logs: window.renderLogs,
     exports: window.renderExports, settings: window.renderSettings,
   };
