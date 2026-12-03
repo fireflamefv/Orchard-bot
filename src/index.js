@@ -10,14 +10,10 @@ const {
   EmbedBuilder,
   Events,
   GatewayIntentBits,
-  ModalBuilder,
   PermissionFlagsBits,
   REST,
   Routes,
   SlashCommandBuilder,
-  StringSelectMenuBuilder,
-  TextInputBuilder,
-  TextInputStyle,
 } = require("discord.js");
 const {
   getGuild,
@@ -29,16 +25,9 @@ const {
   closeTicket,
 } = require("./store");
 const {
-  DEFAULT_APPLICATIONS, getApplications, applicationPanel,
+  getApplications, applicationPanel,
   handleApplicationInteraction, handleApplicationMessage,
 } = require("./applications");
-const {
-  mainPanel: controlPanelMain,
-  handleControlPanelInteraction,
-  handleControlPanelModal,
-  createOrUpdateControlPanel,
-  customizationPanel,
-} = require("./controlPanel");
 const { startFAQ, handleFAQInteraction } = require("./faq");
 const { getTicketPanel, buildPanelPayload, answersFromSubmission, recordPanelMessage } = require("./ticketPanels");
 const analytics = require("../dashboard/lib/analytics");
@@ -77,12 +66,6 @@ const commands = [
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
     .addUserOption(option => option.setName("member").setDescription("Member to remove").setRequired(true)),
 
-  new SlashCommandBuilder().setName("controlepannel").setDescription("Create or update the server Control Panel")
-    .setDMPermission(false)
-    .addStringOption(option => option.setName("action").setDescription("Optional Control Panel action").addChoices(
-      { name: "Customize", value: "customize" },
-      { name: "High Staff Roles", value: "highstaffroles" }
-    )),
 
 ].map(command => command.toJSON());
 
@@ -114,15 +97,6 @@ function isHighStaff(member, config, selectedRoleId = null) {
   if (selectedRoleId) roleIds.push(selectedRoleId);
   return roleIds.some(roleId => member?.roles?.cache?.has(roleId));
 }
-async function requireHighStaffSetup(interaction, selectedRoleId = null) {
-  const config = await getGuild(interaction.guildId);
-  if (!isHighStaff(interaction.member, config, selectedRoleId)) {
-    await interaction.reply({ content: "Only members with the configured High Staff Role can use setup commands or post panels.", ephemeral: true });
-    return null;
-  }
-  return config || {};
-}
-
 async function requireTicket(interaction, config, allowOwner = true) {
   if (!config) { await interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true }); return null; }
   const ticket = await getTicket(interaction.channelId);
@@ -267,6 +241,39 @@ async function closeTicketChannel(channel, config, closedBy) {
   setTimeout(() => channel.delete("Ticket closed").catch(() => {}), 10_000); return ticket;
 }
 
+/** One-time boot migration: the Discord Control Panel is retired — its settings now live on the
+ *  web Dashboard. Best-effort: edits the legacy posted panel message to an inert notice and
+ *  scrubs the stored controlPanel* keys. Never blocks boot. */
+async function retireLegacyControlPanel(readyClient) {
+  for (const guild of readyClient.guilds.cache.values()) {
+    try {
+      const config = await getGuild(guild.id);
+      if (!config) continue;
+      const hasPanelKeys = Boolean(config.controlPanel || config.controlPanelChannelId || config.controlPanelMessageId);
+      if (!hasPanelKeys) continue;
+      if (config.controlPanelChannelId && config.controlPanelMessageId) {
+        try {
+          const channel = await guild.channels.fetch(config.controlPanelChannelId).catch(() => null);
+          const message = channel && channel.isTextBased() ? await channel.messages.fetch(config.controlPanelMessageId).catch(() => null) : null;
+          if (message) {
+            await message.edit({
+              content: "🗄️ **The Orchard Control Panel has moved to the web Dashboard.** Applications and ticket settings are managed there now — this message is inert and can be deleted.",
+              embeds: [], components: [],
+            }).catch(() => {});
+          }
+        } catch (error) { console.error("[controlPanel] legacy message cleanup failed:", error); }
+      }
+      delete config.controlPanel;
+      delete config.controlPanelChannelId;
+      delete config.controlPanelMessageId;
+      await setGuild(guild.id, config);
+      console.log(`[controlPanel] retired legacy Control Panel for guild ${guild.id}`);
+    } catch (error) {
+      console.error(`[controlPanel] retire migration failed for guild ${guild.id}:`, error);
+    }
+  }
+}
+
 client.once(Events.ClientReady, async readyClient => {
   // Analytics data migrations (idempotent, additive — never deletes ticket data).
   try {
@@ -287,6 +294,7 @@ client.once(Events.ClientReady, async readyClient => {
   } catch (error) {
     console.error("[commands] failed to register slash commands (bot and dashboard continue):", error);
   }
+  try { await retireLegacyControlPanel(readyClient); } catch (error) { console.error("[controlPanel] retire migration failed:", error); }
   console.log(`Ready as ${readyClient.user.tag}`);
   // Local analytics website (127.0.0.1 only). Never let dashboard failure affect the bot.
   try {
@@ -331,12 +339,8 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    const controlPanelModalHandled = await handleControlPanelModal(interaction);
-    if (controlPanelModalHandled) return;
     const faqHandled = await handleFAQInteraction(interaction);
     if (faqHandled) return;
-    const controlPanelHandled = await handleControlPanelInteraction(interaction);
-    if (controlPanelHandled) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
@@ -430,49 +434,18 @@ client.on(Events.InteractionCreate, async interaction => {
 
     if (!interaction.isChatInputCommand()) return;
 
-    const standaloneCommands = ["close", "closerequest", "add", "remove", "controlepannel"];
+    const standaloneCommands = ["close", "closerequest", "add", "remove"];
     if (interaction.commandName !== "ticket" && interaction.commandName !== "application" && !standaloneCommands.includes(interaction.commandName)) return;
-
-    if (interaction.commandName === "controlepannel") {
-      const action = interaction.options.getString("action");
-      if (action === "highstaffroles") {
-        const config = await getGuild(interaction.guildId);
-        if (interaction.user.id !== "1538048089502261258" && !isHighStaff(interaction.member, config)) {
-          return interaction.reply({ content: "Only members with one of the configured High Staff Roles can change the High Staff Roles.", ephemeral: true });
-        }
-        const currentRoles = Array.isArray(config?.highStaffRoleIds) && config.highStaffRoleIds.length
-          ? config.highStaffRoleIds
-          : (config?.highStaffRoleId ? [config.highStaffRoleId] : []);
-        const menu = new (require("discord.js").RoleSelectMenuBuilder)()
-          .setCustomId("cp:select-highstaffroles")
-          .setPlaceholder("Select High Staff Roles")
-          .setMinValues(1)
-          .setMaxValues(10);
-        return interaction.reply({
-          content: "Select all roles that should be allowed to edit the Control Panel." + (currentRoles.length ? "\n\nCurrent: " + currentRoles.map(id => "<@&" + id + ">").join(", ") : ""),
-          components: [new ActionRowBuilder().addComponents(menu)],
-          ephemeral: true
-        });
-      }
-      const result = await createOrUpdateControlPanel(interaction);
-      if (result.error) return interaction.reply({ content: result.error, ephemeral: true });
-      if (interaction.options.getString("action") === "customize") {
-        const config = await getGuild(interaction.guildId);
-        await result.message.edit(customizationPanel(config));
-        return interaction.reply({ content: "Control Panel customization opened.", ephemeral: true });
-      }
-      return interaction.reply({ content: result.recreated ? "Control Panel created." : "Control Panel updated.", ephemeral: true });
-    }
 
     if (interaction.commandName === "application") {
       const subcommand = interaction.options.getSubcommand();
       const config = await getGuild(interaction.guildId);
       if (!config?.applicationReviewChannelId || !config.mediaApplicationReviewChannelId || !config.mediaApplicationRoleId)
-        return interaction.reply({ content: "Open /controlepannel first.", ephemeral: true });
+        return interaction.reply({ content: "Finish setup in the Orchard Dashboard first.", ephemeral: true });
       if (subcommand === "panel") {
         if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true });
         const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
-        if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
+        if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it on the dashboard (Applications page).", ephemeral: true });
         await panelChannel.send(applicationPanel(config));
         return interaction.reply({ content: `Application panel posted in ${panelChannel}.`, ephemeral: true });
       }
@@ -480,11 +453,11 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     const subcommand = interaction.commandName === "ticket" ? interaction.options.getSubcommand() : interaction.commandName;
-    const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Open /controlepannel first.", ephemeral: true });
+    const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Finish setup in the Orchard Dashboard first.", ephemeral: true });
     if (subcommand === "panel") {
       if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true });
       const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
-      if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured ticket panel channel could not be found. Update it in the Control Panel.", ephemeral: true });
+      if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured ticket panel channel could not be found. Update it on the dashboard (Ticket Settings).", ephemeral: true });
       const sentPanel = await panelChannel.send(await panel(interaction.guildId, config));
       try { await recordPanelMessage(interaction.guildId, panelChannel.id, sentPanel?.id); } catch (error) { console.error("[ticketPanels] failed to record panel message:", error); }
       try { await analytics.recordPanelCreated(panelChannel, interaction.user); } catch (error) { console.error("[analytics] panel log failed:", error); }

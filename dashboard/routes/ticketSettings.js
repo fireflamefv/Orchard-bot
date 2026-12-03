@@ -1,13 +1,14 @@
 'use strict';
-/** routes/ticketSettings.js — the Discord Control Panel’s ticket settings on the web.
+/** routes/ticketSettings.js — ticket settings on the web.
  *  GET/PUT /api/ticket-settings — panel channel, transcript channel, staff role, high staff
  *  roles, default + per-type category channels. Reads/writes the same guild config store the
- *  bot’s /controlepannel uses, so changes apply immediately and both UIs stay in sync. */
+ *  bot uses, so changes apply immediately. */
 const express = require('express');
 const store = require('../../src/store');
 const { asyncHandler } = require('../lib/http');
 const { resolveGuildId } = require('../lib/panelResync');
 const analytics = require('../lib/analytics');
+const { discordOptions } = require('../lib/discordOptions');
 
 const SNOWFLAKE_RE = /^\d{5,25}$/;
 const CATEGORY_KEYS = ['support', 'report', 'billing', 'miscellaneous', 'bug_report'];
@@ -17,70 +18,6 @@ function cleanSnowflake(value, label, errors) {
   if (!v) return ''; // empty clears the setting
   if (!SNOWFLAKE_RE.test(v)) { errors.push(`${label} must be a Discord channel/role ID (5–25 digits) — or empty to clear it.`); return null; }
   return v;
-}
-
-const REST_FALLBACK_TIMEOUT_MS = 4000;
-
-function withTimeout(promise, ms, fallback) {
-  let timer;
-  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(fallback), ms); });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-function cachedValues(manager) {
-  try {
-    if (manager && manager.cache && typeof manager.cache.values === 'function') return [...manager.cache.values()];
-  } catch { /* fall through */ }
-  return [];
-}
-
-/** Best-effort Discord option lists for the dropdowns.
- *  Cache-first (the bot already holds channels/roles from GUILD_CREATE) — only hits REST as a
- *  timed fallback when the cache is empty. Degrades to manual ID entry, never hangs the page. */
-async function discordOptions(client, guildId) {
-  const out = { discord: false, textChannels: [], categories: [], roles: [] };
-  try {
-    if (!client || typeof client.isReady !== 'function' || !client.isReady()) return out;
-    const guildCache = client.guilds && client.guilds.cache;
-    let guild = guildCache && typeof guildCache.get === 'function' ? guildCache.get(guildId) : null;
-    if (!guild && client.guilds && typeof client.guilds.fetch === 'function') {
-      guild = await withTimeout(client.guilds.fetch(guildId).catch(() => null), REST_FALLBACK_TIMEOUT_MS, null);
-    }
-    if (!guild) return out;
-
-    // Channels — Discord channel types: 0 = text, 5 = announcement, 4 = category
-    const channels = guild.channels;
-    let channelList = cachedValues(channels);
-    if (!channelList.length && channels && typeof channels.fetch === 'function') {
-      const fetched = await withTimeout(channels.fetch().catch(() => null), REST_FALLBACK_TIMEOUT_MS, null);
-      channelList = fetched ? [...fetched.values()] : [];
-    }
-    for (const ch of channelList) {
-      if (!ch || !ch.id || !ch.name) continue;
-      if (ch.type === 4) out.categories.push({ id: ch.id, name: ch.name });
-      else if (ch.type === 0 || ch.type === 5) out.textChannels.push({ id: ch.id, name: ch.name });
-    }
-    out.categories.sort((a, b) => a.name.localeCompare(b.name));
-    out.textChannels.sort((a, b) => a.name.localeCompare(b.name));
-
-    // Roles — hide managed (integration) roles and @everyone
-    const roles = guild.roles;
-    let roleList = cachedValues(roles);
-    if (!roleList.length && roles && typeof roles.fetch === 'function') {
-      const fetched = await withTimeout(roles.fetch().catch(() => null), REST_FALLBACK_TIMEOUT_MS, null);
-      roleList = fetched ? [...fetched.values()] : [];
-    }
-    out.roles = roleList
-      .filter(r => r && r.id && !r.managed && r.name !== '@everyone')
-      .map(r => ({ id: r.id, name: r.name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-
-    out.discord = Boolean(out.textChannels.length || out.categories.length || out.roles.length);
-    return out;
-  } catch (err) {
-    console.error('[ticket-settings] discord options failed:', err.message);
-    return out;
-  }
 }
 
 function publicConfig(cfg) {

@@ -627,3 +627,11 @@ input[type="color"].color-swatch { width: 46px; height: 36px; padding: 2px; bord
 .faq-chip:hover { color: var(--text); border-color: var(--text-faint); }
 .faq-chip.active { background: var(--accent-soft, rgba(122,162,255,.14)); color: var(--accent, #7aa2ff); border-color: var(--accent, #7aa2ff); }
 .faq-item .field { margin: 0; }
+
+/* Applications page */
+.app-forms { display: flex; flex-direction: column; gap: 8px; }
+.app-form-row { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.app-form-emoji { font-size: 22px; line-height: 1; }
+.app-form-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.app-form-meta strong { font-size: 13px; }
+.app-form-count { margin-left: auto; white-space: nowrap; font-size: 12px; color: var(--text-dim); padding-left: 12px; }

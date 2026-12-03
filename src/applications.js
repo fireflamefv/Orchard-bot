@@ -70,8 +70,8 @@ function applicationPanel(config) {
   const options = Object.entries(applications).slice(0, 25).map(([value, form]) => ({
     label: form.name.slice(0, 100), value, description: (form.description || "Submit an application.").slice(0, 100), emoji: form.emoji || "📝",
   }));
-  const staffText = applications.staff?.panelDescription || "**Want to join the Orchard staff team?**\\n\\nSelect Support Staff below and complete the application honestly.";
-  const mediaText = applications.media?.panelDescription || "**Want to apply for the Orchard Media rank?**\\n\\nSelect Media below and complete the application honestly.";
+  const staffText = applications.staff?.panelDescription || "**Want to join the Orchard staff team?**\n\nSelect Support Staff below and complete the application honestly.";
+  const mediaText = applications.media?.panelDescription || "**Want to apply for the Orchard Media rank?**\n\nSelect Media below and complete the application honestly.";
   return {
     embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle("Orchard Applications").setDescription([
       staffText, "", mediaText, "", "**Select an application below to get started.**",

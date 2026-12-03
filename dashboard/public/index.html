@@ -21,6 +21,7 @@
 <script src="js/panel.js" defer></script>
 <script src="js/ticketSettings.js" defer></script>
 <script src="js/faqs.js" defer></script>
+<script src="js/applications.js" defer></script>
 <script src="js/settings.js" defer></script>
 </head>
 <body>
@@ -219,7 +220,7 @@
     <section class="page" id="page-categories" hidden>
       <div class="card chart-card"><div class="card-head"><h2>Tickets per category (selected range)</h2><span class="chip chip-purple" id="catPopularChip">—</span></div><div class="chart-wrap"><canvas id="categoriesChart" role="img" aria-label="Bar chart of total tickets per category"></canvas></div></div>
       <div id="categoryCards" class="category-grid"></div>
-      <div class="card"><div class="card-head"><h2>Configured channel categories (Control Panel)</h2></div><div class="table-wrap"><table class="table" id="categoryConfigTable"><thead><tr><th>Guild</th><th>Support</th><th>Report</th><th>Billing</th><th>Misc</th><th>Bug report</th><th>Panel channel</th><th>Transcript channel</th></tr></thead><tbody></tbody></table></div></div>
+      <div class="card"><div class="card-head"><h2>Configured channel categories</h2></div><div class="table-wrap"><table class="table" id="categoryConfigTable"><thead><tr><th>Guild</th><th>Support</th><th>Report</th><th>Billing</th><th>Misc</th><th>Bug report</th><th>Panel channel</th><th>Transcript channel</th></tr></thead><tbody></tbody></table></div></div>
     </section>
 
     <!-- ══════════ PAGE: ACTIVITY LOGS ══════════ -->
@@ -324,7 +325,7 @@
     <section class="page" id="page-ticket-settings" hidden>
       <div class="ts-note">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span><strong>Everything from the Discord Control Panel’s ticket section lives here now.</strong> Changes are saved to the same config the bot reads, take effect immediately, and stay in sync with <code>/controlepannel → 🎫 Ticket Settings</code>. Panel content lives on the <button class="card-link" data-nav-link="panel" type="button">Ticket Panel page</button>.</span>
+        <span><strong>Everything from the old Discord Control Panel’s ticket section lives here now.</strong> Changes are saved to the same config the bot reads and take effect immediately. Panel content lives on the <button class="card-link" data-nav-link="panel" type="button">Ticket Panel page</button>. FAQ changes apply to the next member who opens the ticket flow.</span>
       </div>
       <div class="ts-actions" style="margin-bottom:14px">
         <span class="ts-discord-pill" id="tsDiscordStatus">Loading saved settings…</span>
@@ -377,6 +378,55 @@
         </div>
       </div>
       <div class="panel-errors" id="tsErrors" hidden><strong>Fix these before saving:</strong><ul id="tsErrorList"></ul></div>
+    </section>
+
+    <section class="page" id="page-applications" hidden>
+      <div class="ts-note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span><strong>Everything from the old Discord Control Panel’s applications section lives here now.</strong> Changes are saved to the same config the bot reads and take effect immediately. Post the picker panel below (or with <code>/application panel</code>), and review applications in the review channels — reviewers need <strong>Manage Channels</strong> or the ticket staff role.</span>
+      </div>
+      <div class="ts-actions" style="margin-bottom:14px">
+        <span class="ts-discord-pill" id="appDiscordStatus">Loading saved settings…</span>
+        <button class="btn btn-ghost btn-sm" id="appReloadBtn" type="button">↻ Reload from Discord</button>
+        <button class="btn btn-primary btn-sm" id="appSaveBtn" type="button">Save applications</button>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h2>Application panel</h2><p class="card-sub">Where the “Select an application” picker is posted</p></div></div>
+          <div class="form-body">
+            <div class="field ts-field"><label for="appPanelChannel">Application panel channel</label><select id="appPanelChannel" data-app-channel></select><input type="text" id="appPanelChannelInput" class="mono" data-app-channel-manual autocomplete="off" spellcheck="false" placeholder="Channel ID (e.g. 1453587959298265262)"><p class="field-hint">The picker panel goes here when you post it. Save first.</p></div>
+            <div class="ts-actions"><button class="btn btn-primary btn-sm" id="appPostPanelBtn" type="button">Post application panel</button><span class="muted-xs">Sends the picker embed to the panel channel.</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Accepted roles</h2><p class="card-sub">Handed out when an application is accepted</p></div></div>
+          <div class="form-body">
+            <div class="field ts-field"><label for="appStaffRole">Support Staff role <span class="muted-xs">(also the ticket staff role)</span></label><select id="appStaffRole" data-app-role></select><input type="text" id="appStaffRoleInput" class="mono" data-app-role-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint">Accepted Support Staff applicants get this role — the same role that sees tickets.</p></div>
+            <div class="field ts-field"><label for="appMediaRole">Media rank role</label><select id="appMediaRole" data-app-role-media></select><input type="text" id="appMediaRoleInput" class="mono" data-app-role-media-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint">Accepted Media applicants get this role.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h2>🛡️ Support Staff application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
+          <div class="form-body">
+            <div class="field ts-field"><label for="appReviewChannel">Review channel</label><select id="appReviewChannel" data-app-review></select><input type="text" id="appReviewChannelInput" class="mono" data-app-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint">Completed staff applications land here with Accept / Deny buttons.</p></div>
+            <div class="field"><label for="appStaffText">Panel text (embed)</label><textarea id="appStaffText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to join the Orchard staff team?…"></textarea><p class="field-hint"><span id="appStaffTextCounter" class="mono">0 / 3500</span> · shown in the picker panel. Leave empty to use the built-in default.</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>📹 Media Rank application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
+          <div class="form-body">
+            <div class="field ts-field"><label for="appMediaReviewChannel">Review channel</label><select id="appMediaReviewChannel" data-app-media-review></select><input type="text" id="appMediaReviewChannelInput" class="mono" data-app-media-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint">Completed media applications land here with Accept / Deny buttons.</p></div>
+            <div class="field"><label for="appMediaText">Panel text (embed)</label><textarea id="appMediaText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to apply for the Orchard Media rank?…"></textarea><p class="field-hint"><span id="appMediaTextCounter" class="mono">0 / 3500</span> · shown in the picker panel. Leave empty to use the built-in default.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Forms</h2><p class="card-sub">Questions are defined by the bot and can’t be edited from the dashboard — change the code to change them</p></div></div>
+        <div class="form-body"><div id="appFormsList" class="app-forms"><p class="field-hint" style="margin:0">Loading forms…</p></div></div>
+      </div>
+      <div class="panel-errors" id="appErrors" hidden><strong>Fix these before saving:</strong><ul id="appErrorList"></ul></div>
     </section>
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
