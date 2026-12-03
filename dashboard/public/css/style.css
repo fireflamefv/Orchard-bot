@@ -635,3 +635,18 @@ input[type="color"].color-swatch { width: 46px; height: 36px; padding: 2px; bord
 .app-form-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .app-form-meta strong { font-size: 13px; }
 .app-form-count { margin-left: auto; white-space: nowrap; font-size: 12px; color: var(--text-dim); padding-left: 12px; }
+
+/* Currently-selected readout under channel/role/category fields */
+.ts-current { margin-top: 4px; color: var(--text-dim); }
+.ts-current strong { color: var(--text); }
+.ts-current .mono { color: var(--text-faint); font-size: 11px; }
+
+/* Submissions + Application Panels pages */
+.submission-answers { display: flex; flex-direction: column; gap: 10px; }
+.submission-qa { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.submission-q { font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 4px; }
+.submission-a { font-size: 13px; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.d-embed-title { font-weight: 700; font-size: 15px; margin-bottom: 6px; color: #f2f3f5; }
+.d-embed-desc { color: #dbdee1; }
+.d-embed-desc strong { color: #f2f3f5; }
+.d-embed-footer { margin-top: 10px; font-size: 11px; color: #949ba4; border-top: 1px solid #3f4147; padding-top: 8px; }

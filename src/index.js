@@ -446,7 +446,11 @@ client.on(Events.InteractionCreate, async interaction => {
         if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true });
         const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
         if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it on the dashboard (Applications page).", ephemeral: true });
-        await panelChannel.send(applicationPanel(config));
+        const sentPanel = await panelChannel.send(applicationPanel(config));
+        try {
+          const fresh = (await getGuild(interaction.guildId)) || {};
+          await setGuild(interaction.guildId, { ...fresh, applicationPanelMessageId: sentPanel?.id || null, applicationPanelPostedAt: new Date().toISOString() });
+        } catch (error) { console.error("[applications] could not record posted panel:", error); }
         return interaction.reply({ content: `Application panel posted in ${panelChannel}.`, ephemeral: true });
       }
       return interaction.reply({ content: "Configured applications: " + Object.values(getApplications(config)).map(form => form.name).join(", "), ephemeral: true });

@@ -7,6 +7,7 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 - Support, Report, Billing, Miscellaneous, and Bug Report ticket panels
 - FAQ suggestions before ticket creation, with category-specific questions and pagination
 - FAQ editor in the dashboard (Ticket Settings) for questions, answers, categories, status, ordering, and separate Bug Report Guidelines
+- Applications managed on the web: panel channel, review channels, accepted roles, panel text, panel posting, and a Submissions queue (pending/accepted/denied/cancelled) with answer review
 - Application forms with staff Accept / Deny review buttons
 - One active ticket per member
 - Private ticket channels visible only to the opener and designated staff
@@ -49,7 +50,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 
 `npm start` also launches a local analytics website for the ticket system — no hosting or database required. It binds to **127.0.0.1 only** (never publicly accessible), opens automatically in your default browser, and stops cleanly with the bot. If the port is already in use, the bot keeps running and the website is simply not served.
 
-**Pages** (exactly these eight): Dashboard, Ticket Statistics, Staff Statistics, Ticket History, Categories, Activity Logs, Exports, Settings.
+**Pages**: Home, Analytics (with the staff leaderboard under the Team tab), Tickets → Configuration / Ticket Panels / Ticket Management, Applications → Configuration / Application Panels / Submissions, Categories, Activity Logs, Exports, Settings.
 
 **What it shows**
 

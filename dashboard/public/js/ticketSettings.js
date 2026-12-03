@@ -12,9 +12,9 @@ const CATEGORY_KEYS = [
   { key: 'bug_report', label: 'Bug report category' },
 ];
 const CHANNEL_FIELDS = [
-  { id: 'tsPanelChannel', key: 'panelChannelId', label: 'Ticket panel channel' },
-  { id: 'tsTranscriptChannel', key: 'transcriptChannelId', label: 'Transcript channel' },
-  { id: 'tsDefaultCategory', key: 'defaultCategoryId', label: 'Default category' },
+  { id: 'tsPanelChannel', key: 'panelChannelId', label: 'Ticket panel channel', hintId: 'tsPanelChannelCurrent' },
+  { id: 'tsTranscriptChannel', key: 'transcriptChannelId', label: 'Transcript channel', hintId: 'tsTranscriptChannelCurrent' },
+  { id: 'tsDefaultCategory', key: 'defaultCategoryId', label: 'Default category', hintId: 'tsDefaultCategoryCurrent' },
 ];
 
 const state = {
@@ -25,6 +25,7 @@ const state = {
   guildId: null,
   options: null,
   config: null,
+  loadTimer: null,
 };
 
 const $ = id => document.getElementById(id);
@@ -46,32 +47,8 @@ function fieldValue(selectId, manualId, discord) {
   const usingSelect = discord && select && select.offsetParent !== null;
   return usingSelect ? (select ? select.value : '') : (manual ? manual.value.trim() : '');
 }
-function setFieldValue(selectId, manualId, value, discord, options) {
-  const select = $(selectId), manual = $(manualId);
-  if (!select || !manual) return;
-  if (discord) {
-    select.classList.remove('hidden');
-    manual.classList.add('hidden');
-    fillSelect(select, options || [], value, '— Not set —');
-  } else {
-    select.classList.add('hidden');
-    manual.classList.remove('hidden');
-    manual.value = value || '';
-  }
-}
-
-function fillSelect(select, items, currentId, emptyLabel) {
-  const esc = O8().escapeHtml;
-  const opts = [`<option value="">${esc(emptyLabel || '— Not set —')}</option>`];
-  let found = false;
-  for (const item of items) {
-    if (item.id === currentId) found = true;
-    opts.push(`<option value="${esc(item.id)}"${item.id === currentId ? ' selected' : ''}>${esc(item.name)}</option>`);
-  }
-  if (currentId && !found) {
-    opts.push(`<option value="${esc(currentId)}" selected>${esc(currentId)} (not in list)</option>`);
-  }
-  select.innerHTML = opts.join('');
+function setFieldValue(selectId, manualId, value, discord, options, hintId) {
+  O8().setMappedField({ selectId, manualId, hintId: hintId || (selectId + 'Current'), value, discord, items: options, emptyLabel: '— Not set —' });
 }
 
 function renderHighStaff(config, options) {
@@ -106,6 +83,7 @@ function renderCategoryFields() {
         <label for="tsCat_${key}">${label}</label>
         <select id="tsCat_${key}" data-cat-select="${key}"></select>
         <input type="text" id="tsCat_${key}Input" class="mono" data-cat-manual="${key}" autocomplete="off" spellcheck="false" placeholder="Category ID">
+        <p class="field-hint ts-current" id="tsCatCurrent_${key}">Currently: Not set</p>
       </div>`).join('');
     grid.dataset.rendered = '1';
   }
@@ -116,21 +94,41 @@ function populate(config, options) {
   state.options = options;
   const pill = $('tsDiscordStatus');
   if (pill) {
-    pill.textContent = options.discord ? '● Connected to Discord — pick from the lists' : '○ Discord unavailable — enter IDs manually';
+    const parts = [];
+    if (options.textChannels && options.textChannels.length) parts.push(`${options.textChannels.length} channels`);
+    if (options.categories && options.categories.length) parts.push(`${options.categories.length} categories`);
+    if (options.roles && options.roles.length) parts.push(`${options.roles.length} roles`);
+    pill.textContent = options.discord ? `● Connected to Discord — ${parts.join(' · ')}` : '○ Discord unavailable — enter IDs manually';
     pill.classList.toggle('on', Boolean(options.discord));
   }
-  for (const { id, key } of CHANNEL_FIELDS) {
+  for (const { id, key, hintId } of CHANNEL_FIELDS) {
     if (key === 'defaultCategoryId') {
-      setFieldValue(id, id + 'Input', config[key], options.discord && options.categories.length, options.categories);
+      setFieldValue(id, id + 'Input', config[key], options.discord && options.categories.length, options.categories, hintId);
     } else {
-      setFieldValue(id, id + 'Input', config[key], options.discord && options.textChannels.length, options.textChannels);
+      setFieldValue(id, id + 'Input', config[key], options.discord && options.textChannels.length, options.textChannels, hintId);
     }
   }
   renderCategoryFields();
   for (const { key } of CATEGORY_KEYS) {
-    setFieldValue(`tsCat_${key}`, `tsCat_${key}Input`, (config.categoryIds || {})[key] || '', options.discord && options.categories.length, options.categories);
+    setFieldValue(`tsCat_${key}`, `tsCat_${key}Input`, (config.categoryIds || {})[key] || '', options.discord && options.categories.length, options.categories, `tsCatCurrent_${key}`);
   }
+  setFieldValue('tsStaffRole', 'tsStaffRoleInput', config.staffRoleId || '', options.discord && options.roles.length, options.roles, 'tsStaffRoleCurrent');
   renderHighStaff(config, options);
+}
+
+function refreshTsHints() {
+  const o = state.options;
+  const pairs = [
+    ['tsPanelChannel', 'tsPanelChannelInput', 'tsPanelChannelCurrent', 'textChannels'],
+    ['tsTranscriptChannel', 'tsTranscriptChannelInput', 'tsTranscriptChannelCurrent', 'textChannels'],
+    ['tsDefaultCategory', 'tsDefaultCategoryInput', 'tsDefaultCategoryCurrent', 'categories'],
+    ...['support', 'report', 'billing', 'miscellaneous', 'bug_report'].map(k => [`tsCat_${k}`, `tsCat_${k}Input`, `tsCatCurrent_${k}`, 'categories']),
+    ['tsStaffRole', 'tsStaffRoleInput', 'tsStaffRoleCurrent', 'roles'],
+  ];
+  for (const [sel, man, hint, list] of pairs) {
+    const items = (o && o[list]) || [];
+    O8().refreshMappedHint({ selectId: sel, manualId: man, hintId: hint, discord: Boolean(o && o.discord) && items.length > 0, items });
+  }
 }
 
 function gather() {
@@ -164,10 +162,22 @@ function clientValidate(config) {
   return errors;
 }
 
+const SLOW_LOAD_MS = 8000;
+
 async function loadSettings(force) {
   if (state.loading) return;
   if (state.loaded && state.dirty && !force) return; // never clobber unsaved edits on auto-refresh
   state.loading = true;
+  const pill = $('tsDiscordStatus');
+  if (pill) {
+    pill.textContent = 'Loading saved settings…';
+    pill.classList.remove('on');
+  }
+  clearTimeout(state.loadTimer);
+  state.loadTimer = setTimeout(() => {
+    const p = $('tsDiscordStatus');
+    if (state.loading && p) p.textContent = 'Still loading… Discord can be slow — the bot may be busy, or this host cannot reach it.';
+  }, SLOW_LOAD_MS);
   try {
     const data = await O8().api('/api/ticket-settings');
     state.guildId = data.guildId;
@@ -178,9 +188,12 @@ async function loadSettings(force) {
     state.loaded = true;
   } catch (err) {
     if (err.status === 401) { window.location.assign('/login?next=' + encodeURIComponent(window.location.pathname)); return; }
-    showTsErrors([`Could not load ticket settings: ${err.message}`]);
+    showTsErrors([`Could not load ticket settings: ${err.message}`, 'You can still edit the IDs manually and save.']);
     O8().toast(err.message, 'error');
+    // Fall back to manual ID entry with whatever we have, so the page stays useful.
+    populate(state.config || { categoryIds: {} }, { discord: false, textChannels: [], categories: [], roles: [] });
   } finally {
+    clearTimeout(state.loadTimer);
     state.loading = false;
   }
 }
@@ -228,6 +241,7 @@ function onInput(event) {
   const t = event.target;
   if (!t.closest || !t.closest('#page-ticket-settings')) return;
   if (t.matches('select, input, textarea')) markDirty();
+  refreshTsHints();
 }
 function onClick(event) {
   const t = event.target.closest ? event.target.closest('button') : null;
@@ -235,6 +249,7 @@ function onClick(event) {
   if (t.id === 'tsSaveBtn') { saveSettings(); return; }
   if (t.id === 'tsReloadBtn') {
     if (state.dirty && !window.confirm('Discard unsaved changes and reload from the server?')) return;
+    state.loaded = false;
     loadSettings(true);
     return;
   }

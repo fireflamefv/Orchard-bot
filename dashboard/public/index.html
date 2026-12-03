@@ -22,6 +22,8 @@
 <script src="js/ticketSettings.js" defer></script>
 <script src="js/faqs.js" defer></script>
 <script src="js/applications.js" defer></script>
+<script src="js/appPanels.js" defer></script>
+<script src="js/submissions.js" defer></script>
 <script src="js/settings.js" defer></script>
 </head>
 <body>
@@ -336,15 +338,15 @@
         <div class="card">
           <div class="card-head"><div><h2>Channels</h2><p class="card-sub">Where panels are posted and transcripts are archived</p></div></div>
           <div class="form-body">
-            <div class="field ts-field"><label for="tsPanelChannel">Ticket panel channel</label><select id="tsPanelChannel" data-select></select><input type="text" id="tsPanelChannelInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Channel ID (e.g. 1453587959298265262)"><p class="field-hint">The bot posts the panel here with /ticket panel. Save first, then run /ticket panel on Discord to (re)post it.</p></div>
-            <div class="field ts-field"><label for="tsTranscriptChannel">Transcript channel</label><select id="tsTranscriptChannel" data-select></select><input type="text" id="tsTranscriptChannelInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Channel ID (leave empty to disable transcripts)"><p class="field-hint">HTML transcripts of closed tickets are posted here.</p></div>
-            <div class="field ts-field"><label for="tsDefaultCategory">Default category <span class="muted-xs">(fallback)</span></label><select id="tsDefaultCategory" data-select></select><input type="text" id="tsDefaultCategoryInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Category ID (fallback when no per-type category is set)"><p class="field-hint">Used when a ticket type has no category configured below.</p></div>
+            <div class="field ts-field"><label for="tsPanelChannel">Ticket panel channel</label><select id="tsPanelChannel" data-select></select><input type="text" id="tsPanelChannelInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Channel ID (e.g. 1453587959298265262)"><p class="field-hint ts-current" id="tsPanelChannelCurrent">Currently: Not set</p><p class="field-hint">The bot posts the panel here with /ticket panel. Save first, then run /ticket panel on Discord to (re)post it.</p></div>
+            <div class="field ts-field"><label for="tsTranscriptChannel">Transcript channel</label><select id="tsTranscriptChannel" data-select></select><input type="text" id="tsTranscriptChannelInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Channel ID (leave empty to disable transcripts)"><p class="field-hint ts-current" id="tsTranscriptChannelCurrent">Currently: Not set</p><p class="field-hint">HTML transcripts of closed tickets are posted here.</p></div>
+            <div class="field ts-field"><label for="tsDefaultCategory">Default category <span class="muted-xs">(fallback)</span></label><select id="tsDefaultCategory" data-select></select><input type="text" id="tsDefaultCategoryInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Category ID (fallback when no per-type category is set)"><p class="field-hint ts-current" id="tsDefaultCategoryCurrent">Currently: Not set</p><p class="field-hint">Used when a ticket type has no category configured below.</p></div>
           </div>
         </div>
         <div class="card">
           <div class="card-head"><div><h2>Staff &amp; permissions</h2><p class="card-sub">Who can claim, close and manage tickets</p></div></div>
           <div class="form-body">
-            <div class="field ts-field"><label for="tsStaffRole">Ticket staff role</label><select id="tsStaffRole" data-select></select><input type="text" id="tsStaffRoleInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint">Members with this role can see and manage tickets.</p></div>
+            <div class="field ts-field"><label for="tsStaffRole">Ticket staff role</label><select id="tsStaffRole" data-select></select><input type="text" id="tsStaffRoleInput" class="mono" data-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint ts-current" id="tsStaffRoleCurrent">Currently: Not set</p><p class="field-hint">Members with this role can see and manage tickets.</p></div>
             <div class="field"><label>High staff roles</label>
               <div class="check-list" id="tsHighStaffList"><p class="field-hint" style="margin:0">Loading roles…</p></div>
               <input type="text" id="tsHighStaffInput" class="mono hidden" autocomplete="off" spellcheck="false" placeholder="Role IDs separated by commas">
@@ -394,15 +396,15 @@
         <div class="card">
           <div class="card-head"><div><h2>Application panel</h2><p class="card-sub">Where the “Select an application” picker is posted</p></div></div>
           <div class="form-body">
-            <div class="field ts-field"><label for="appPanelChannel">Application panel channel</label><select id="appPanelChannel" data-app-channel></select><input type="text" id="appPanelChannelInput" class="mono" data-app-channel-manual autocomplete="off" spellcheck="false" placeholder="Channel ID (e.g. 1453587959298265262)"><p class="field-hint">The picker panel goes here when you post it. Save first.</p></div>
+            <div class="field ts-field"><label for="appPanelChannel">Application panel channel</label><select id="appPanelChannel" data-app-channel></select><input type="text" id="appPanelChannelInput" class="mono" data-app-channel-manual autocomplete="off" spellcheck="false" placeholder="Channel ID (e.g. 1453587959298265262)"><p class="field-hint ts-current" id="appPanelChannelCurrent">Currently: Not set</p><p class="field-hint">The picker panel goes here when you post it. Save first.</p></div>
             <div class="ts-actions"><button class="btn btn-primary btn-sm" id="appPostPanelBtn" type="button">Post application panel</button><span class="muted-xs">Sends the picker embed to the panel channel.</span></div>
           </div>
         </div>
         <div class="card">
           <div class="card-head"><div><h2>Accepted roles</h2><p class="card-sub">Handed out when an application is accepted</p></div></div>
           <div class="form-body">
-            <div class="field ts-field"><label for="appStaffRole">Support Staff role <span class="muted-xs">(also the ticket staff role)</span></label><select id="appStaffRole" data-app-role></select><input type="text" id="appStaffRoleInput" class="mono" data-app-role-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint">Accepted Support Staff applicants get this role — the same role that sees tickets.</p></div>
-            <div class="field ts-field"><label for="appMediaRole">Media rank role</label><select id="appMediaRole" data-app-role-media></select><input type="text" id="appMediaRoleInput" class="mono" data-app-role-media-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint">Accepted Media applicants get this role.</p></div>
+            <div class="field ts-field"><label for="appStaffRole">Support Staff role <span class="muted-xs">(also the ticket staff role)</span></label><select id="appStaffRole" data-app-role></select><input type="text" id="appStaffRoleInput" class="mono" data-app-role-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint ts-current" id="appStaffRoleCurrent">Currently: Not set</p><p class="field-hint">Accepted Support Staff applicants get this role — the same role that sees tickets.</p></div>
+            <div class="field ts-field"><label for="appMediaRole">Media rank role</label><select id="appMediaRole" data-app-role-media></select><input type="text" id="appMediaRoleInput" class="mono" data-app-role-media-manual autocomplete="off" spellcheck="false" placeholder="Role ID"><p class="field-hint ts-current" id="appMediaRoleCurrent">Currently: Not set</p><p class="field-hint">Accepted Media applicants get this role.</p></div>
           </div>
         </div>
       </div>
@@ -410,14 +412,14 @@
         <div class="card">
           <div class="card-head"><div><h2>🛡️ Support Staff application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
           <div class="form-body">
-            <div class="field ts-field"><label for="appReviewChannel">Review channel</label><select id="appReviewChannel" data-app-review></select><input type="text" id="appReviewChannelInput" class="mono" data-app-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint">Completed staff applications land here with Accept / Deny buttons.</p></div>
+            <div class="field ts-field"><label for="appReviewChannel">Review channel</label><select id="appReviewChannel" data-app-review></select><input type="text" id="appReviewChannelInput" class="mono" data-app-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint ts-current" id="appReviewChannelCurrent">Currently: Not set</p><p class="field-hint">Completed staff applications land here with Accept / Deny buttons.</p></div>
             <div class="field"><label for="appStaffText">Panel text (embed)</label><textarea id="appStaffText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to join the Orchard staff team?…"></textarea><p class="field-hint"><span id="appStaffTextCounter" class="mono">0 / 3500</span> · shown in the picker panel. Leave empty to use the built-in default.</p></div>
           </div>
         </div>
         <div class="card">
           <div class="card-head"><div><h2>📹 Media Rank application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
           <div class="form-body">
-            <div class="field ts-field"><label for="appMediaReviewChannel">Review channel</label><select id="appMediaReviewChannel" data-app-media-review></select><input type="text" id="appMediaReviewChannelInput" class="mono" data-app-media-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint">Completed media applications land here with Accept / Deny buttons.</p></div>
+            <div class="field ts-field"><label for="appMediaReviewChannel">Review channel</label><select id="appMediaReviewChannel" data-app-media-review></select><input type="text" id="appMediaReviewChannelInput" class="mono" data-app-media-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint ts-current" id="appMediaReviewChannelCurrent">Currently: Not set</p><p class="field-hint">Completed media applications land here with Accept / Deny buttons.</p></div>
             <div class="field"><label for="appMediaText">Panel text (embed)</label><textarea id="appMediaText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to apply for the Orchard Media rank?…"></textarea><p class="field-hint"><span id="appMediaTextCounter" class="mono">0 / 3500</span> · shown in the picker panel. Leave empty to use the built-in default.</p></div>
           </div>
         </div>
@@ -428,6 +430,68 @@
       </div>
       <div class="panel-errors" id="appErrors" hidden><strong>Fix these before saving:</strong><ul id="appErrorList"></ul></div>
     </section>
+
+    <section class="page" id="page-app-panels" hidden>
+      <div class="ts-note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span><strong>Application Panels</strong> — preview and post the “Select an application” picker embed. The channel it posts to and the panel text are configured on <button class="card-link" data-nav-link="applications" type="button">Applications → Configuration</button>.</span>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><h2>Picker preview</h2><p class="card-sub">Approximates how Discord renders the application panel</p></div><span class="chip chip-purple" id="appPanelsStatus">Not posted yet</span></div>
+          <div class="form-body">
+            <div class="discord-box">
+              <div class="discord-embed" id="appPickerPreview"><p class="muted-xs">Loading preview…</p></div>
+              <div class="discord-menu"><span>Select an application</span><span class="d-select-caret">▾</span></div>
+            </div>
+            <p class="preview-caption" style="margin-top:14px">Options in the dropdown</p>
+            <div class="faq-chips" id="appPickerChoices"><p class="field-hint" style="margin:0">Loading…</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h2>Post the panel</h2><p class="card-sub">Sends the picker embed into the configured application panel channel</p></div></div>
+          <div class="form-body">
+            <p class="field-hint" id="appPanelsMeta" style="margin-top:0">Loading…</p>
+            <p class="field-hint">Posting is not idempotent — each press sends a new copy of the panel. Review channels and roles must be configured first.</p>
+            <div class="ts-actions"><button class="btn btn-primary" id="appPanelsPostBtn" type="button">Post application panel</button></div>
+            <div class="ts-actions"><button class="btn btn-ghost" id="appPanelsDeleteBtn" type="button">Delete posted panel</button><button class="btn btn-ghost btn-sm" id="appPanelsReloadBtn" type="button">↻ Refresh</button></div>
+            <p class="field-hint">You can also post with <code>/application panel</code> in Discord — both posts are tracked here.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-submissions" hidden>
+      <div class="stat-tiles ops-tiles" id="subTiles" aria-label="Application snapshot"></div>
+      <div class="card">
+        <div class="card-head"><div><h2>Applications <span class="muted" id="subCount"></span></h2><p class="card-sub">Every application members have submitted — review them with Accept / Deny in the review channels</p></div></div>
+        <div class="tickets-toolbar">
+          <div class="tickets-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input type="text" id="subSearch" placeholder="Search — application ID, username, user ID…" autocomplete="off" aria-label="Search applications">
+          </div>
+          <select id="subType" class="mono" aria-label="Filter by application type"><option value="all">All types</option><option value="staff">Support Staff</option><option value="media">Media Rank</option></select>
+        </div>
+        <div class="segmented tickets-seg" id="subStatusSeg" role="group" aria-label="Filter by status">
+          <button type="button" class="seg-btn active" data-sstatus="all" aria-pressed="true">All</button>
+          <button type="button" class="seg-btn" data-sstatus="pending" aria-pressed="false">Pending review</button>
+          <button type="button" class="seg-btn" data-sstatus="accepted" aria-pressed="false">Accepted</button>
+          <button type="button" class="seg-btn" data-sstatus="denied" aria-pressed="false">Denied</button>
+          <button type="button" class="seg-btn" data-sstatus="cancelled" aria-pressed="false">Cancelled</button>
+        </div>
+        <div class="table-wrap"><table class="table" id="subTable"><thead><tr><th>Application</th><th>Applicant</th><th>Type</th><th>Status</th><th>Answers</th><th>Submitted</th><th></th></tr></thead><tbody></tbody></table></div>
+        <div class="pagination" id="subPagination"></div>
+      </div>
+    </section>
+
+    <!-- Application submission detail modal -->
+    <div class="modal" id="submissionModal" hidden aria-hidden="true">
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Application details">
+        <div class="drawer-head"><h2 id="submissionModalTitle">Application</h2><button class="icon-btn" data-close-modal aria-label="Close">✕</button></div>
+        <div class="modal-body" id="submissionModalBody"></div>
+      </div>
+    </div>
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
     <section class="page" id="page-settings" hidden>
