@@ -170,7 +170,7 @@ async function loadSettings(force) {
   state.loading = true;
   const pill = $('tsDiscordStatus');
   if (pill) {
-    pill.textContent = 'Loading saved settings…';
+    pill.textContent = force ? 'Refreshing from Discord…' : 'Loading saved settings…';
     pill.classList.remove('on');
   }
   clearTimeout(state.loadTimer);
@@ -179,7 +179,7 @@ async function loadSettings(force) {
     if (state.loading && p) p.textContent = 'Still loading… Discord can be slow — the bot may be busy, or this host cannot reach it.';
   }, SLOW_LOAD_MS);
   try {
-    const data = await O8().api('/api/ticket-settings');
+    const data = await O8().api(force ? '/api/ticket-settings?refresh=1' : '/api/ticket-settings');
     state.guildId = data.guildId;
     state.options = data.options || { discord: false, textChannels: [], categories: [], roles: [] };
     populate(data.config || {}, state.options);
@@ -262,10 +262,10 @@ function onClick(event) {
 }
 
 async function renderTicketSettings() {
-  // Never rebuild the form under the user's hands (auto-refresh fires every few seconds).
-  const active = document.activeElement;
-  if (active && active.closest && active.closest('#page-ticket-settings')) return;
-  await loadSettings(false);
+  // The page owns its data: fetch once per page activation, or when the user clicks
+  // “Reload from Discord”. The global auto-refresh never re-fetches (Discord lists are
+  // cached on the server at bot startup), so this is a no-op after the first load.
+  if (!state.loaded) await loadSettings(false);
   const faqEditor = window.renderFaqEditor;
   if (typeof faqEditor === 'function') await faqEditor();
 }
