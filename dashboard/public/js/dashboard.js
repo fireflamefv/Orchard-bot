@@ -1,75 +1,118 @@
 'use strict';
-/* Orchard — Dashboard page */
+/* Orchard — Overview page: real tiles, quick config, recent tickets, 7-day activity, category distribution */
 const O = () => window.Orchard;
 
 async function renderDashboard() {
-  const { $, api, rangeQueryString, escapeHtml, fmtNumber, fmtDateTime, fmtDuration, avatarHtml, statusChip, unavailable, fmtTimeAgo, emptyState, destroyChart, state } = O();
+  const { $, api, escapeHtml, fmtNumber, fmtDateTime, avatarHtml, statusChip, emptyState, destroyChart, state, toast } = O();
 
-  // KPI skeletons
-  const kpisEl = $('#dashKpis');
-  kpisEl.innerHTML = Array.from({ length: 8 }, () => '<div class="kpi-card"><div class="skeleton" style="width:55%;margin-bottom:10px"></div><div class="skeleton" style="width:40%;height:30px"></div><div class="skeleton" style="width:70%;margin-top:10px"></div></div>').join('');
-  $('#dashRecentActivity').innerHTML = '<div class="activity-item"><div class="skeleton" style="width:100%"></div></div>'.repeat(4);
-  $('#dashRecentStaff').innerHTML = '<div class="activity-item"><div class="skeleton" style="width:100%"></div></div>'.repeat(4);
+  // ── Stat tiles (skeletons first) ──────────────────────────────────────────
+  const tilesEl = $('#dashTiles');
+  tilesEl.innerHTML = Array.from({ length: 4 }, () => '<div class="stat-tile"><div class="skeleton" style="width:60%;margin-bottom:10px"></div><div class="skeleton" style="width:40%;height:34px"></div></div>').join('');
+  $('#dashRecentTickets').innerHTML = '<div class="skeleton" style="height:52px;margin-bottom:8px"></div>'.repeat(4);
+  $('#dashRecentStaff').innerHTML = '<div class="skeleton" style="height:32px;margin-bottom:6px"></div>'.repeat(4);
 
-  let data;
-  try { data = await api(`/api/dashboard?${rangeQueryString()}`); }
-  catch (err) {
-    kpisEl.innerHTML = `<div class="card" style="grid-column:1/-1">${emptyState('⚠️', 'Could not load dashboard', err.message)}</div>`;
-    $('#dashRecentActivity').innerHTML = '';
+  let data, tickets, week;
+  try {
+    [data, tickets, week] = await Promise.all([
+      api('/api/dashboard?range=all'),
+      api('/api/history?range=all&page=1&pageSize=5'),
+      api('/api/dashboard?range=last7'),
+    ]);
+  } catch (err) {
+    tilesEl.innerHTML = `<div class="card" style="grid-column:1/-1">${emptyState('⚠️', 'Could not load overview', err.message)}</div>`;
+    $('#dashRecentTickets').innerHTML = '';
     $('#dashRecentStaff').innerHTML = '';
-    O().toast(err.message, 'error');
+    toast(err.message, 'error');
     return;
   }
 
   const t = data.totals;
-  const a = data.averages;
-  const na = (v, suffix) => (v == null ? '<span class="muted" title="No recorded data yet">N/A</span>' : `${fmtNumber(v)}${suffix || ''}`);
-  const fmtMs = v => (v == null ? '<span class="muted" title="No recorded data yet">N/A · no samples</span>' : `<b>${fmtDuration(v)}</b>`);
+  const closedToday = t.closedToday ?? 0;
+  const closedWeek = t.closedThisWeek ?? 0;
+  const tile = (label, value, accent, sub) => `<div class="stat-tile"><div class="stat-tile-accent ${accent}"></div><div class="stat-tile-label">${escapeHtml(label)}</div><div class="stat-tile-value">${value}</div><div class="stat-tile-sub">${sub}</div></div>`;
+  tilesEl.innerHTML = [
+    tile('Open Tickets', fmtNumber(t.currentlyOpen), 'accent-blue', `Across all time`),
+    tile('Closed Today', fmtNumber(closedToday), 'accent-green', `Since local midnight`),
+    tile('Closed This Week', fmtNumber(closedWeek), 'accent-violet', `Rolling 7 days`),
+    tile('Total All Time', fmtNumber(t.allTimeCreated), 'accent-amber', `<b>${fmtNumber(t.allTimeClosed)}</b> closed · ${fmtNumber(t.currentlyOpen)} open`),
+  ].join('');
 
-  kpisEl.innerHTML = [
-    { label: 'Total Created', value: fmtNumber(t.created), sub: `<b>${fmtNumber(t.allTimeCreated)}</b> all time` },
-    { label: 'Total Closed', value: fmtNumber(t.closed), sub: `<b>${fmtNumber(t.allTimeClosed)}</b> all time` },
-    { label: 'Currently Open', value: fmtNumber(t.currentlyOpen), sub: 'Across all time' },
-    { label: 'Created Today', value: fmtNumber(t.createdToday), sub: 'Since local midnight' },
-    { label: 'Created This Week', value: fmtNumber(t.createdThisWeek), sub: 'Rolling 7 days' },
-    { label: 'Created This Month', value: fmtNumber(t.createdThisMonth), sub: 'Since the 1st' },
-    { label: 'Avg First Response', value: fmtMs(a.firstResponseMs), sub: `${na(a.sampleSizeFirstResponse)} sample(s)` },
-    { label: 'Avg Closing Time', value: fmtMs(a.closeMs), sub: `${na(a.sampleSizeClose)} sample(s)` },
-  ].map(k => `<div class="kpi-card"><div class="kpi-label">${escapeHtml(k.label)}</div><div class="kpi-value">${k.value}</div><div class="kpi-sub">${k.sub}</div></div>`).join('');
+  // Category count for the configuration quick card (real: five configured types)
+  $('#dashConfigCategories').textContent = `${(data.byCategory || []).length} categories · panel & channels`;
 
-  $('#dashSeriesChip').textContent = data.range.label;
-  $('#dashPopularChip').textContent = data.mostPopularCategory ? `Most popular: ${data.mostPopularCategory.name} (${data.mostPopularCategory.total})` : 'No tickets in range';
+  $('#dashSeriesChip').textContent = week.range.label;
+  $('#dashPopularChip').textContent = data.mostPopularCategory ? `Top: ${data.mostPopularCategory.name} (${data.mostPopularCategory.total})` : 'No tickets yet';
 
-  // Trend chart
+  // ── 7-day activity chart (created vs closed) ──────────────────────────────
   destroyChart('dashTrend');
   if (window.Chart) {
-    const ctx = document.getElementById('dashTrendChart').getContext('2d');
-    const purple = '#A435FF';
-    state.charts.dashTrend = new Chart(ctx, {
+    state.charts.dashTrend = new Chart(document.getElementById('dashTrendChart').getContext('2d'), {
       type: 'line',
       data: {
-        labels: data.series.labels,
+        labels: week.series.labels,
         datasets: [
-          { label: 'Created', data: data.series.created, borderColor: purple, backgroundColor: 'rgba(164,53,255,.18)', tension: .35, fill: true, pointRadius: 3 },
-          { label: 'Closed', data: data.series.closed, borderColor: '#3ddc97', backgroundColor: 'rgba(61,220,151,.08)', tension: .35, fill: true, pointRadius: 3 },
+          { label: 'Created', data: week.series.created, borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.12)', tension: .35, fill: true, pointRadius: 3, pointHoverRadius: 5 },
+          { label: 'Closed', data: week.series.closed, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,.08)', tension: .35, fill: true, pointRadius: 3, pointHoverRadius: 5 },
         ],
       },
-      options: chartOpts('tickets'),
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 7 } },
+          y: { beginAtZero: true, grid: { color: 'rgba(128,128,160,.14)' }, ticks: { precision: 0 } },
+        },
+        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 16 } } },
+      },
     });
-    const dctx = document.getElementById('dashCategoryChart').getContext('2d');
+
     destroyChart('dashCategory');
-    state.charts.dashCategory = new Chart(dctx, {
+    state.charts.dashCategory = new Chart(document.getElementById('dashCategoryChart').getContext('2d'), {
       type: 'doughnut',
       data: {
         labels: data.byCategory.map(c => c.name),
-        datasets: [{ data: data.byCategory.map(c => c.total), backgroundColor: ['#A435FF', '#6f2bd6', '#c173ff', '#4f1d96', '#e0b3ff'], borderColor: 'rgba(0,0,0,.25)', borderWidth: 2 }],
+        datasets: [{ data: data.byCategory.map(c => c.total), backgroundColor: ['#6366f1', '#38bdf8', '#f43f5e', '#10b981', '#f59e0b'], borderWidth: 2, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#1b1a22', hoverOffset: 6 }],
       },
-      options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 14 } } }, cutout: '58%', maintainAspectRatio: false },
+      options: { cutout: '62%', maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14 } } } },
     });
   }
 
-  $('#dashRecentActivity').innerHTML = renderActivityList(data.recentActivity, 'No ticket activity yet. Activity will appear here as tickets are opened, closed and managed.');
+  // ── Recent tickets list ───────────────────────────────────────────────────
+  const recentEl = $('#dashRecentTickets');
+  const items = (tickets && tickets.items) || [];
+  if (!items.length) {
+    recentEl.innerHTML = emptyState('🎫', 'No tickets yet', 'Tickets created in Discord will appear here.');
+  } else {
+    const dot = s => (s === 'closed' ? 'dot-closed' : s === 'requested_close' ? 'dot-requested' : 'dot-open');
+    recentEl.innerHTML = items.map(t => `<button class="ticket-mini" data-ticket="${escapeHtml(t.channelId)}">
+      <span class="ticket-mini-dot ${dot(t.status)}" aria-hidden="true"></span>
+      <span class="ticket-mini-main"><span class="ticket-mini-title">#${String(t.number).padStart(4, '0')} · ${escapeHtml(t.ownerName || `user-${t.ownerId}`)}</span><span class="ticket-mini-sub">${escapeHtml(t.category)}${t.ownerName ? '' : ''}</span></span>
+      <span class="ticket-mini-right">${statusChip(t.status)}<span class="ticket-mini-time">${escapeHtml(fmtDateTime(t.createdAt))}</span></span>
+    </button>`).join('');
+    recentEl.querySelectorAll('[data-ticket]').forEach(btn => btn.addEventListener('click', () => {
+      showPageAndFind(btn.dataset.ticket);
+    }));
+  }
+
+  $('#dashViewAllTickets').onclick = () => document.querySelector('#nav [data-nav="history"]')?.click();
+
+  // ── Recent staff activity ─────────────────────────────────────────────────
   $('#dashRecentStaff').innerHTML = renderActivityList(data.recentStaffActivity, 'No staff activity recorded yet.');
+}
+
+function showPageAndFind(channelId) {
+  const navBtn = document.querySelector('#nav [data-nav="history"]');
+  if (navBtn) navBtn.click();
+  // Pre-fill the history search with the ticket number once the page renders
+  setTimeout(() => {
+    const { api, $ } = window.Orchard;
+    api(`/api/history/${encodeURIComponent(channelId)}`).then(d => {
+      const num = d && d.ticket && d.ticket.number;
+      const search = $('#histSearch');
+      if (search && num != null) { search.value = `#${String(num).padStart(4, '0')}`; }
+      const apply = $('#histApply'); if (apply) apply.click();
+    }).catch(() => { const apply = $('#histApply'); if (apply) apply.click(); });
+  }, 60);
 }
 
 function renderActivityList(events, emptyMessage) {
@@ -80,22 +123,10 @@ function renderActivityList(events, emptyMessage) {
     <div class="activity-icon">${icons[e.type] || '•'}</div>
     <div class="activity-main">
       <div class="activity-action">${escapeHtml(e.action)}${e.ticketNumber != null ? ` · <span class="cell-id">#${String(e.ticketNumber).padStart(4, '0')}</span>` : ''}</div>
-      <div class="activity-meta"><span>${escapeHtml(e.actorName || (e.actorId ? `user-${e.actorId}` : 'System'))}</span>${e.category ? `<span>· ${escapeHtml(e.category)}</span>` : ''}${e.details ? `<span>· ${escapeHtml(String(e.details).slice(0, 120))}</span>` : ''}</div>
+      <div class="activity-meta"><span>${escapeHtml(e.actorName || (e.actorId ? `user-${e.actorId}` : 'System'))}</span>${e.category ? `<span>· ${escapeHtml(e.category)}</span>` : ''}</div>
     </div>
     <div class="activity-time">${escapeHtml(fmtTimeAgo(e.at))}</div>
   </div>`).join('');
-}
-
-function chartOpts(unit) {
-  return {
-    responsive: true, maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    scales: {
-      x: { grid: { color: 'rgba(164,53,255,.08)' }, ticks: { maxTicksLimit: 8 } },
-      y: { beginAtZero: true, grid: { color: 'rgba(164,53,255,.12)' }, ticks: { precision: 0 }, title: { display: true, text: unit } },
-    },
-    plugins: { legend: { position: 'bottom' } },
-  };
 }
 
 window.renderDashboard = renderDashboard;

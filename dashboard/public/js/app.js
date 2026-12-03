@@ -15,14 +15,20 @@ const state = {
 };
 
 const NAV = [
-  { id: 'dashboard', label: 'Dashboard', icon: '📊' },
-  { id: 'stats', label: 'Ticket Statistics', icon: '📈' },
-  { id: 'staff', label: 'Staff Statistics', icon: '🛡️' },
-  { id: 'history', label: 'Ticket History', icon: '🗂️' },
-  { id: 'categories', label: 'Categories', icon: '🏷️' },
-  { id: 'logs', label: 'Activity Logs', icon: '📜' },
-  { id: 'exports', label: 'Exports', icon: '⬇️' },
-  { id: 'settings', label: 'Settings', icon: '⚙️' },
+  { group: 'Home', items: [
+    { id: 'dashboard', label: 'Overview', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5M7 10.5V19h10v-8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+  ] },
+  { group: 'Tickets', items: [
+    { id: 'stats', label: 'Ticket Statistics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 16.5l3.5-4 3.5 2.5 5-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+    { id: 'staff', label: 'Staff Statistics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6l-7-3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 12l1.9 1.9 3.4-3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+    { id: 'history', label: 'Ticket Management', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.4a2.4 2.4 0 0 0 0 5.2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.4a2.4 2.4 0 0 0 0-5.2V7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 5v14" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.4"/></svg>' },
+  ] },
+  { group: 'System', items: [
+    { id: 'categories', label: 'Categories', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
+    { id: 'logs', label: 'Activity Logs', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 10h14M5 14h9M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
+    { id: 'exports', label: 'Exports', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v12M8 11l4 4 4-4M4 19h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+    { id: 'settings', label: 'Settings', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.8v2.3M12 18.9v2.3M2.8 12h2.3M18.9 12h2.3M5 5l1.6 1.6M17.4 17.4 19 19M5 19l1.6-1.6M17.4 6.6 19 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
+  ] },
 ];
 
 const RANGE_OPTIONS = [
@@ -36,7 +42,7 @@ const RANGE_OPTIONS = [
   { id: 'custom', label: 'Custom range' },
 ];
 
-const RANGE_PAGES = new Set(['dashboard', 'stats', 'staff', 'history', 'categories', 'logs', 'exports']);
+const RANGE_PAGES = new Set(['stats', 'staff', 'history', 'categories', 'logs', 'exports']);
 
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
@@ -151,14 +157,20 @@ function rangeQueryString(extra) {
 
 /* ───────── Navigation ───────── */
 function renderNav() {
-  $('#nav').innerHTML = NAV.map(item => `<button class="nav-item" data-nav="${item.id}" aria-label="${escapeHtml(item.label)}"><span class="nav-icon">${item.icon}</span><span>${escapeHtml(item.label)}</span></button>`).join('');
+  $('#nav').innerHTML = NAV.map(section => `<div class="nav-section"><div class="nav-group">${escapeHtml(section.group)}</div>${
+    section.items.map(item => `<button class="nav-item" data-nav="${item.id}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${escapeHtml(item.label)}</span></button>`).join('')
+  }</div>`).join('');
 }
 function setActiveNav(id) { $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === id)); }
 
 function showPage(id) {
   state.currentPage = id;
   $$('.page').forEach(p => { p.hidden = p.id !== `page-${id}`; });
-  $('#pageTitle').textContent = (NAV.find(n => n.id === id) || {}).label || 'Orchard';
+  const allItems = NAV.flatMap(s => s.items);
+  const found = allItems.find(n => n.id === id);
+  const label = found ? found.label : 'Orchard';
+  $('#pageTitle').textContent = label;
+  const crumb = $('#breadcrumb'); if (crumb) crumb.textContent = label;
   $('#rangeBar').hidden = !RANGE_PAGES.has(id);
   setActiveNav(id);
   $('#sidebar').classList.remove('open');
@@ -236,7 +248,7 @@ async function boot() {
     const s = await api('/api/status');
     $('#botStatusDot').className = `dot ${s.bot.connected ? 'dot-green' : 'dot-red'}`;
     $('#botStatusText').textContent = s.bot.connected ? `Bot online · ${s.bot.tag || ''}` : 'Bot not ready yet';
-    $('#portText').textContent = window.location.port ? `:${window.location.port}` : '';
+    $('#hostText').textContent = window.location.host;
   } catch { $('#botStatusText').textContent = 'Status unavailable'; }
 
   // Global <img> error fallback (CSP-safe; no inline handlers)
@@ -245,8 +257,9 @@ async function boot() {
     if (t && t.tagName === 'IMG' && t.classList && t.classList.contains('avatar-img')) t.style.display = 'none';
   }, true);
 
-  // Nav events
+  // Nav events (sidebar + overview quick cards)
   $('#nav').addEventListener('click', ev => { const btn = ev.target.closest('[data-nav]'); if (btn) showPage(btn.dataset.nav); });
+  document.querySelectorAll('.config-card[data-nav]').forEach(el => el.addEventListener('click', () => showPage(el.dataset.nav)));
   $('#hamburger').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 
   // Range bar events
@@ -266,6 +279,14 @@ async function boot() {
     if (!from || !to) { toast('Pick both a start and an end date.', 'error'); return; }
     if (from > to) { toast('"From" must be on or before "to".', 'error'); return; }
     setRange('custom', from, to);
+  });
+
+  // Theme toggle in topbar (persists like Settings → Theme)
+  const toggleBtn = $('#themeToggle');
+  if (toggleBtn) toggleBtn.addEventListener('click', async () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    applyTheme(next); syncSegmentedTheme(next);
+    try { await apiPut('/api/settings', { theme: next }); } catch (err) { /* theme still applied locally */ }
   });
 
   // Staff drawer / ticket modal close handling (shared)

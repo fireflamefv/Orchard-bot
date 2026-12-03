@@ -226,6 +226,8 @@ function kpis(allTickets, range, timezone) {
   const todayCount = allTickets.filter(t => t.createdAt && new Date(t.createdAt).getTime() >= startToday).length;
   const weekStart = startToday - 6 * DAY_MS;
   const weekCount = allTickets.filter(t => t.createdAt && new Date(t.createdAt).getTime() >= weekStart).length;
+  const closedTodayCount = allTickets.filter(t => t.closedAt && new Date(t.closedAt).getTime() >= startToday).length;
+  const closedWeekCount = allTickets.filter(t => t.closedAt && new Date(t.closedAt).getTime() >= weekStart).length;
   const p = tz.partsInTz(new Date(), timezone);
   const monthStart = tz.midnightUtc(p.year, p.month, 1, timezone);
   const monthCount = allTickets.filter(t => t.createdAt && new Date(t.createdAt).getTime() >= monthStart).length;
@@ -239,6 +241,8 @@ function kpis(allTickets, range, timezone) {
       createdToday: todayCount,
       createdThisWeek: weekCount,
       createdThisMonth: monthCount,
+      closedToday: closedTodayCount,
+      closedThisWeek: closedWeekCount,
       allTimeCreated: allTickets.length,
       allTimeClosed: allTickets.filter(t => t.closedAt).length,
     },
