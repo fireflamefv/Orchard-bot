@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Staff Tracker: per-staff Participated / Solo / Shared / Messages / Openers.
  * Sortable table, avatars, purple accents. Respects the global date range filter. */
@@ -121,3 +123,4 @@ async function renderStaffTracker() {
 }
 
 window.renderStaffTracker = renderStaffTracker;
+})();

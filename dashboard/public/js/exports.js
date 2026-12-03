@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Exports page: real CSV/JSON downloads via /api/export */
 const O7 = () => window.Orchard;
@@ -23,3 +25,4 @@ function renderExports() {
     </div>`).join('');
 }
 window.renderExports = renderExports;
+})();

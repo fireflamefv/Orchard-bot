@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Submissions: every application members have submitted. Read-only oversight —
  * reviews (Accept / Deny) happen in the review channels; this is the web view of the queue. */
@@ -185,3 +187,4 @@ async function renderSubmissions() {
 }
 
 window.renderSubmissions = renderSubmissions;
+})();

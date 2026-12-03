@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Ticket Panel editor (edit panel embed, ticket options, questions; live Discord-style preview; save → validate → persist → resync) */
 const O8 = () => window.Orchard;
@@ -557,3 +559,4 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window.renderPanel = renderPanel;
+})();

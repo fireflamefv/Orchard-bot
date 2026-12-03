@@ -1,3 +1,5 @@
+/* IIFE — module scope (top-level names never collide across classic scripts). */
+(function () {
 'use strict';
 /* Orchard — Categories page */
 const O5 = () => window.Orchard;
@@ -64,3 +66,4 @@ async function renderCategories() {
     : '<tr class="empty-row"><td colspan="8"><span class="muted">No guild configuration found yet — finish setup on the dashboard first.</span></td></tr>';
 }
 window.renderCategories = renderCategories;
+})();
