@@ -4,6 +4,7 @@ const {
 } = require("discord.js");
 const { getGuild, setGuild } = require("./store");
 const analytics = require("../dashboard/lib/analytics");
+const { getTicketPanel, buildTicketModal } = require("./ticketPanels");
 
 const CATEGORIES = ["support", "report", "billing", "miscellaneous", "bug_report"];
 const CATEGORY_LABELS = { support:"Support", report:"Report", billing:"Billing", miscellaneous:"Miscellaneous", bug_report:"Bug Report" };
@@ -75,10 +76,6 @@ async function startFAQ(i,topic) {
   )],ephemeral:true});
   const payload=userFaqPayload(c,topic,i.message.id,0);
   return i.reply({...payload,ephemeral:true});
-}
-function ticketModal(topic,panelMessageId,form) {
-  const {ModalBuilder,TextInputBuilder,TextInputStyle,ActionRowBuilder}=require("discord.js");
-  return new ModalBuilder().setCustomId("ticket:form:"+topic+":"+panelMessageId).setTitle(form.title).addComponents(form.fields.map(field=>new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(field.id).setLabel(field.label).setStyle(TextInputStyle.Paragraph).setPlaceholder(field.placeholder).setRequired(true).setMaxLength(1000))));
 }
 
 function adminHome(c,page=0) {
@@ -169,15 +166,15 @@ async function handleFAQAdmin(i) {
   try{await analytics.recordFaqSettingsChanged(i.user,`FAQ ${action}: ${id}`)}catch(error){console.error("[analytics] faq log failed:",error)}
   return i.update(action==="delete"?adminHome(c,page):faqDetail(x,page));
 }
-async function handleFAQInteraction(i,ticketForm) {
+async function handleFAQInteraction(i) {
   if(i.customId?.startsWith("faq:admin:")) return handleFAQAdmin(i);
-  return handleFAQInteractionUser(i,ticketForm);
+  return handleFAQInteractionUser(i);
 }
-async function handleFAQInteractionUser(i,ticketForm) {
+async function handleFAQInteractionUser(i) {
   if(!i.customId?.startsWith("faq:")) return false;
-  return handleFAQInteractionImpl(i,ticketForm);
+  return handleFAQInteractionImpl(i);
 }
-async function handleFAQInteractionImpl(i,ticketForm) {
+async function handleFAQInteractionImpl(i) {
   if(i.customId.startsWith("faq:admin:")) return false;
   const parts=i.customId.split(":"), action=parts[1];
   if(action==="cancel") { await i.update({content:"FAQ suggestions cancelled. No ticket was created.",embeds:[],components:[]}); return true; }
@@ -190,7 +187,7 @@ async function handleFAQInteractionImpl(i,ticketForm) {
     ]});
   }
   if(action==="page"||action==="back") { const c=await getConfig(i.guildId); return i.update(userFaqPayload(c,parts[2],parts[3],Number(parts[4]||0))); }
-  if(action==="continue"||action==="bug-continue") { const topic=action==="bug-continue"?"bug_report":parts[2], panelId=action==="bug-continue"?parts[2]:parts[3], form=ticketForm(topic); if(!form)return i.update({content:"That ticket type is unavailable.",embeds:[],components:[]}); return i.showModal(ticketModal(topic,panelId,form)); }
+  if(action==="continue"||action==="bug-continue") { const topic=action==="bug-continue"?"bug_report":parts[2], panelId=action==="bug-continue"?parts[2]:parts[3]; const panel=await getTicketPanel(i.guildId); const type=panel.types.find(t=>t.id===topic&&t.enabled); if(!type)return i.update({content:"That ticket type is unavailable.",embeds:[],components:[]}); return i.showModal(buildTicketModal(panel,type,panelId)); }
   return false;
 }
 module.exports={DEFAULT_FAQS,DEFAULT_BUG_GUIDELINES,normalizeFaqs,getConfig,adminHome,startFAQ,handleFAQInteraction,handleFAQModal};

@@ -22,6 +22,7 @@ module.exports = function dashboardRouter() {
     const tickets = await tsource.listTickets();
     const k = stats.kpis(tickets, range, timezone);
     const series = stats.buildSeries(tickets, range, timezone);
+    const ops = stats.operations(tickets, range, timezone);
     const cats = stats.categoryBreakdown(tickets, range);
     const popular = stats.mostPopular(cats);
     const events = [...activity.readActivity()].sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -39,6 +40,7 @@ module.exports = function dashboardRouter() {
       mostPopularCategory: popular,
       recentActivity,
       recentStaffActivity,
+      operations: ops,
     });
   }));
 
