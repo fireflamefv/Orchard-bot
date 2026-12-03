@@ -31,7 +31,7 @@ async function renderDashboard() {
   const closedWeek = t.closedThisWeek ?? 0;
   const tile = (label, value, accent, sub) => `<div class="stat-tile"><div class="stat-tile-accent ${accent}"></div><div class="stat-tile-label">${escapeHtml(label)}</div><div class="stat-tile-value">${value}</div><div class="stat-tile-sub">${sub}</div></div>`;
   tilesEl.innerHTML = [
-    tile('Open Tickets', fmtNumber(t.currentlyOpen), 'accent-blue', `Across all time`),
+    tile('Open Tickets', fmtNumber(t.currentlyOpen), 'accent-violet', `Across all time`),
     tile('Closed Today', fmtNumber(closedToday), 'accent-green', `Since local midnight`),
     tile('Closed This Week', fmtNumber(closedWeek), 'accent-violet', `Rolling 7 days`),
     tile('Total All Time', fmtNumber(t.allTimeCreated), 'accent-amber', `<b>${fmtNumber(t.allTimeClosed)}</b> closed · ${fmtNumber(t.currentlyOpen)} open`),
@@ -51,7 +51,7 @@ async function renderDashboard() {
       data: {
         labels: week.series.labels,
         datasets: [
-          { label: 'Created', data: week.series.created, borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,.12)', tension: .35, fill: true, pointRadius: 3, pointHoverRadius: 5 },
+          { label: 'Created', data: week.series.created, borderColor: '#A435FF', backgroundColor: 'rgba(164,53,255,.12)', tension: .35, fill: true, pointRadius: 3, pointHoverRadius: 5 },
           { label: 'Closed', data: week.series.closed, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,.08)', tension: .35, fill: true, pointRadius: 3, pointHoverRadius: 5 },
         ],
       },
@@ -71,7 +71,7 @@ async function renderDashboard() {
       type: 'doughnut',
       data: {
         labels: data.byCategory.map(c => c.name),
-        datasets: [{ data: data.byCategory.map(c => c.total), backgroundColor: ['#6366f1', '#38bdf8', '#f43f5e', '#10b981', '#f59e0b'], borderWidth: 2, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#1b1a22', hoverOffset: 6 }],
+        datasets: [{ data: data.byCategory.map(c => c.total), backgroundColor: ['#A435FF', '#C084FC', '#F43F5E', '#10B981', '#F59E0B'], borderWidth: 2, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#1b1a22', hoverOffset: 6 }],
       },
       options: { cutout: '62%', maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14 } } } },
     });

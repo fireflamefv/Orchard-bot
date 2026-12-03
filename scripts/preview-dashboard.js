@@ -46,13 +46,14 @@ async function seed() {
     const totalMessages = staffMessages + 1 + Math.floor(rand() * 8);
     const t = {
       channelId: String(700000000000000000n + BigInt(i)),
-      guildId: 'preview-guild', ownerId: String(900000000000000000n + BigInt(i)),
-      ownerName: `${pick(owners)}${i}`, ownerAvatar: null,
+      guildId: 'preview-guild', ownerId: i % 14 === 3 ? '800000000000000101' : i % 14 === 9 ? '800000000000000102' : String(900000000000000000n + BigInt(i)),
+      ownerName: i % 14 === 3 ? staff[0].name : i % 14 === 9 ? staff[1].name : `${pick(owners)}${i}`, ownerAvatar: null,
       number: number++, type, panelName: 'Support Panel',
       status: closed ? 'closed' : 'open',
       createdAt: iso(created), lastActiveAt: iso(created),
       totalMessages, staffMessageCount: staffMessages, messagesByStaff: msgs,
       staffIds: names ? Object.keys(staffNames) : [], staffNames,
+      staffAvatars: names ? Object.fromEntries(Object.keys(staffNames).map((id, i) => [id, `https://cdn.discordapp.com/embed/avatars/${i % 5}.png`])) : {},
       firstResponseAt: firstResponder ? iso(new Date(created.getTime() + (2 + rand() * 45) * 60000)) : null,
       firstResponderId: firstResponder ? firstResponder.id : null,
       firstResponderName: firstResponder ? firstResponder.name : null,
@@ -76,6 +77,20 @@ async function seed() {
   }
   await activity.logActivity('ticket_panel_created', { actorId: staff[0].id, actorName: staff[0].name, details: 'Panel posted in #tickets' });
   await activity.logActivity('faq_settings_changed', { actorId: staff[0].id, actorName: staff[0].name, details: 'FAQ updated: Support & Billing' });
+  // Demo applications for the Submissions page.
+  const appNow = Date.now();
+  const demoApps = [
+    { id: 'APP-DEMO01-9041', type: 'staff', username: 'jamie', userId: '900000000000000901', status: 'pending', createdAt: new Date(appNow - 86400000 * 2).toISOString(), startedAt: new Date(appNow - 86400000 * 2 + 60000).toISOString(), completedAt: new Date(appNow - 86400000 * 2 + 180000).toISOString(), answers: [{ question: 'How old are you? Do not lie.', value: '17-18' }, { question: 'Why should we make you support staff?', value: 'I am online every evening and know the client inside out.' }] },
+    { id: 'APP-DEMO02-7735', type: 'media', username: 'riley', userId: '900000000000000902', status: 'accepted', createdAt: new Date(appNow - 86400000 * 6).toISOString(), startedAt: new Date(appNow - 86400000 * 6 + 90000).toISOString(), completedAt: new Date(appNow - 86400000 * 6 + 240000).toISOString(), answers: [{ question: 'What is your channel link?', value: 'https://www.youtube.com/@riley' }, { question: 'How many subscribers / followers do you have?', value: '4,200' }], reviewedBy: '800000000000000101', reviewedAt: new Date(appNow - 86400000 * 5).toISOString(), reviewReason: 'Great quality and frequency.' },
+    { id: 'APP-DEMO03-3310', type: 'staff', username: 'morgan', userId: '900000000000000903', status: 'denied', createdAt: new Date(appNow - 86400000 * 9).toISOString(), startedAt: new Date(appNow - 86400000 * 9 + 45000).toISOString(), completedAt: new Date(appNow - 86400000 * 9 + 200000).toISOString(), answers: [{ question: 'How old are you? Do not lie.', value: '13-14' }, { question: 'Did you use AI?', value: 'Yes' }], reviewedBy: '800000000000000102', reviewedAt: new Date(appNow - 86400000 * 8).toISOString(), reviewReason: 'AI usage is prohibited.' },
+    { id: 'APP-DEMO04-1288', type: 'media', username: 'casey', userId: '900000000000000904', status: 'cancelled', createdAt: new Date(appNow - 86400000 * 3).toISOString(), answers: [] },
+    { id: 'APP-DEMO05-5561', type: 'staff', username: 'taylor', userId: '900000000000000905', status: 'pending', createdAt: new Date(appNow - 3600000 * 5).toISOString(), answers: [] },
+    { id: 'APP-DEMO06-9090', type: 'staff', username: 'alex', userId: '900000000000000906', status: 'accepted', createdAt: new Date(appNow - 86400000 * 14).toISOString(), startedAt: new Date(appNow - 86400000 * 14 + 60000).toISOString(), completedAt: new Date(appNow - 86400000 * 14 + 300000).toISOString(), answers: [{ question: 'Why should we make you support staff?', value: 'Calm under pressure, fluent in the terminology, and genuinely enjoy helping people.' }], reviewedBy: '800000000000000101', reviewedAt: new Date(appNow - 86400000 * 13).toISOString() },
+  ];
+  for (const app of demoApps) {
+    const record = { guildId: 'preview-guild', avatarUrl: null, currentQuestionIndex: null, ...app };
+    await store.saveApplication(record);
+  }
   return Object.keys(tickets).length;
 }
 

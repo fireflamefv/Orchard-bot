@@ -6,7 +6,7 @@
  *  roles, the panel embed text, and posting the picker panel. */
 const express = require('express');
 const store = require('../../src/store');
-const { applicationPanel, getApplications } = require('../../src/applications');
+const { applicationPanel, getApplications, getApplicationForm } = require('../../src/applications');
 const { asyncHandler } = require('../lib/http');
 const { resolveGuildId } = require('../lib/panelResync');
 const { discordOptions } = require('../lib/discordOptions');
@@ -15,6 +15,37 @@ const analytics = require('../lib/analytics');
 const SNOWFLAKE_RE = /^\d{5,25}$/;
 const PANEL_TEXT_MAX = 3500;
 
+function applicationSummary(app, questionTotal) {
+  const answers = Array.isArray(app.answers) ? app.answers : [];
+  return {
+    id: app.id,
+    type: app.type,
+    username: app.username || 'Unknown user',
+    userId: app.userId,
+    avatarUrl: app.avatarUrl || null,
+    status: app.status,
+    createdAt: app.createdAt || null,
+    startedAt: app.startedAt || null,
+    completedAt: app.completedAt || null,
+    cancelledAt: app.cancelledAt || null,
+    timedOutAt: app.timedOutAt || null,
+    reviewedAt: app.reviewedAt || null,
+    reviewedBy: app.reviewedBy || null,
+    reviewReason: app.reviewReason || null,
+    answerCount: answers.filter(a => a && typeof a.value === 'string' && a.value.length).length,
+    questionTotal: questionTotal == null ? null : questionTotal,
+  };
+}
+
+async function listGuildApplications(guildId) {
+  const data = await store.readData();
+  return Object.values(data.applications || {}).filter(a => a && (!a.guildId || a.guildId === guildId));
+}
+
+function parsePositiveInt(value, fallback) {
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
 function cleanSnowflake(value, label, errors) {
   const v = String(value ?? '').trim();
   if (!v) return ''; // empty clears the setting
@@ -134,14 +165,119 @@ module.exports = function applicationsRouter(ctx = {}) {
     if (!channel || !channel.isTextBased || !channel.isTextBased()) {
       return res.status(502).json({ error: 'The configured application panel channel could not be found. Pick a valid channel and save first.' });
     }
+    let sentPanel = null;
     try {
-      await channel.send(applicationPanel(cfg));
+      sentPanel = await channel.send(applicationPanel(cfg));
     } catch (err) {
       console.error('[applications] posting panel failed:', err);
       return res.status(502).json({ error: `Could not post the panel: ${err.message}` });
     }
+    try {
+      const fresh = (await store.getGuild(guildId)) || {};
+      const lastMessage = sentPanel && sentPanel.id ? sentPanel : null;
+      const posted = { ...fresh, applicationPanelChannelId: channel.id };
+      if (lastMessage) {
+        posted.applicationPanelMessageId = lastMessage.id;
+        posted.applicationPanelPostedAt = new Date().toISOString();
+      }
+      await store.setGuild(guildId, posted);
+    } catch (err) { console.error('[applications] could not record posted panel:', err.message); }
     try { await analytics.recordApplicationPanelCreated(channel, null); } catch { /* best effort */ }
-    res.json({ ok: true, guildId, channelId: channel.id, channelName: channel.name });
+    res.json({ ok: true, guildId, channelId: channel.id, channelName: channel.name, lastPosted: { channelId: channel.id, messageId: sentPanel && sentPanel.id ? sentPanel.id : null, at: new Date().toISOString() } });
+  }));
+
+  router.get('/preview', asyncHandler(async (req, res) => {
+    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const { guildId } = resolved;
+    let cfg = null;
+    try { cfg = await store.getGuild(guildId) || {}; } catch (err) { console.error('[applications] preview read failed:', err.message); }
+    const payload = applicationPanel(cfg);
+    const embed = payload.embeds[0] ? payload.embeds[0].toJSON() : null;
+    const row = payload.components[0] ? payload.components[0].toJSON() : null;
+    res.json({
+      guildId,
+      embed,
+      select: row && row.components && row.components[0] ? row.components[0] : null,
+      lastPosted: cfg.applicationPanelMessageId
+        ? { channelId: cfg.applicationPanelChannelId || null, messageId: cfg.applicationPanelMessageId, at: cfg.applicationPanelPostedAt || null }
+        : null,
+    });
+  }));
+
+  router.get('/submissions', asyncHandler(async (req, res) => {
+    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const { guildId } = resolved;
+    const status = String(req.query.status || 'all').toLowerCase();
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const type = String(req.query.type || 'all').toLowerCase();
+    const page = parsePositiveInt(req.query.page, 1);
+    const pageSize = Math.min(50, parsePositiveInt(req.query.pageSize, 12));
+
+    let all = [];
+    try { all = await listGuildApplications(guildId); } catch (err) { console.error('[applications] submissions read failed:', err.message); return res.status(500).json({ error: 'Could not read the applications store.' }); }
+    const counts = { all: all.length, pending: 0, accepted: 0, denied: 0, cancelled: 0 };
+    for (const a of all) { const k = counts[a.status] === undefined ? null : a.status; if (k) counts[k] += 1; }
+
+    let filtered = all;
+    if (status !== 'all') filtered = filtered.filter(a => a.status === status);
+    if (type !== 'all') filtered = filtered.filter(a => (a.type || 'staff') === type);
+    if (search) {
+      filtered = filtered.filter(a => [a.id, a.username, a.userId].some(v => String(v || '').toLowerCase().includes(search)));
+    }
+    filtered = [...filtered].sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+    const total = filtered.length;
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(page, pages);
+    const slice = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+    const questionTotalByType = {};
+    try { const cfg = await store.getGuild(guildId); for (const t of ['staff', 'media']) questionTotalByType[t] = (getApplicationForm(cfg, t)?.questions || []).length; } catch { /* best effort */ }
+    res.json({
+      guildId, counts, total, pages, page: safePage, pageSize,
+      items: slice.map(a => applicationSummary(a, questionTotalByType[a.type] ?? null)),
+    });
+  }));
+
+  router.get('/submissions/:id', asyncHandler(async (req, res) => {
+    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const { guildId } = resolved;
+    let all = [];
+    try { all = await listGuildApplications(guildId); } catch (err) { return res.status(500).json({ error: 'Could not read the applications store.' }); }
+    const app = all.find(a => a.id === req.params.id);
+    if (!app) return res.status(404).json({ error: 'Application not found.' });
+    let questionTotal = null;
+    try { const cfg = await store.getGuild(guildId); questionTotal = (getApplicationForm(cfg, app.type)?.questions || []).length; } catch { /* best effort */ }
+    res.json({ guildId, application: { ...applicationSummary(app, questionTotal), answers: Array.isArray(app.answers) ? app.answers : [] } });
+  }));
+
+  router.post('/panel/delete', asyncHandler(async (req, res) => {
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const { guildId } = resolved;
+    const client = ctx.client;
+    let cfg = null;
+    try { cfg = await store.getGuild(guildId); } catch (err) { console.error('[applications] delete read failed:', err.message); }
+    const messageId = cfg && cfg.applicationPanelMessageId;
+    const channelId = cfg && cfg.applicationPanelChannelId;
+    if (!messageId) return res.status(422).json({ error: 'No posted application panel is recorded for this guild.' });
+    if (!client || typeof client.isReady !== 'function' || !client.isReady()) {
+      // Still clear the stale record so the page stops offering to delete it.
+      const merged = { ...cfg }; delete merged.applicationPanelMessageId; delete merged.applicationPanelPostedAt;
+      await store.setGuild(guildId, merged);
+      return res.json({ ok: true, guildId, cleared: true, note: 'Discord is unavailable — cleared the record without deleting the message.' });
+    }
+    let deleted = false;
+    try {
+      const guild = typeof client.guilds?.fetch === 'function' ? await client.guilds.fetch(guildId).catch(() => null) : null;
+      const channel = guild && channelId && typeof guild.channels?.fetch === 'function' ? await guild.channels.fetch(channelId).catch(() => null) : null;
+      const message = channel && typeof channel.messages?.fetch === 'function' ? await channel.messages.fetch(messageId).catch(() => null) : null;
+      if (message) { await message.delete().catch(() => {}); deleted = true; }
+    } catch (err) { console.error('[applications] delete panel failed:', err.message); }
+    const merged = { ...cfg }; delete merged.applicationPanelMessageId; delete merged.applicationPanelPostedAt;
+    try { await store.setGuild(guildId, merged); } catch (err) { console.error('[applications] clear posted record failed:', err.message); }
+    res.json({ ok: true, guildId, deleted });
   }));
 
   return router;

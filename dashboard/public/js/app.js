@@ -15,24 +15,28 @@ const state = {
 };
 
 const NAV = [
-  { group: 'Home', items: [
-    { id: 'dashboard', label: 'Overview', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5M7 10.5V19h10v-8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+  { group: null, items: [
+    { id: 'dashboard', label: 'Home', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5M7 10.5V19h10v-8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
+    { id: 'analytics', label: 'Analytics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M6.5 16l4-5 3.5 3L19 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="7.5" r="1.15" fill="currentColor"/></svg>' },
   ] },
   { group: 'Tickets', items: [
-    { id: 'analytics', label: 'Analytics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M6.5 16l4-5 3.5 3L19 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="7.5" r="1.15" fill="currentColor"/></svg>' },
+    { id: 'ticket-settings', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 7.2 12 11.4l7.5-4.2M12 11.4V21" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
+    { id: 'panel', label: 'Ticket Panels', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4.5" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="7.5" y="8.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' },
     { id: 'history', label: 'Ticket Management', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.4a2.4 2.4 0 0 0 0 5.2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.4a2.4 2.4 0 0 0 0-5.2V7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 5v14" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.4"/></svg>' },
+    { id: 'staff-tracker', label: 'Staff Tracker', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.4" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>' },
+  ] },
+  { group: 'Applications', items: [
+    { id: 'applications', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 9.5h5M9.5 13h5M9.5 16.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
+    { id: 'app-panels', label: 'Application Panels', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
+    { id: 'submissions', label: 'Submissions', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
   ] },
   { group: 'System', items: [
     { id: 'categories', label: 'Categories', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
-    { id: 'panel', label: 'Ticket Panel', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.6a2.4 2.4 0 0 0 0 4.8V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.6a2.4 2.4 0 0 0 0-4.8V8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>' },
-    { id: 'ticket-settings', label: 'Ticket Settings', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7h9M17.5 7H20M4 12h3M11.5 12H20M4 17h12M20 17h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="15" cy="7" r="1.7" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="12" r="1.7" stroke="currentColor" stroke-width="1.5"/><circle cx="18.5" cy="17" r="1.7" stroke="currentColor" stroke-width="1.5"/></svg>' },
-    { id: 'applications', label: 'Applications', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 9.5h5M9.5 13h5M9.5 16.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
     { id: 'logs', label: 'Activity Logs', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 10h14M5 14h9M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
     { id: 'exports', label: 'Exports', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v12M8 11l4 4 4-4M4 19h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
     { id: 'settings', label: 'Settings', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M12 2.8v2.3M12 18.9v2.3M2.8 12h2.3M18.9 12h2.3M5 5l1.6 1.6M17.4 17.4 19 19M5 19l1.6-1.6M17.4 6.6 19 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
   ] },
 ];
-
 const RANGE_OPTIONS = [
   { id: 'today', label: 'Today' },
   { id: 'yesterday', label: 'Yesterday' },
@@ -44,10 +48,52 @@ const RANGE_OPTIONS = [
   { id: 'custom', label: 'Custom range' },
 ];
 
-const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports']);
+const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports', 'staff-tracker']);
 
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
+
+/* ───────── Mapped settings fields (Discord-backed channel/role/category pickers) ───────── */
+function fillSelect(select, items, currentId, emptyLabel) {
+  const opts = [`<option value="">${escapeHtml(emptyLabel || '— Not set —')}</option>`];
+  let found = false;
+  for (const item of items || []) {
+    if (item.id === currentId) found = true;
+    opts.push(`<option value="${escapeHtml(item.id)}"${item.id === currentId ? ' selected' : ''}>${escapeHtml(item.name)}</option>`);
+  }
+  if (currentId && !found) opts.push(`<option value="${escapeHtml(currentId)}" selected>${escapeHtml(currentId)} (not in list)</option>`);
+  select.innerHTML = opts.join('');
+}
+
+function describeCurrent(items, cur) {
+  const it = (items || []).find(i => i.id === cur);
+  if (it) return `<strong>${escapeHtml(it.name)}</strong> <span class="mono">(${escapeHtml(it.id)})</span>`;
+  return cur ? `<span class="mono">${escapeHtml(cur)}</span>` : 'Not set';
+}
+
+function setMappedField(cfg) {
+  const select = document.getElementById(cfg.selectId);
+  const manual = document.getElementById(cfg.manualId);
+  const hint = cfg.hintId ? document.getElementById(cfg.hintId) : null;
+  const cur = String(cfg.value || '').trim();
+  if (cfg.discord) {
+    if (select) { select.classList.remove('hidden'); fillSelect(select, cfg.items || [], cur, cfg.emptyLabel); }
+    if (manual) manual.classList.add('hidden');
+  } else {
+    if (select) select.classList.add('hidden');
+    if (manual) { manual.classList.remove('hidden'); manual.value = cur; }
+  }
+  if (hint) hint.innerHTML = `Currently: ${describeCurrent(cfg.items || [], cur)}`;
+}
+
+function refreshMappedHint(cfg) {
+  const select = document.getElementById(cfg.selectId);
+  const manual = document.getElementById(cfg.manualId);
+  const hint = cfg.hintId ? document.getElementById(cfg.hintId) : null;
+  if (!hint) return;
+  const cur = cfg.discord && select ? select.value : (manual ? manual.value.trim() : '');
+  hint.innerHTML = `Currently: ${describeCurrent(cfg.items || [], cur)}`;
+}
 
 function toast(message, type) {
   const el = document.createElement('div');
@@ -159,7 +205,7 @@ function rangeQueryString(extra) {
 
 /* ───────── Navigation ───────── */
 function renderNav() {
-  $('#nav').innerHTML = NAV.map(section => `<div class="nav-section"><div class="nav-group">${escapeHtml(section.group)}</div>${
+  $('#nav').innerHTML = NAV.map(section => `<div class="nav-section">${section.group ? `<div class="nav-group">${escapeHtml(section.group)}</div>` : ''}${
     section.items.map(item => `<button class="nav-item" data-nav="${item.id}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${escapeHtml(item.label)}</span></button>`).join('')
   }</div>`).join('');
 }
@@ -207,6 +253,8 @@ function refreshCurrentPage() {
     history: window.renderHistory, categories: window.renderCategories, logs: window.renderLogs,
     exports: window.renderExports, settings: window.renderSettings,
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
+    'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
+    'staff-tracker': window.renderStaffTracker,
   };
   const fn = renderers[state.currentPage];
   if (typeof fn === 'function') {
@@ -312,4 +360,4 @@ function closeTicketModal() { const d = $('#ticketModal'); if (d) { d.hidden = t
 document.addEventListener('DOMContentLoaded', boot);
 
 // Expose helpers for page modules
-window.Orchard = { $, $$, api, apiPut, escapeHtml, fmtNumber, fmtDateTime, fmtDateOnly, fmtTimeAgo, fmtDuration, avatarHtml, statusChip, unavailable, skeletonRows, emptyState, destroyChart, state, rangeQueryString, toast, setRange, syncSegmentedTheme, applyTheme, restartRefreshTimer, closeStaffDrawer, closeTicketModal };
+window.Orchard = { $, $$, api, apiPut, escapeHtml, fmtNumber, fmtDateTime, fmtDateOnly, fmtTimeAgo, fmtDuration, avatarHtml, statusChip, unavailable, skeletonRows, emptyState, destroyChart, state, rangeQueryString, toast, setRange, syncSegmentedTheme, applyTheme, restartRefreshTimer, closeStaffDrawer, closeTicketModal, fillSelect, setMappedField, refreshMappedHint };

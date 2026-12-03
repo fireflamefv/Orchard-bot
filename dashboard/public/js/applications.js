@@ -1,20 +1,22 @@
 'use strict';
-/* Orchard — Applications (Ticket Settings sibling): the old Discord Control Panel’s
- * applications section, on the web. Saves channels/roles/embed text to the shared guild config
- * and can post the picker panel with the connected bot. */
+/* Orchard — Applications: the old Discord Control Panel’s applications section, on the web.
+ * Saves channels/roles/embed text to the shared guild config and can post the picker panel
+ * with the connected bot. Channel/role dropdowns list the cached Discord guild (REST fallback
+ * server-side); when Discord is unavailable, raw IDs can be typed instead. */
 const O8 = () => window.Orchard;
 
 const FIELDS = [
-  { id: 'appPanelChannel', key: 'applicationPanelChannelId', label: 'Application panel channel' },
-  { id: 'appReviewChannel', key: 'applicationReviewChannelId', label: 'Staff review channel' },
-  { id: 'appMediaReviewChannel', key: 'mediaApplicationReviewChannelId', label: 'Media review channel' },
-  { id: 'appStaffRole', key: 'staffRoleId', label: 'Support Staff accepted role' },
-  { id: 'appMediaRole', key: 'mediaApplicationRoleId', label: 'Media accepted role' },
+  { id: 'appPanelChannel', manualId: 'appPanelChannelInput', hintId: 'appPanelChannelCurrent', items: 'textChannels', key: 'applicationPanelChannelId', label: 'Application panel channel' },
+  { id: 'appReviewChannel', manualId: 'appReviewChannelInput', hintId: 'appReviewChannelCurrent', items: 'textChannels', key: 'applicationReviewChannelId', label: 'Staff review channel' },
+  { id: 'appMediaReviewChannel', manualId: 'appMediaReviewChannelInput', hintId: 'appMediaReviewChannelCurrent', items: 'textChannels', key: 'mediaApplicationReviewChannelId', label: 'Media review channel' },
+  { id: 'appStaffRole', manualId: 'appStaffRoleInput', hintId: 'appStaffRoleCurrent', items: 'roles', key: 'staffRoleId', label: 'Support Staff accepted role' },
+  { id: 'appMediaRole', manualId: 'appMediaRoleInput', hintId: 'appMediaRoleCurrent', items: 'roles', key: 'mediaApplicationRoleId', label: 'Media accepted role' },
 ];
 const TEXT_FIELDS = [
-  { id: 'appStaffText', key: 'staffPanelDescription', counter: 'appStaffTextCounter', label: 'Support Staff panel text' },
-  { id: 'appMediaText', key: 'mediaPanelDescription', counter: 'appMediaTextCounter', label: 'Media panel text' },
+  { id: 'appStaffText', key: 'staffPanelDescription', counter: 'appStaffTextCounter' },
+  { id: 'appMediaText', key: 'mediaPanelDescription', counter: 'appMediaTextCounter' },
 ];
+const OFFLINE = () => ({ discord: false, textChannels: [], categories: [], roles: [] });
 
 const state = {
   loaded: false,
@@ -25,12 +27,14 @@ const state = {
   guildId: null,
   options: null,
   config: null,
+  loadTimer: null,
 };
 
 const $ = id => document.getElementById(id);
 const esc = value => O8().escapeHtml(value);
 const SNOWFLAKE_RE = /^\d{5,25}$/;
 const TEXT_MAX = 3500;
+const SLOW_LOAD_MS = 8000;
 
 function markDirty() { state.dirty = true; }
 function markClean() { state.dirty = false; }
@@ -43,39 +47,30 @@ function showAppErrors(list) {
   box.hidden = false;
 }
 
-const usesSelect = (id) => {
-  const select = $(id);
-  return Boolean(state.options && state.options.discord && select && select.offsetParent !== null);
-};
-
-function fieldValue(selectId, manualId) {
-  const select = $(selectId), manual = $(manualId);
-  return (select && usesSelect(selectId)) ? select.value : (manual ? manual.value.trim() : '');
+function itemsFor(field) { return (state.options && state.options[field.items]) || []; }
+function selectVisible(field) {
+  const select = $(field.id);
+  return Boolean(state.options && state.options.discord && itemsFor(field).length && select && select.offsetParent !== null);
 }
 
-function setFieldValue(selectId, manualId, value, discord, items, emptyLabel) {
-  const select = $(selectId), manual = $(manualId);
-  if (!select || !manual) return;
-  if (discord) {
-    select.classList.remove('hidden');
-    manual.classList.add('hidden');
-    fillSelect(select, items || [], value, emptyLabel);
-  } else {
-    select.classList.add('hidden');
-    manual.classList.remove('hidden');
-    manual.value = value || '';
-  }
+function fieldValue(field) {
+  const select = $(field.id), manual = $(field.manualId);
+  return (select && selectVisible(field)) ? select.value : (manual ? manual.value.trim() : '');
 }
 
-function fillSelect(select, items, currentId, emptyLabel) {
-  const opts = [`<option value="">${esc(emptyLabel || '— Not set —')}</option>`];
-  let found = false;
-  for (const item of items) {
-    if (item.id === currentId) found = true;
-    opts.push(`<option value="${esc(item.id)}"${item.id === currentId ? ' selected' : ''}>${esc(item.name)}</option>`);
-  }
-  if (currentId && !found) opts.push(`<option value="${esc(currentId)}" selected>${esc(currentId)} (not in list)</option>`);
-  select.innerHTML = opts.join('');
+function setPill(text, online) {
+  const pill = $('appDiscordStatus');
+  if (!pill) return;
+  pill.textContent = text;
+  pill.classList.toggle('on', Boolean(online));
+}
+
+function describeLists() {
+  const o = state.options || OFFLINE();
+  const parts = [];
+  if (o.textChannels.length) parts.push(`${o.textChannels.length} channel${o.textChannels.length === 1 ? '' : 's'}`);
+  if (o.roles.length) parts.push(`${o.roles.length} role${o.roles.length === 1 ? '' : 's'}`);
+  return parts.join(' · ');
 }
 
 function renderForms(forms) {
@@ -97,18 +92,14 @@ function syncCounter(id, counterId) {
 function populate(config, options) {
   state.config = config;
   state.options = options;
-  const pill = $('appDiscordStatus');
-  if (pill) {
-    pill.textContent = options.discord ? '● Connected to Discord — pick from the lists' : '○ Discord unavailable — enter IDs manually';
-    pill.classList.toggle('on', Boolean(options.discord));
+  const online = Boolean(options.discord);
+  setPill(online ? `● Connected to Discord — ${describeLists()}` : '○ Discord unavailable — enter IDs manually', online);
+  for (const f of FIELDS) {
+    O8().setMappedField({
+      selectId: f.id, manualId: f.manualId, hintId: f.hintId,
+      value: config[f.key] || '', discord: online && itemsFor(f).length > 0, items: itemsFor(f),
+    });
   }
-  const channels = options.textChannels || [];
-  const roles = options.roles || [];
-  setFieldValue('appPanelChannel', 'appPanelChannelInput', config.applicationPanelChannelId, options.discord && channels.length, channels);
-  setFieldValue('appReviewChannel', 'appReviewChannelInput', config.applicationReviewChannelId, options.discord && channels.length, channels);
-  setFieldValue('appMediaReviewChannel', 'appMediaReviewChannelInput', config.mediaApplicationReviewChannelId, options.discord && channels.length, channels);
-  setFieldValue('appStaffRole', 'appStaffRoleInput', config.staffRoleId, options.discord && roles.length, roles);
-  setFieldValue('appMediaRole', 'appMediaRoleInput', config.mediaApplicationRoleId, options.discord && roles.length, roles);
   for (const { id, key, counter } of TEXT_FIELDS) {
     const t = $(id);
     if (t) { t.value = config[key] || ''; syncCounter(id, counter); }
@@ -116,27 +107,25 @@ function populate(config, options) {
   renderForms(config.forms);
 }
 
+function refreshHints() {
+  for (const f of FIELDS) {
+    O8().refreshMappedHint({
+      selectId: f.id, manualId: f.manualId, hintId: f.hintId,
+      discord: Boolean(state.options && state.options.discord) && itemsFor(f).length > 0, items: itemsFor(f),
+    });
+  }
+}
+
 function gather() {
-  return {
-    guildId: state.guildId,
-    applicationPanelChannelId: fieldValue('appPanelChannel', 'appPanelChannelInput'),
-    applicationReviewChannelId: fieldValue('appReviewChannel', 'appReviewChannelInput'),
-    mediaApplicationReviewChannelId: fieldValue('appMediaReviewChannel', 'appMediaReviewChannelInput'),
-    staffRoleId: fieldValue('appStaffRole', 'appStaffRoleInput'),
-    mediaApplicationRoleId: fieldValue('appMediaRole', 'appMediaRoleInput'),
-    staffPanelDescription: ($('appStaffText') || {}).value || '',
-    mediaPanelDescription: ($('appMediaText') || {}).value || '',
-  };
+  const out = { guildId: state.guildId, staffPanelDescription: ($('appStaffText') || {}).value || '', mediaPanelDescription: ($('appMediaText') || {}).value || '' };
+  for (const f of FIELDS) out[f.key] = fieldValue(f);
+  return out;
 }
 
 function clientValidate(cfg) {
   const errors = [];
   const check = (value, label) => { if (value && !SNOWFLAKE_RE.test(value)) errors.push(`${label} must be a Discord ID (5–25 digits), or empty to clear it.`); };
-  check(cfg.applicationPanelChannelId, 'Application panel channel');
-  check(cfg.applicationReviewChannelId, 'Staff review channel');
-  check(cfg.mediaApplicationReviewChannelId, 'Media review channel');
-  check(cfg.staffRoleId, 'Support Staff accepted role');
-  check(cfg.mediaApplicationRoleId, 'Media accepted role');
+  for (const f of FIELDS) check(cfg[f.key], f.label);
   if (cfg.staffPanelDescription.trim().length > TEXT_MAX) errors.push(`Support Staff panel text must be ${TEXT_MAX} characters or fewer.`);
   if (cfg.mediaPanelDescription.trim().length > TEXT_MAX) errors.push(`Media panel text must be ${TEXT_MAX} characters or fewer.`);
   return errors;
@@ -146,19 +135,27 @@ async function loadApplications(force) {
   if (state.loading) return;
   if (state.loaded && state.dirty && !force) return; // never clobber unsaved edits on auto-refresh
   state.loading = true;
+  setPill('Loading saved settings…', false);
+  clearTimeout(state.loadTimer);
+  state.loadTimer = setTimeout(() => {
+    if (state.loading) setPill('Still loading… Discord can be slow — the bot may be busy, or this host cannot reach it.', false);
+  }, SLOW_LOAD_MS);
   try {
     const data = await O8().api('/api/applications');
     state.guildId = data.guildId;
-    state.options = data.options || { discord: false, textChannels: [], categories: [], roles: [] };
+    state.options = data.options || OFFLINE();
     populate(data.config || {}, state.options);
     showAppErrors(null);
     markClean();
     state.loaded = true;
   } catch (err) {
     if (err.status === 401) { window.location.assign('/login?next=' + encodeURIComponent(window.location.pathname)); return; }
-    showAppErrors([`Could not load applications: ${err.message}`]);
+    showAppErrors([`Could not load applications: ${err.message}`, 'You can still edit the IDs manually and save.']);
     O8().toast(err.message, 'error');
+    // Fall back to manual ID entry with whatever we have, so the page stays useful.
+    populate(state.config || {}, OFFLINE());
   } finally {
+    clearTimeout(state.loadTimer);
     state.loading = false;
   }
 }
@@ -191,7 +188,8 @@ async function saveApplications() {
     showAppErrors(null);
     markClean();
     state.dirty = false;
-    populate(body.config || config, state.options || { discord: false, textChannels: [], roles: [] });
+    const forms = (body.config && body.config.forms) || (state.config && state.config.forms);
+    populate({ ...(body.config || config), forms }, state.options && state.options.discord ? state.options : OFFLINE());
     O8().toast('Applications saved — applies immediately.', 'success');
   } catch (err) {
     showAppErrors([err.message]);
@@ -233,6 +231,7 @@ function onInput(event) {
   if (t.matches('input, textarea, select')) markDirty();
   if (t.id === 'appStaffText') syncCounter('appStaffText', 'appStaffTextCounter');
   if (t.id === 'appMediaText') syncCounter('appMediaText', 'appMediaTextCounter');
+  refreshHints();
 }
 
 function onClick(event) {
@@ -241,6 +240,7 @@ function onClick(event) {
   if (t.id === 'appSaveBtn') return saveApplications();
   if (t.id === 'appReloadBtn') {
     if (state.dirty && !window.confirm('Discard unsaved changes and reload from the server?')) return;
+    state.loaded = false;
     return loadApplications(true);
   }
   if (t.id === 'appPostPanelBtn') {
