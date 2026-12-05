@@ -354,6 +354,23 @@ async function seed() {
     assert.equal((await fetch(BASE + '/api/embeds/templates/'+t.id,{method:'DELETE',headers,body:'{}'})).status,200);
   });
 
+  await step('Autoresponder API protects admin access, server scope, validation and concurrent edits', async () => {
+    const crypto = require('node:crypto');
+    const managerLogin=await fetch(BASE+'/api/management-auth/login',{method:'POST',headers:{origin:BASE,'content-type':'application/json'},body:JSON.stringify({username:'ordinary.manager',password:'ordinary-manager-password'})});
+    const manager={cookie:managerLogin.headers.get('set-cookie').split(';')[0]},admin={cookie:managementCookie,origin:BASE,'content-type':'application/json'};
+    assert.equal((await fetch(BASE+'/api/autoresponder')).status,401);assert.equal((await fetch(BASE+'/api/autoresponder',{headers:manager})).status,403);
+    assert.equal((await fetch(BASE+'/api/autoresponder?guildId=other-guild',{headers:admin})).status,403);
+    const get=await fetch(BASE+'/api/autoresponder',{headers:admin});assert.equal(get.status,200);assert.equal(get.headers.get('cache-control'),'no-store');const initial=await get.json();
+    const rule={id:crypto.randomUUID(),enabled:true,trigger:'hello',wildcard:true,type:'text',text:'Welcome {username}',embed:null,reactions:[],ignoredChannels:[],ignoredRoles:[],requiredRoles:[],cooldownSeconds:10};
+    const body={guildId:initial.guildId,revision:initial.revision,config:{enabled:true,ignoredChannels:['800000000000000777'],rules:[rule]}};
+    const put=(h,b=body)=>fetch(BASE+'/api/autoresponder',{method:'PUT',headers:h,body:JSON.stringify(b)});
+    assert.equal((await put({...admin,origin:'https://evil.example'})).status,403);
+    assert.equal((await put(admin,{...body,config:{...body.config,ignoredChannels:['bad']}})).status,422);
+    const saved=await put(admin);assert.equal(saved.status,200);assert.equal((await saved.json()).revision,initial.revision+1);
+    assert.equal((await put(admin)).status,409);
+    const after=await (await fetch(BASE+'/api/autoresponder',{headers:admin})).json();assert.equal(after.config.rules[0].trigger,'hello');assert.equal(after.audit[0].actor.username,'manager.one');
+  });
+
   await step('GET / serves the website', async () => {
     const r = await fetch(`${BASE}/`);
     const body = await r.text();

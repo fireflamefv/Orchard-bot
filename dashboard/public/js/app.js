@@ -40,6 +40,7 @@ const NAV = [
     { id: 'submissions', label: 'Submissions', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
   ] },
   { group: 'System', items: [
+    { id: 'autoresponder', label: 'Autoresponder', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4V5Z" stroke="currentColor" stroke-width="1.6"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="1.6"/></svg>' },
     { id: 'embed-builder', label: 'Embed Builder', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.6"/></svg>' },
     { id: 'categories', label: 'Categories', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     { id: 'logs', label: 'Activity Logs', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 10h14M5 14h9M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
@@ -265,7 +266,7 @@ function refreshCurrentPage() {
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
     'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
     'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles,
-    'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports, 'ticket-heatmap': window.renderTicketHeatmap, 'embed-builder': window.renderEmbedBuilder,
+    'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports, 'ticket-heatmap': window.renderTicketHeatmap, 'embed-builder': window.renderEmbedBuilder, 'autoresponder': window.renderAutoresponder,
   };
   const fn = renderers[state.currentPage];
   if (typeof fn === 'function') {

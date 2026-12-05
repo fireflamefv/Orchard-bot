@@ -354,6 +354,8 @@ client.on(Events.MessageCreate, async message => {
   } catch (error) {
     console.error("Message handling error:", error);
   }
+  // Start independently so a slow Discord response cannot hold up ticket analytics.
+  const response = require("./autoresponder").handle(message).catch(error => { console.error("[autoresponder] failed closed:", error.message); });
   // Analytics (additive): count messages in open ticket channels, record first staff response.
   try {
     if (message.guildId && message.channelId && !message.author?.bot) {
@@ -366,6 +368,7 @@ client.on(Events.MessageCreate, async message => {
   } catch (error) {
     console.error("Ticket analytics message error:", error);
   }
+  await response;
 });
 
 client.on(Events.InteractionCreate, async interaction => {

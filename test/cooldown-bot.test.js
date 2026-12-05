@@ -71,5 +71,10 @@ function interaction({ modal = false, role = false } = {}) {
   await Promise.all([listener(first.obj), listener(second.obj)]);
   assert.equal(channelsCreated, 2, 'concurrent submissions create exactly one further channel');
   assert.ok([first.out.reply?.content, second.out.reply?.content].some(v => /already being created/i.test(v || '')));
-  console.log('Mocked Discord ticket selection, modal, bypass, clear, open-ticket restriction and cooldown checks passed.');
+  const auto=require('../src/autoresponder'), rule={id:require('node:crypto').randomUUID(),enabled:true,trigger:'hello',wildcard:false,type:'text',text:'Hi {username}',embed:null,reactions:[],ignoredChannels:[],ignoredRoles:[],requiredRoles:[],cooldownSeconds:10};
+  await auto.save('guild-test',{enabled:true,ignoredChannels:[],rules:[rule]},0,{id:'11111111-1111-4111-8111-111111111111',username:'admin'});
+  let autoReply; const chan={id:'800000000000000888',permissionsFor:()=>({has:()=>true}),send:async value=>{autoReply=value;}};
+  await client.listeners(discord.Events.MessageCreate)[0]({guildId:'guild-test',channelId:chan.id,content:'hello',author:{id:uid,username:'tester',bot:false},member:{roles:{cache:new Map()}},guild:{name:'Test',members:{me:{}}},channel:chan});
+  assert.equal(autoReply.content,'Hi tester');assert.deepEqual(autoReply.allowedMentions,{parse:[]});
+  console.log('Mocked Discord ticket selection, modal, bypass, clear, open-ticket restriction, cooldown and autoresponder listener checks passed.');
 })().catch(err => { console.error(err); process.exitCode = 1; }).finally(() => { fs.rmSync(dir, { recursive: true, force: true }); });
