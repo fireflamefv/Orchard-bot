@@ -16,7 +16,7 @@ function checkIds(guild, staff) {
   if (typeof guild !== 'string' || !GUILD.test(guild) || guild === 'constructor') throw fail('Invalid server ID.');
   if (typeof staff !== 'string' || !ID.test(staff)) throw fail('Invalid staff ID.');
 }
-function validActor(a) { return a && typeof a.id === 'string' && UUID.test(a.id) && typeof a.username === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,39}$/.test(a.username); }
+function validActor(a) { return a && typeof a.id === 'string' && (UUID.test(a.id) || ID.test(a.id)) && typeof a.username === 'string' && a.username.length > 0 && a.username.length <= 100 && !/[\u0000-\u001f\u007f]/.test(a.username); }
 function validTime(t) { return typeof t === 'string' && Number.isFinite(Date.parse(t)); }
 function validCategory(c) { return typeof c === 'string' && c.length <= 40; }
 function validHistory(h) { return h && typeof h.text === 'string' && h.text.length > 0 && h.text.length <= 2000 && validCategory(h.category) && validTime(h.updatedAt) && validActor(h.updatedBy); }
@@ -56,7 +56,7 @@ function categoryValue(value) {
   if (typeof value !== 'string' || value.trim().length > 40) throw fail('Category must be text of at most 40 characters.');
   return value.trim();
 }
-function actorValue(actor) { return { id: actor.id, username: actor.username }; }
+function actorValue(actor) { const value = { id: actor.id, username: actor.username }; if (!validActor(value)) throw fail('Invalid management identity.', 401); return value; }
 function guildData(doc, guild) { return doc.guilds[guild] || { notes: [], audit: [] }; }
 function list(guild, staff) { checkIds(guild, staff); return guildData(getDocument(), guild).notes.filter(n => n.staffId === staff); }
 function auditList(guild, staff) { checkIds(guild, staff); return guildData(getDocument(), guild).audit.filter(e => e.staffId === staff).slice().reverse(); }

@@ -7,6 +7,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const activity = require('../lib/activity');
 const paths = require('../lib/paths');
 const { ticketSummary, filterTickets } = require('../lib/historyQuery');
@@ -16,7 +17,7 @@ module.exports = function historyRouter() {
   const router = express.Router();
 
   router.get('/', asyncHandler(async (req, res) => {
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
     const filtered = filterTickets(tickets, req.query, () => rangeFromQuery(req))
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     const { page, pageSize, offset } = parsePage(req, { defaultSize: 20, maxSize: 50 });
@@ -27,7 +28,7 @@ module.exports = function historyRouter() {
   router.get('/:id', asyncHandler(async (req, res) => {
     const id = String(req.params.id || '');
     if (!/^\d{5,25}$/.test(id)) return res.status(400).json({ error: 'Invalid ticket ID' });
-    const t = await tsource.getTicketNormalized(id);
+    const t = scope.requestTicket(req, await tsource.getTicketNormalized(id));
     if (!t) return res.status(404).json({ error: 'Ticket not found' });
     const events = [...activity.readActivity()]
       .filter(e => e.ticketId === id)
@@ -42,7 +43,7 @@ module.exports = function historyRouter() {
   router.get('/:id/transcript', asyncHandler(async (req, res) => {
     const id = String(req.params.id || '');
     if (!/^\d{5,25}$/.test(id)) return res.status(400).json({ error: 'Invalid ticket ID' });
-    const t = await tsource.getTicketNormalized(id);
+    const t = scope.requestTicket(req, await tsource.getTicketNormalized(id));
     if (!t || !t.transcript || !t.transcript.generated || !t.transcript.file) {
       return res.status(404).json({ error: 'No transcript is archived for this ticket' });
     }

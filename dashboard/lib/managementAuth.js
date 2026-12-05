@@ -27,6 +27,8 @@ function current(req) {
 function requireManagement(role = 'manager') {
   if (!['manager', 'admin'].includes(role)) throw new Error('Unknown management permission');
   return (req, res, next) => {
+    // Set only by the server-side Discord OAuth verifier, never from request data.
+    if (req.discordRoleAuth === true && req.managementUser && req.managementGuildId) return next();
     try {
       if (req.app.locals.managementHttpsRequired && !req.secure) return res.status(403).json({ error: 'Management access requires HTTPS' });
       const account = current(req);

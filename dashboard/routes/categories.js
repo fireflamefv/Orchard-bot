@@ -2,6 +2,7 @@
 /** routes/categories.js — GET /api/categories?range=&from=&to= (per-category statistics). */
 const express = require('express');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const store = require('../../src/store');
 const { asyncHandler, rangeFromQuery } = require('../lib/http');
@@ -11,7 +12,7 @@ module.exports = function categoriesRouter() {
 
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
     const cats = stats.categoryBreakdown(tickets, range);
     const popular = stats.mostPopular(cats);
 
@@ -20,7 +21,8 @@ module.exports = function categoriesRouter() {
     let configured = null;
     try {
       const data = await store.readData();
-      const guilds = data && data.guilds ? data.guilds : {};
+      const allGuilds = data && data.guilds ? data.guilds : {};
+      const guilds = req.managementGuildId ? scope.configsFor(allGuilds, req.managementGuildId) : allGuilds;
       configured = Object.entries(guilds).map(([guildId, g]) => ({
         guildId,
         channels: {

@@ -37,9 +37,9 @@ function applicationSummary(app, questionTotal) {
   };
 }
 
-async function listGuildApplications(guildId) {
+async function listGuildApplications(guildId, strict = false) {
   const data = await store.readData();
-  return Object.values(data.applications || {}).filter(a => a && (!a.guildId || a.guildId === guildId));
+  return Object.values(data.applications || {}).filter(a => a && (a.guildId === guildId || (!strict && !a.guildId)));
 }
 
 function parsePositiveInt(value, fallback) {
@@ -219,7 +219,7 @@ module.exports = function applicationsRouter(ctx = {}) {
     const pageSize = Math.min(50, parsePositiveInt(req.query.pageSize, 12));
 
     let all = [];
-    try { all = await listGuildApplications(guildId); } catch (err) { console.error('[applications] submissions read failed:', err.message); return res.status(500).json({ error: 'Could not read the applications store.' }); }
+    try { all = await listGuildApplications(guildId, Boolean(req.managementGuildId)); } catch (err) { console.error('[applications] submissions read failed:', err.message); return res.status(500).json({ error: 'Could not read the applications store.' }); }
     const counts = { all: all.length, pending: 0, accepted: 0, denied: 0, cancelled: 0 };
     for (const a of all) { const k = counts[a.status] === undefined ? null : a.status; if (k) counts[k] += 1; }
 
@@ -247,7 +247,7 @@ module.exports = function applicationsRouter(ctx = {}) {
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     let all = [];
-    try { all = await listGuildApplications(guildId); } catch (err) { return res.status(500).json({ error: 'Could not read the applications store.' }); }
+    try { all = await listGuildApplications(guildId, Boolean(req.managementGuildId)); } catch (err) { return res.status(500).json({ error: 'Could not read the applications store.' }); }
     const app = all.find(a => a.id === req.params.id);
     if (!app) return res.status(404).json({ error: 'Application not found.' });
     let questionTotal = null;

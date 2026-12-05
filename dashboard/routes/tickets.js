@@ -2,6 +2,7 @@
 /** routes/tickets.js — GET /api/tickets/stats?range=&from=&to= */
 const express = require('express');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const settings = require('../lib/settings');
 const { asyncHandler, rangeFromQuery } = require('../lib/http');
@@ -12,7 +13,7 @@ module.exports = function ticketsRouter() {
   router.get('/stats', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);
     const timezone = settings.getSettingsSync().timezone;
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
 
     const createdInR = tickets.filter(t => stats.createdInRange(t, range.fromMs, range.toMs));
     const closedInR = tickets.filter(t => stats.closedInRange(t, range.fromMs, range.toMs));

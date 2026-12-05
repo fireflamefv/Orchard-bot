@@ -10,7 +10,7 @@ module.exports = function settingsRouter() {
   const router = express.Router();
 
   router.get('/', asyncHandler(async (req, res) => {
-    const counts = await storageCounts();
+    const counts = await storageCounts(req.managementGuildId);
     const info = getDashboardInfo();
     info.storage = { ...info.storage, ...counts };
     res.json({ settings: settings.getSettingsSync(), info });

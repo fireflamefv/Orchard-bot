@@ -26,6 +26,7 @@
 <script src="js/staffTracker.js" defer></script>
 <script src="js/settings.js" defer></script>
 <script src="js/managementAuth.js" defer></script>
+<script src="js/managementRoles.js" defer></script>
 <script src="js/cooldowns.js" defer></script>
 <script src="js/staffProfiles.js" defer></script>
 <script src="js/performance.js" defer></script>
@@ -675,6 +676,10 @@
             </form>
             <button class="btn" type="button" id="managementLogout" hidden>Sign out of management</button>
           </div>
+        </div>
+        <div class="card" id="managementRolesCard" hidden>
+          <div class="card-head"><h2>Management Roles</h2></div>
+          <div class="form-body"><p id="managementRolesDeveloper" class="field-hint"></p><div class="field"><label for="managementRolesSelect">Management Roles</label><select id="managementRolesSelect" multiple size="8"></select><p class="field-hint">Choose multiple roles. The Developer Role is managed separately with /setupdevrole.</p></div><p id="managementRolesStatus" class="field-hint" aria-live="polite"></p><button type="button" class="btn btn-primary" id="managementRolesSave">Save Management Roles</button></div>
         </div>
         <div class="card">
           <div class="card-head"><h2>System information</h2></div>

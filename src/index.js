@@ -448,12 +448,10 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.isButton() && interaction.customId === "ticket:cancel-close") {
       const config = await getGuild(interaction.guildId);
-      const ticket = await getTicket(interaction.channelId);
-      if (!ticket) return interaction.update({ content: "This ticket could not be found.", components: [] });
-      ticket.status = "open";
-      ticket.closeRequest = null;
-      delete ticket.closedAt;
-      await saveTicket(ticket);
+      const ticket = await requireTicket(interaction, config, true);
+      if (!ticket) return;
+      // Cancelling the confirmation must not mutate ticket state or undo a close
+      // request; the confirmation has not closed the ticket in the first place.
       return interaction.update({ content: "Ticket left open.", components: [] });
     }
     if (interaction.isButton() && interaction.customId === "ticket:confirm-close") {
