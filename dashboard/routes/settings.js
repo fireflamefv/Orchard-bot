@@ -11,9 +11,9 @@ module.exports = function settingsRouter() {
 
   router.get('/', asyncHandler(async (req, res) => {
     const counts = await storageCounts(req.managementGuildId);
-    const info = getDashboardInfo();
+    const info = getDashboardInfo(req.managementGuildId);
     info.storage = { ...info.storage, ...counts };
-    res.json({ settings: settings.getSettingsSync(), info });
+    res.json({ settings: settings.getSettingsSync(req.managementGuildId), info });
   }));
 
   router.put('/', asyncHandler(async (req, res) => {
@@ -24,7 +24,7 @@ module.exports = function settingsRouter() {
     const unknown = Object.keys(req.body).filter(k => !allowed.includes(k));
     if (unknown.length) return res.status(400).json({ error: `Unknown setting(s): ${unknown.join(', ')}` });
     try {
-      const value = await settings.saveSettings(req.body);
+      const value = await settings.saveSettings(req.body, req.managementGuildId);
       return res.json({ settings: value });
     } catch (err) {
       return res.status(err.statusCode || 400).json({ error: err.message });

@@ -33,14 +33,14 @@ module.exports = function cooldownRouter(ctx = {}) {
     const validTypes = new Set(panel.types.map(t => t.id));
     if (Object.keys(checked.value.categorySeconds).some(type => !validTypes.has(type))) return res.status(422).json({ error: 'A cooldown refers to an unknown ticket type.' });
     const config = await cooldowns.saveConfig(id, checked.value);
-    await logActivity('ticket_cooldowns_updated', { actorId: req.managementUser.id, actorName: req.managementUser.username, details: `Guild ${id}: ticket cooldown settings updated`, dedupe: false });
+    await logActivity('ticket_cooldowns_updated', { guildId: id, actorId: req.managementUser.id, actorName: req.managementUser.username, details: `Guild ${id}: ticket cooldown settings updated`, dedupe: false });
     res.json({ ok: true, config });
   }));
   router.post('/clear', asyncHandler(async (req, res) => {
     const id = guild(req, res); if (!id) return;
     const userId = req.body && req.body.userId;
     await cooldowns.clearMember(id, userId);
-    await logActivity('ticket_cooldown_cleared', { actorId: req.managementUser.id, actorName: req.managementUser.username, targetId: userId, details: `Guild ${id}: member ticket cooldown cleared`, dedupe: false });
+    await logActivity('ticket_cooldown_cleared', { guildId: id, actorId: req.managementUser.id, actorName: req.managementUser.username, targetId: userId, details: `Guild ${id}: member ticket cooldown cleared`, dedupe: false });
     res.json({ ok: true });
   }));
   return router;

@@ -17,9 +17,9 @@ function store() {
   return getStore(paths.settingsFile(), DEFAULTS());
 }
 
-function getSettingsSync() {
-  const data = store().readSync();
+function normalize(data) {
   const d = DEFAULTS();
+  data = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
   return {
     version: 1,
     theme: data.theme === 'light' ? 'light' : 'dark',
@@ -29,9 +29,18 @@ function getSettingsSync() {
   };
 }
 
-function validateSettings(input) {
+function checkGuildId(guildId) {
+  if (guildId != null && (typeof guildId !== 'string' || !/^\d{5,25}$/.test(guildId))) throw new Error('Invalid authorized server');
+}
+function getSettingsSync(guildId) {
+  checkGuildId(guildId);
+  const data = store().readSync();
+  return normalize(guildId ? data.guilds?.[guildId] : data);
+}
+
+function validateSettings(input, existing = getSettingsSync()) {
   const errors = [];
-  const out = { ...getSettingsSync() };
+  const out = { ...existing };
   if (input.theme !== undefined) {
     if (input.theme === 'dark' || input.theme === 'light') out.theme = input.theme;
     else errors.push('theme must be "dark" or "light"');
@@ -52,10 +61,19 @@ function validateSettings(input) {
   return { ok: errors.length === 0, errors, value: out };
 }
 
-async function saveSettings(input) {
-  const { ok, errors, value } = validateSettings(input);
-  if (!ok) { const err = new Error(errors.join('; ')); err.statusCode = 400; throw err; }
-  await store().update(() => value);
+async function saveSettings(input, guildId) {
+  checkGuildId(guildId);
+  let value;
+  await store().update(doc => {
+    const existing = normalize(guildId ? doc.guilds?.[guildId] : doc);
+    const result = validateSettings(input, existing);
+    if (!result.ok) { const err = new Error(result.errors.join('; ')); err.statusCode = 400; throw err; }
+    value = result.value;
+    if (!guildId) return { ...doc, ...value };
+    if (!doc.guilds || typeof doc.guilds !== 'object' || Array.isArray(doc.guilds)) doc.guilds = {};
+    doc.guilds[guildId] = value;
+    return doc;
+  });
   return value;
 }
 
