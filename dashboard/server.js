@@ -161,7 +161,8 @@ async function startDashboard({ client, port }) {
   const publicDir = path.join(__dirname, 'public');
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', false);
+  // Only a loopback reverse proxy can supply HTTPS metadata for management login.
+  app.set('trust proxy', process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY === 'true' ? 'loopback' : false);
   app.use(securityHeaders);
   app.use(express.json({ limit: '32kb' }));
 
@@ -189,6 +190,9 @@ async function startDashboard({ client, port }) {
     app.use(gate);
   }
 
+  const managementHttpsRequired = publicMode || process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY === 'true';
+  app.locals.managementHttpsRequired = managementHttpsRequired;
+  app.use('/api/management-auth', require('./lib/managementAuth').router({ publicMode: managementHttpsRequired }));
   app.use('/api/dashboard', require('./routes/dashboard')(ctx));
   app.use('/api/tickets', require('./routes/tickets')(ctx));
   app.use('/api/staff', require('./routes/staff')(ctx));
@@ -246,6 +250,7 @@ async function startDashboard({ client, port }) {
 
 /** Gracefully close the HTTP server (called on SIGINT/SIGTERM). */
 async function stopDashboard() {
+  require('./lib/managementAuth').clearSessions();
   if (!httpServer) return;
   const server = httpServer;
   httpServer = null;

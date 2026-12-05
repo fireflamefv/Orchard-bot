@@ -102,3 +102,23 @@ Runs an integration suite (mocked Discord client, throwaway data directory, real
 - Bot messages never count as staff responses; first response time is measured from the ticket owner's message to the first staff member's message (staff = Manage Channels permission or configured staff/high-staff roles).
 - Averages without recorded samples display `N/A`, not zero. This bot does not delete tickets when their channels are deleted (it has no delete flow), so "deleted tickets" is reported as `N/A — not tracked` rather than a fabricated number.
 - Live-Discord verification (Message Content Intent, panel flows) still requires running the bot in your server.
+
+### Individual management sign-in (Phase 1 foundation)
+
+Management accounts are distinct from the optional shared dashboard access token. A trusted operator on the bot host provisions accounts; passwords are hashed with scrypt and are never passed as command-line arguments. On a Unix-like host, create or reset an account using a no-echo prompt:
+
+```sh
+read -r -s -p 'Management password: ' ORCHARD_MANAGEMENT_PASSWORD; echo
+printf '%s\n' "$ORCHARD_MANAGEMENT_PASSWORD" | node scripts/management-account.js set alice admin
+unset ORCHARD_MANAGEMENT_PASSWORD
+```
+
+Use a unique password of at least 16 characters; replace `alice` with the individual username and use `admin` or `manager`. Run `node scripts/management-account.js list` to list account names and status, and `node scripts/management-account.js disable alice` to revoke an account. Setting an existing username resets its password and role and re-enables it. Account changes invalidate that account's existing sessions. The command reads `.env` and respects `ORCHARD_DATA_DIR`. Provisioning changes are logged with the host operator name, not the password; this is not proof of a Discord identity.
+
+Sign in under **Settings → Management sign-in**. Sessions use random HttpOnly, SameSite=Strict cookies, expire after eight hours, and are invalidated by restart, password/role changes or account disablement. Only the host operator can provision accounts; `admin` and `manager` are dashboard roles, not Discord roles. Future management endpoints must apply `requireManagement()` or `requireManagement('admin')` on the server. No private notes or embed-sending features are present in this phase.
+
+Existing dashboard pages and APIs keep their previous local/shared-token access behavior. **Individual management sign-in does not make those existing pages private** and does not replace the existing shared token in public mode. Limit access to the dashboard accordingly.
+
+For a publicly bound dashboard, individual login and management endpoints require HTTPS. The app does not terminate TLS. Place it behind a trusted **loopback** HTTPS reverse proxy, restrict direct access to the backend, and set `MANAGEMENT_TRUST_LOOPBACK_PROXY=true`; the proxy must overwrite (not trust client-supplied) `X-Forwarded-Proto` with `https` and forward the correct `Host`. This option also requires HTTPS for individual sign-in when the dashboard itself binds to loopback. Without a trusted proxy, public HTTP management login is refused. The existing shared-token login remains a separate, older access mechanism; protect it with HTTPS as well.
+
+Account hashes are held in `data/management-accounts.json` (and a `.bak` on changes), with file permissions restricted to the host account where supported. Protect the data directory and backups. Damaged account storage fails closed rather than automatically restoring an older backup that might re-enable a revoked account. An operator must inspect and restore data deliberately. If a provisioning command is interrupted and leaves `management-accounts.json.lock`, confirm no other provisioning command is running before removing the lock. Sessions are intentionally not stored on disk. No new dependency is required.

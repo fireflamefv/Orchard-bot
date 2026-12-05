@@ -34,9 +34,9 @@ async function step(name, fn) {
 
 // Raw HTTP GET with a fresh socket (bypasses undici keep-alive pooling, which holds dead
 // connections after stopDashboard() and breaks fetch() across a dashboard restart).
-function rawGet(pathName) {
+function rawGet(pathName, headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.get({ host: '127.0.0.1', port: PORT, path: pathName, agent: false }, res => {
+    const req = http.get({ host: '127.0.0.1', port: PORT, path: pathName, agent: false, headers }, res => {
       const chunks = [];
       res.on('data', c => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
@@ -108,6 +108,58 @@ async function seed() {
   ok('dashboard listening on 127.0.0.1');
 
   console.log('\nRunning checks…');
+
+  let managementCookie;
+  await step('Management accounts: hashing, authorization, CSRF and revocation', async () => {
+    const accounts = require('../dashboard/lib/managementAccounts');
+    const secret = 'test-password-long-and-unique';
+    await accounts.putAccount('manager.one', secret, 'manager');
+    const raw = fs.readFileSync(path.join(tmpDir, 'management-accounts.json'), 'utf8');
+    assert.ok(!raw.includes(secret), 'plaintext must not be stored');
+    assert.equal(fs.statSync(path.join(tmpDir, 'management-accounts.json')).mode & 0o077, 0);
+    assert.equal((await fetch(BASE + '/api/management-auth/session')).status, 401);
+    const login = async (origin, password) => fetch(BASE + '/api/management-auth/login', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'manager.one', password }) });
+    assert.equal((await login('https://evil.example', secret)).status, 403);
+    assert.equal((await login(BASE, 'incorrect-password')).status, 401);
+    const good = await login(BASE, secret);
+    assert.equal(good.status, 200);
+    const setCookie = good.headers.get('set-cookie');
+    assert.match(setCookie, /HttpOnly/i); assert.match(setCookie, /SameSite=Strict/i);
+    managementCookie = setCookie.split(';')[0];
+    const get = p => fetch(BASE + p, { headers: { cookie: managementCookie } });
+    assert.equal((await get('/api/management-auth/session')).status, 200);
+    assert.equal((await get('/api/management-auth/admin-check')).status, 403);
+    assert.equal((await fetch(BASE + '/api/management-auth/logout', { method: 'POST', headers: { cookie: managementCookie, origin: 'https://evil.example' } })).status, 403);
+    await accounts.putAccount('manager.one', secret, 'admin');
+    assert.equal((await get('/api/management-auth/session')).status, 401, 'role/password change invalidates session');
+    const admin = await login(BASE, secret);
+    managementCookie = admin.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(BASE + '/api/management-auth/admin-check', { headers: { cookie: managementCookie } })).status, 200);
+    accounts.disableAccount('manager.one');
+    assert.equal((await fetch(BASE + '/api/management-auth/session', { headers: { cookie: managementCookie } })).status, 401);
+    await accounts.putAccount('manager.one', secret, 'admin');
+    const file = path.join(tmpDir, 'management-accounts.json');
+    const saved = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(file, '{broken');
+    assert.equal((await login(BASE, secret)).status, 503, 'corruption must fail closed, not silently restore stale accounts');
+    fs.writeFileSync(file, saved);
+    const relogin = await login(BASE, secret);
+    managementCookie = relogin.headers.get('set-cookie').split(';')[0];
+  });
+
+  await step('Host provisioning CLI creates, lists and disables accounts with an audit event', async () => {
+    const { execFileSync } = require('node:child_process');
+    const cli = path.resolve(__dirname, '../scripts/management-account.js');
+    const options = { env: { ...process.env, ORCHARD_DATA_DIR: tmpDir }, encoding: 'utf8' };
+    execFileSync(process.execPath, [cli, 'set', 'cli.manager', 'manager'], { ...options, input: 'another-unique-test-password\n' });
+    assert.match(execFileSync(process.execPath, [cli, 'list'], options), /cli\.manager\s+manager\s+enabled/);
+    execFileSync(process.execPath, [cli, 'disable', 'cli.manager'], options);
+    assert.match(execFileSync(process.execPath, [cli, 'list'], options), /cli\.manager\s+manager\s+disabled/);
+    const events = require('../dashboard/lib/activity').readActivity();
+    assert.ok(events.some(e => e.type === 'management_account_updated' && e.targetName === 'cli.manager' && e.actorName));
+    assert.ok(events.some(e => e.type === 'management_account_disabled' && e.targetName === 'cli.manager' && e.actorName));
+    assert.ok(!JSON.stringify(events).includes('another-unique-test-password'));
+  });
 
   await step('GET / serves the website', async () => {
     const r = await fetch(`${BASE}/`);
@@ -251,10 +303,12 @@ async function seed() {
     assert.equal(body.items[0].action, 'Ticket closed');
   });
 
-  await step('GET /api/activity/types lists 17 event types', async () => {
+  await step('GET /api/activity/types lists existing and management event types', async () => {
     const { status, body } = await getJson('/api/activity/types');
     assert.equal(status, 200);
-    assert.equal(body.types.length, 17);
+    assert.ok(body.types.some(t => t.type === 'ticket_closed'));
+    assert.ok(body.types.some(t => t.type === 'management_account_updated'));
+    assert.ok(body.types.some(t => t.type === 'management_account_disabled'));
   });
 
   await step('GET /api/categories returns per-category stats + configured table', async () => {
@@ -524,6 +578,8 @@ async function seed() {
     await stopDashboard();
     const restart = await startDashboard({ client: fakeClient(), port: PORT });
     assert.equal(restart.started, true);
+    assert.equal((await rawGet('/api/management-auth/session', { cookie: managementCookie })).status, 401, 'sessions expire across restart');
+    assert.ok(require('../dashboard/lib/managementAccounts').readAccounts().some(a => a.username === 'manager.one'), 'accounts survive restart');
     const dash = await rawGet('/api/dashboard?range=all');
     const body = JSON.parse(dash.body.toString('utf8'));
     assert.equal(dash.status, 200);
@@ -549,6 +605,7 @@ async function seed() {
     assert.match(refused.error || '', /token/i);
   });
   process.env.DASHBOARD_ACCESS_TOKEN = 'integration-test-token-0123456789abcdef';
+  process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY = 'true';
   const pub = await startPub({ client: fakeClient(), port: 3739 });
   assert.equal(pub.started, true, 'public mode with strong token starts');
   const PUB = 'http://127.0.0.1:3739';
@@ -583,6 +640,31 @@ async function seed() {
     const dash = JSON.parse(api.body.toString('utf8'));
     assert.equal(dash.dashboard.authProtected, true);
   });
+  await step('Public management login refuses insecure HTTP even with the shared token', async () => {
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef' });
+    const cookie = auth.headers.get('set-cookie').split(';')[0];
+    const result = await rawPub('/api/management-auth/login', { method: 'POST', headers: { cookie, origin: PUB, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'manager.one', password: 'test-password-long-and-unique' }) });
+    assert.equal(result.status, 403);
+  });
+  await step('Trusted loopback HTTPS proxy permits a separate secure management session', async () => {
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef' });
+    const shared = auth.headers.get('set-cookie').split(';')[0];
+    const headers = { cookie: shared, origin: 'https://127.0.0.1:3739', 'x-forwarded-proto': 'https', 'Content-Type': 'application/json' };
+    const logged = await rawPub('/api/management-auth/login', { method: 'POST', headers, body: JSON.stringify({ username: 'manager.one', password: 'test-password-long-and-unique' }) });
+    assert.equal(logged.status, 200); assert.match(logged.headers.get('set-cookie'), /Secure/i);
+    const individual = logged.headers.get('set-cookie').split(';')[0];
+    const status = await rawPub('/api/management-auth/session', { headers: { cookie: shared + '; ' + individual, 'x-forwarded-proto': 'https' } });
+    assert.equal(status.status, 200);
+    const noHttps = await rawPub('/api/management-auth/session', { headers: { cookie: shared + '; ' + individual } });
+    assert.equal(noHttps.status, 403);
+  });
+  await step('Management login rate limits repeated failures', async () => {
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef' });
+    const cookie = auth.headers.get('set-cookie').split(';')[0];
+    let last;
+    for (let i = 0; i < 10; i++) last = await rawPub('/api/management-auth/login', { method: 'POST', headers: { cookie, origin: 'https://127.0.0.1:3739', 'x-forwarded-proto': 'https', 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'manager.one', password: 'wrong' }) });
+    assert.equal(last.status, 429);
+  });
   await step('Public mode: open redirect is blocked and logout clears the session', async () => {
     const evil = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef&next=https://evil.example.com/' });
     assert.equal(evil.headers.get('location'), '/');
@@ -590,6 +672,7 @@ async function seed() {
     assert.match((out.headers.getSetCookie ? out.headers.getSetCookie() : [out.headers.get('set-cookie')])[0], /Max-Age=0/);
   });
   await stopPub();
+  delete process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY;
   delete process.env.DASHBOARD_BIND;
   delete process.env.DASHBOARD_ACCESS_TOKEN;
   console.log('Public mode checks done.');

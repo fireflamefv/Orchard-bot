@@ -32,6 +32,7 @@ const KNOWN_TYPES = new Set([
   'ticket_transcript_generated', 'ticket_transcript_failed',
   'ticket_panel_created', 'ticket_settings_changed', 'faq_settings_changed',
   'application_panel_created', 'applications_settings_changed',
+  'management_account_updated', 'management_account_disabled',
 ]);
 
 const ACTION_LABELS = {
@@ -52,6 +53,8 @@ const ACTION_LABELS = {
   faq_settings_changed: 'FAQ settings changed',
   application_panel_created: 'Application panel created',
   applications_settings_changed: 'Application settings changed',
+  management_account_updated: 'Management account created or updated',
+  management_account_disabled: 'Management account disabled',
 };
 
 function prettyType(type) { return ACTION_LABELS[type] || type; }

@@ -25,6 +25,7 @@
 <script src="js/submissions.js" defer></script>
 <script src="js/staffTracker.js" defer></script>
 <script src="js/settings.js" defer></script>
+<script src="js/managementAuth.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -535,6 +536,19 @@
             <div class="field"><label for="setDefaultRange">Default date filter</label><select id="setDefaultRange"></select></div>
             <div class="field"><label for="setTimezone">Timezone</label><input type="text" id="setTimezone" placeholder="e.g. Pacific/Auckland" autocomplete="off" spellcheck="false"><p class="field-hint">Any valid IANA timezone, e.g. <code>Pacific/Auckland</code>, <code>Europe/London</code>, <code>UTC</code>.</p></div>
             <button class="btn btn-primary" id="saveSettingsBtn">Save settings</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Management sign-in</h2></div>
+          <div class="form-body">
+            <p class="field-hint">Individual credentials are separate from the shared dashboard token. Existing pages retain their current access settings.</p>
+            <p id="managementStatus" aria-live="polite">Checking sign-in…</p>
+            <form id="managementLoginForm">
+              <div class="field"><label for="managementUsername">Username</label><input id="managementUsername" autocomplete="username" maxlength="40" required></div>
+              <div class="field"><label for="managementPassword">Password</label><input id="managementPassword" type="password" autocomplete="current-password" required></div>
+              <button class="btn btn-primary" type="submit">Sign in</button>
+            </form>
+            <button class="btn" type="button" id="managementLogout" hidden>Sign out of management</button>
           </div>
         </div>
         <div class="card">
