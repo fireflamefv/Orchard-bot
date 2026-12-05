@@ -161,6 +161,60 @@ async function seed() {
     assert.ok(!JSON.stringify(events).includes('another-unique-test-password'));
   });
 
+  await step('Cooldown calculation uses real openings, guild scope, both rules and bypass roles', async () => {
+    const c = require('../src/cooldowns');
+    const now = Date.now(), userId = '800000000000000001';
+    const config = { enabled: true, globalSeconds: 60, categorySeconds: { support: 300, billing: 0 }, bypassRoleIds: ['800000000000000777'] };
+    const record = { config, cleared: {} };
+    const tickets = [{ guildId: 'guild-test', ownerId: userId, type: 'support', createdAt: new Date(now - 120000).toISOString() }, { guildId: 'other-guild', ownerId: userId, type: 'support', createdAt: new Date(now).toISOString() }];
+    assert.equal(c.calculate(record, tickets, 'guild-test', userId, 'support', now).remainingMs, 180000);
+    assert.equal(c.calculate(record, tickets, 'guild-test', userId, 'billing', now), null);
+    const recent = [...tickets, { guildId: 'guild-test', ownerId: userId, type: 'billing', createdAt: new Date(now - 30000).toISOString() }];
+    assert.equal(c.calculate(record, recent, 'guild-test', userId, 'billing', now).remainingMs, 30000, 'global rule follows any ticket');
+    assert.equal(c.calculate({ config: { ...config, enabled: false }, cleared: {} }, recent, 'guild-test', userId, 'support', now), null);
+    assert.match(c.message(c.calculate(record, tickets, 'guild-test', userId, 'support', now)), /3 minutes/);
+    assert.equal(c.calculate({ config, cleared: { [userId]: now } }, tickets, 'guild-test', userId, 'support', now), null);
+    await c.saveConfig('guild-test', config);
+    const bypass = await c.check('guild-test', userId, 'support', { roles: ['800000000000000777'] });
+    assert.equal(bypass, null);
+    assert.equal(c.validateConfig({ ...config, globalSeconds: -1 }).errors.length > 0, true);
+  });
+
+  await step('Cooldown dashboard API requires administrator and validates, saves, lists and clears', async () => {
+    const headers = { cookie: managementCookie, origin: BASE, 'content-type': 'application/json' };
+    assert.equal((await fetch(BASE + '/api/cooldowns')).status, 401);
+    await require('../dashboard/lib/managementAccounts').putAccount('ordinary.manager', 'ordinary-manager-password', 'manager');
+    const managerLogin = await fetch(BASE + '/api/management-auth/login', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ordinary.manager', password: 'ordinary-manager-password' }) });
+    const managerCookie = managerLogin.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(BASE + '/api/cooldowns', { headers: { cookie: managerCookie } })).status, 403);
+    const badOrigin = await fetch(BASE + '/api/cooldowns', { method: 'PUT', headers: { ...headers, origin: 'https://evil.example' }, body: '{}' });
+    assert.equal(badOrigin.status, 403);
+    const config = { enabled: true, globalSeconds: 14400, categorySeconds: { support: 18000 }, bypassRoleIds: ['800000000000000777'] };
+    const save = async cfg => fetch(BASE + '/api/cooldowns', { method: 'PUT', headers, body: JSON.stringify({ config: cfg }) });
+    assert.equal((await save({ ...config, globalSeconds: -1 })).status, 422);
+    assert.equal((await save({ ...config, categorySeconds: { nonexistent: 30 } })).status, 422);
+    assert.equal((await save(config)).status, 200);
+    const view = await fetch(BASE + '/api/cooldowns', { headers });
+    assert.equal(view.status, 200); const data = await view.json();
+    assert.equal(data.guildId, 'guild-test'); assert.equal(data.config.globalSeconds, 14400);
+    assert.ok(data.active.some(row => row.userId === '800000000000000001'));
+    const clear = await fetch(BASE + '/api/cooldowns/clear', { method: 'POST', headers, body: JSON.stringify({ userId: '800000000000000001' }) });
+    assert.equal(clear.status, 200);
+    const after = await (await fetch(BASE + '/api/cooldowns', { headers })).json();
+    assert.ok(!after.active.some(row => row.userId === '800000000000000001'));
+    const cooldownFile = path.join(tmpDir, 'ticket-cooldowns.json');
+    const intact = fs.readFileSync(cooldownFile, 'utf8');
+    fs.writeFileSync(cooldownFile, '{bad');
+    assert.throws(() => require('../src/cooldowns').getRecord('guild-test'), /unreadable or invalid/);
+    fs.writeFileSync(cooldownFile, intact);
+    const wrongGuild = await fetch(BASE + '/api/cooldowns?guildId=other-guild', { headers }); assert.equal(wrongGuild.status, 403);
+    const events = require('../dashboard/lib/activity').readActivity();
+    assert.ok(events.some(e => e.type === 'ticket_cooldown_cleared' && e.actorName === 'manager.one'));
+    await save(config);
+    await save(config);
+    assert.ok(require('../dashboard/lib/activity').readActivity().filter(e => e.type === 'ticket_cooldowns_updated' && e.actorName === 'manager.one').length >= 3, 'repeated administrative actions are not deduplicated');
+  });
+
   await step('GET / serves the website', async () => {
     const r = await fetch(`${BASE}/`);
     const body = await r.text();
@@ -580,6 +634,11 @@ async function seed() {
     assert.equal(restart.started, true);
     assert.equal((await rawGet('/api/management-auth/session', { cookie: managementCookie })).status, 401, 'sessions expire across restart');
     assert.ok(require('../dashboard/lib/managementAccounts').readAccounts().some(a => a.username === 'manager.one'), 'accounts survive restart');
+    const savedCooldown = require('../src/cooldowns').getRecord('guild-test');
+    assert.equal(savedCooldown.config.globalSeconds, 14400);
+    assert.ok(savedCooldown.cleared['800000000000000001'], 'manual clear survives restart');
+    const child = require('node:child_process').execFileSync(process.execPath, ['-e', "const c=require('./src/cooldowns').getRecord('guild-test'); if(c.config.globalSeconds!==14400 || !c.cleared['800000000000000001']) process.exit(3)"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: tmpDir } });
+    assert.ok(child, 'a fresh process reads persisted cooldown state');
     const dash = await rawGet('/api/dashboard?range=all');
     const body = JSON.parse(dash.body.toString('utf8'));
     assert.equal(dash.status, 200);

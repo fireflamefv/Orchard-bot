@@ -26,6 +26,7 @@
 <script src="js/staffTracker.js" defer></script>
 <script src="js/settings.js" defer></script>
 <script src="js/managementAuth.js" defer></script>
+<script src="js/cooldowns.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -390,6 +391,25 @@
         </div>
       </div>
       <div class="panel-errors" id="tsErrors" hidden><strong>Fix these before saving:</strong><ul id="tsErrorList"></ul></div>
+    </section>
+
+    <section class="page" id="page-cooldowns" hidden>
+      <div class="ts-note"><span><strong>Administrator sign-in required.</strong> Sign in under Settings → Management sign-in. Cooldowns start when a ticket is opened, and do not replace the one-open-ticket rule.</span></div>
+      <div class="card"><div class="card-head"><h2>Ticket cooldowns</h2></div><div class="form-body">
+        <div class="field"><label for="cdGuild">Server ID (optional for one server)</label><input id="cdGuild" class="mono" placeholder="Server ID"><button type="button" class="btn btn-ghost btn-sm" id="cdReload">Load server</button></div>
+        <div id="cdMessage" class="field-hint" aria-live="polite"></div>
+        <div id="cdControls" hidden>
+          <div class="field"><label><input id="cdEnabled" type="checkbox"> Enable cooldowns</label></div>
+          <div class="field"><label for="cdGlobal">Global duration (seconds)</label><input id="cdGlobal" type="number" min="0" max="31536000" step="1"><p class="field-hint">Applies after any ticket. Zero disables the global rule.</p></div>
+          <h3>Ticket type durations</h3><p class="field-hint">Each type rule applies after a ticket of that type. If both rules apply, the longer remaining wait wins. Zero disables that type rule.</p><div id="cdTypes" class="grid-2"></div>
+          <div class="field"><label for="cdRoles">Bypass role IDs</label><input id="cdRoles" class="mono" placeholder="Role IDs separated by commas"><p class="field-hint">Only configured roles bypass cooldowns. IDs remain valid if Discord role lists are unavailable; deleted roles cannot bypass.</p><div id="cdRoleOptions" class="check-list"></div></div>
+          <button type="button" class="btn btn-primary" id="cdSave">Save cooldown settings</button>
+        </div>
+      </div></div>
+      <div class="card"><div class="card-head"><div><h2>Active cooldowns</h2><p class="card-sub">Based on recorded ticket openings and current settings. Role bypass is checked at ticket creation, so bypassed staff may still appear here.</p></div></div>
+        <div class="form-body"><div class="field"><label for="cdClearId">Clear a member by Discord user ID</label><input id="cdClearId" class="mono" placeholder="Discord user ID"><button type="button" class="btn btn-ghost btn-sm" id="cdClear">Clear cooldown</button></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Member</th><th>Ticket type and available time</th><th></th></tr></thead><tbody id="cdActive"><tr><td colspan="3">Sign in and load a server.</td></tr></tbody></table></div></div>
+      </div>
     </section>
 
     <section class="page" id="page-applications" hidden>

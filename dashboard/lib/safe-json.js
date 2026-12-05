@@ -58,9 +58,10 @@ class JsonStore {
 
   writeSync(value) { this._writeNow(this._serialize(value)); }
 
-  update(mutator) {
+  update(mutator, { strict = false } = {}) {
     const run = this.queue.then(() => {
-      const current = this.readSync();
+      // Security-sensitive stores can fail closed rather than restoring an older backup.
+      const current = strict ? JSON.parse(fs.readFileSync(this.filePath, 'utf8')) : this.readSync();
       const next = mutator(current);
       const value = next === undefined ? current : next;
       this._writeNow(this._serialize(value));

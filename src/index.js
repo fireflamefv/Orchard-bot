@@ -29,6 +29,7 @@ const {
   handleApplicationInteraction, handleApplicationMessage,
 } = require("./applications");
 const { findMatchingPhrase, joinFreeTextAnswers, memberHasRole } = require("./blacklist");
+const cooldowns = require("./cooldowns");
 const { getTicketPanel, buildPanelPayload, answersFromSubmission, buildTicketModal, recordPanelMessage } = require("./ticketPanels");
 const analytics = require("../dashboard/lib/analytics");
 const ticketSource = require("../dashboard/lib/ticketSource");
@@ -382,6 +383,8 @@ client.on(Events.InteractionCreate, async interaction => {
       const panel = await getTicketPanel(interaction.guildId, config?.ticketPanelDescription);
       const type = panel ? (panel.types || []).find(t => t.id === topic && t.enabled !== false) : null;
       if (!type) return interaction.reply({ content: "That ticket type is unavailable.", ephemeral: true });
+      const cooldown = await cooldowns.check(interaction.guildId, interaction.user.id, topic, interaction.member);
+      if (cooldown) return interaction.reply({ content: cooldowns.message(cooldown), ephemeral: true });
       return interaction.showModal(buildTicketModal(panel, type, interaction.message ? interaction.message.id : undefined));
     }
 
@@ -405,9 +408,11 @@ client.on(Events.InteractionCreate, async interaction => {
       if (ticketCreationLocks.has(lockKey)) return interaction.reply({ content: "Your ticket is already being created. Please wait a moment.", ephemeral: true });
       ticketCreationLocks.add(lockKey);
       try {
-        const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
-        if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>.`, ephemeral: true });
         await interaction.deferReply({ ephemeral: true });
+        const existing = await getOpenTicket(interaction.guildId, interaction.user.id);
+        if (existing) return interaction.editReply({ content: `You already have an open ticket: <#${existing.channelId}>.` });
+        const cooldown = await cooldowns.check(interaction.guildId, interaction.user.id, topic, interaction.member);
+        if (cooldown) return interaction.editReply({ content: cooldowns.message(cooldown) });
         const number = await nextTicketNumber(interaction.guildId, topic), answers = answersFromSubmission(interaction, type);
         const channel = await interaction.guild.channels.create({ name: `${topic}-${interaction.user.username}`.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 90), type: ChannelType.GuildText, parent: type.categoryId || config.categoryIds?.[topic] || config.categoryId, topic: `Ticket ${number} - ${type.label} | owner:${interaction.user.id} | type:${topic}`, permissionOverwrites: [
           { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },

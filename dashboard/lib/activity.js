@@ -33,6 +33,7 @@ const KNOWN_TYPES = new Set([
   'ticket_panel_created', 'ticket_settings_changed', 'faq_settings_changed',
   'application_panel_created', 'applications_settings_changed',
   'management_account_updated', 'management_account_disabled',
+  'ticket_cooldowns_updated', 'ticket_cooldown_cleared',
 ]);
 
 const ACTION_LABELS = {
@@ -55,6 +56,8 @@ const ACTION_LABELS = {
   applications_settings_changed: 'Application settings changed',
   management_account_updated: 'Management account created or updated',
   management_account_disabled: 'Management account disabled',
+  ticket_cooldowns_updated: 'Ticket cooldown settings changed',
+  ticket_cooldown_cleared: 'Ticket cooldown cleared',
 };
 
 function prettyType(type) { return ACTION_LABELS[type] || type; }
@@ -68,12 +71,12 @@ function fingerprint(type, ticketId, actorId, targetId, details) {
  * Append an activity event (deduplicated). Never throws into ticket flows — callers also wrap.
  * Returns the created event, or null when it was a duplicate.
  */
-async function logActivity(type, { actorId = null, actorName = null, ticket = null, targetId = null, targetName = null, category = null, details = null } = {}) {
+async function logActivity(type, { actorId = null, actorName = null, ticket = null, targetId = null, targetName = null, category = null, details = null, dedupe = true } = {}) {
   try {
     if (!KNOWN_TYPES.has(type)) console.warn(`[activity] unknown event type: ${type}`);
     const ticketId = ticket ? String(ticket.channelId || '') : null;
     const ticketNumber = ticket && Number.isInteger(ticket.number) ? ticket.number : null;
-    const key = fingerprint(type, ticketId, actorId, targetId, details);
+    const key = dedupe ? fingerprint(type, ticketId, actorId, targetId, details) : crypto.randomBytes(20).toString('hex');
     migrateActivityData();
     const data = activity().readSync();
     if (data.events.slice(-200).some(e => e.key === key)) return null;
