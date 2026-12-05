@@ -29,6 +29,7 @@
 <script src="js/cooldowns.js" defer></script>
 <script src="js/staffProfiles.js" defer></script>
 <script src="js/performance.js" defer></script>
+<script src="js/ticketHeatmap.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -548,6 +549,17 @@
     </div>
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
+    <section class="page" id="page-ticket-heatmap" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> The map counts recorded ticket openings and closures, not messages. A ticket opened and closed on the same day contributes two events.</span></div>
+      <div class="card"><div class="card-head"><div><h2>Ticket activity heatmap</h2><p class="card-sub">Uses the dashboard date filter and timezone. Select a day or period to inspect its tickets.</p></div></div><div class="form-body">
+        <div class="grid-2"><div class="field"><label for="hmGuild">Server ID (optional for one server)</label><input id="hmGuild" class="mono" placeholder="Server ID"><button id="hmReload" class="btn btn-ghost btn-sm" type="button">Load server / refresh</button></div><div class="field"><label for="hmView">View</label><select id="hmView"><option value="daily">Daily calendar</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div></div>
+        <p id="hmMessage" class="field-hint" aria-live="polite"></p><p id="hmCoverage" class="field-hint"></p>
+        <div class="hm-legend" aria-label="Recorded activity intensity legend"><span>Recorded events:</span><span class="hm-key hm-level-0">0</span><span class="hm-key hm-level-1">1–2</span><span class="hm-key hm-level-2">3–5</span><span class="hm-key hm-level-3">6–10</span><span class="hm-key hm-level-4">11+</span><span>· No data = unavailable date or timestamps</span></div>
+        <div id="hmMap"></div>
+      </div></div>
+      <div class="card" id="hmDetails" hidden><div class="card-head"><div><h2>Tickets in selected period</h2><p class="card-sub" id="hmDetailTitle"></p></div></div><div class="form-body"><div class="table-wrap"><table class="table"><thead><tr><th>Event</th><th>Ticket</th><th>Member</th><th>Type</th><th>Recorded time</th><th>Current status</th></tr></thead><tbody id="hmRows"></tbody></table></div><div class="pagination"><button id="hmPrev" type="button" class="btn btn-ghost btn-sm">Previous</button><span id="hmPage"></span><button id="hmNext" type="button" class="btn btn-ghost btn-sm">Next</button></div></div></div>
+    </section>
+
     <section class="page" id="page-staff-comparisons" hidden>
       <div class="ts-note"><span><strong>Management sign-in required.</strong> Comparison counts use timestamped recorded evidence, not complete historical activity. Ticket volume alone does not measure quality.</span></div>
       <div class="card"><div class="card-head"><h2>Staff comparisons</h2></div><div class="form-body">

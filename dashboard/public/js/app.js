@@ -21,6 +21,7 @@ const NAV = [
   ] },
   { group: 'Analytics', items: [
     { id: 'staff-comparisons', label: 'Staff Comparisons', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 16V9m5 7V5m5 11v-4" stroke="currentColor" stroke-width="1.6"/></svg>' },
+    { id: 'ticket-heatmap', label: 'Ticket Activity Heatmap', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M4 10h16M8 3v4m8-4v4M8 13h2m4 0h2m-8 4h2m4 0h2" stroke="currentColor" stroke-width="1.6"/></svg>' },
     { id: 'weekly-reports', label: 'Weekly Reports', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4m8-4v4M4 10h16" stroke="currentColor" stroke-width="1.6"/></svg>' },
   ] },
   { group: 'Tickets', items: [
@@ -56,7 +57,7 @@ const RANGE_OPTIONS = [
   { id: 'custom', label: 'Custom range' },
 ];
 
-const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports', 'staff-tracker']);
+const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports', 'staff-tracker', 'ticket-heatmap']);
 
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
@@ -263,7 +264,7 @@ function refreshCurrentPage() {
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
     'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
     'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles,
-    'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports,
+    'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports, 'ticket-heatmap': window.renderTicketHeatmap,
   };
   const fn = renderers[state.currentPage];
   if (typeof fn === 'function') {

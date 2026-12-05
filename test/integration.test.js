@@ -310,6 +310,23 @@ async function seed() {
     assert.equal((await fetch(BASE + '/api/performance/reports?guildId=other-guild', { headers: managerHeaders })).status, 403);
   });
 
+  await step('Ticket heatmap enforces management access, server isolation and accurate drilldown', async () => {
+    assert.equal((await fetch(BASE + '/api/heatmap?range=all')).status, 401);
+    assert.equal((await fetch(BASE + '/api/heatmap/details?from=2020-01-01&to=2020-01-01')).status, 401);
+    const login = await fetch(BASE + '/api/management-auth/login', { method:'POST', headers:{ origin:BASE, 'content-type':'application/json' }, body:JSON.stringify({username:'ordinary.manager',password:'ordinary-manager-password'}) });
+    const headers = { cookie: login.headers.get('set-cookie').split(';')[0] };
+    assert.equal((await fetch(BASE + '/api/heatmap?guildId=other-guild', {headers})).status, 403);
+    assert.equal((await fetch(BASE + '/api/heatmap?range=custom&from=2020-02-30&to=2020-03-01', {headers})).status, 422);
+    assert.equal((await fetch(BASE + '/api/heatmap/details?from=2020-01-02&to=2020-01-01', {headers})).status, 422);
+    const response = await fetch(BASE + '/api/heatmap?range=custom&from=2020-01-01&to=2020-01-31', {headers});
+    assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+    const result = await response.json(); assert.equal(result.days.length, 31); assert.equal(result.guildId, 'guild-test');
+    const drill = await fetch(BASE + '/api/heatmap/details?from=2020-01-01&to=2020-01-31&pageSize=1', {headers});
+    assert.equal(drill.status, 200); const detail = await drill.json();
+    assert.equal(detail.total, result.days.reduce((n,d) => n+d.total,0)); assert.ok(detail.events.length <= 1);
+    assert.ok(!JSON.stringify(detail).includes('secret-persistent-orchard-739'));
+  });
+
   await step('GET / serves the website', async () => {
     const r = await fetch(`${BASE}/`);
     const body = await r.text();
