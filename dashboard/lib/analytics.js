@@ -151,13 +151,13 @@ async function recordTicketMessage(ticket, message, member) {
 }
 
 async function recordPanelCreated(channel, user) {
-  try { await activity.logActivity('ticket_panel_created', { actorId: user?.id, actorName: userName(user), details: `Panel posted in #${channel?.name || 'unknown'}` }); } catch (err) { console.error('[analytics] panel log failed:', err.message); }
+  try { await activity.logActivity('ticket_panel_created', { guildId: channel?.guildId || null, actorId: user?.id, actorName: userName(user), details: `Panel posted in #${channel?.name || 'unknown'}` }); } catch (err) { console.error('[analytics] panel log failed:', err.message); }
 }
 async function recordTicketSettingsChanged(user, details) {
   try { await activity.logActivity('ticket_settings_changed', { actorId: user?.id, actorName: userName(user), details }); } catch (err) { console.error('[analytics] settings log failed:', err.message); }
 }
 async function recordApplicationPanelCreated(channel, user) {
-  try { await activity.logActivity('application_panel_created', { actorId: user?.id, actorName: userName(user), details: `Application panel posted in #${channel?.name || 'unknown'}` }); } catch (err) { console.error('[analytics] application panel log failed:', err.message); }
+  try { await activity.logActivity('application_panel_created', { guildId: channel?.guildId || null, actorId: user?.id, actorName: userName(user), details: `Application panel posted in #${channel?.name || 'unknown'}` }); } catch (err) { console.error('[analytics] application panel log failed:', err.message); }
 }
 async function recordApplicationsSettingsChanged(user, details) {
   try { await activity.logActivity('applications_settings_changed', { actorId: user?.id, actorName: userName(user), details }); } catch (err) { console.error('[analytics] applications log failed:', err.message); }

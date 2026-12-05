@@ -74,7 +74,7 @@ function fingerprint(type, ticketId, actorId, targetId, details) {
  * Append an activity event (deduplicated). Never throws into ticket flows — callers also wrap.
  * Returns the created event, or null when it was a duplicate.
  */
-async function logActivity(type, { actorId = null, actorName = null, ticket = null, targetId = null, targetName = null, category = null, details = null, dedupe = true } = {}) {
+async function logActivity(type, { actorId = null, actorName = null, ticket = null, guildId = null, targetId = null, targetName = null, category = null, details = null, dedupe = true } = {}) {
   try {
     if (!KNOWN_TYPES.has(type)) console.warn(`[activity] unknown event type: ${type}`);
     const ticketId = ticket ? String(ticket.channelId || '') : null;
@@ -86,7 +86,7 @@ async function logActivity(type, { actorId = null, actorName = null, ticket = nu
     const event = {
       id: crypto.randomBytes(8).toString('hex'),
       type, action: prettyType(type),
-      ticketNumber, ticketId,
+      ticketNumber, ticketId, guildId: ticket?.guildId || guildId || null,
       actorId: actorId || null, actorName: actorName || null,
       targetId: targetId || null, targetName: targetName || null,
       category: category || (ticket ? ticket.category || null : null),

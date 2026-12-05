@@ -19,7 +19,7 @@ module.exports = function dashboardRouter() {
 
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);
-    const timezone = settings.getSettingsSync().timezone;
+    const timezone = settings.getSettingsSync(req.managementGuildId).timezone;
     const tickets = scope.requestTickets(req, await tsource.listTickets());
     const k = stats.kpis(tickets, range, timezone);
     const series = stats.buildSeries(tickets, range, timezone);

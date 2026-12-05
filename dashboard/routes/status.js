@@ -19,8 +19,8 @@ async function storageCounts(guildId) {
   return { ticketsCount, activityCount, transcriptsCount };
 }
 
-function getDashboardInfo() {
-  const s = settings.getSettingsSync();
+function getDashboardInfo(guildId) {
+  const s = settings.getSettingsSync(guildId);
   const client = clientRef;
   const ready = Boolean(client && client.isReady && client.isReady());
   return {
@@ -56,8 +56,8 @@ module.exports = function statusRouter(ctx) {
       ok: true,
       uptimeSeconds: Math.floor(process.uptime()),
       node: process.version,
-      ...getDashboardInfo(),
-      storage: { ...getDashboardInfo().storage, ...counts },
+      ...getDashboardInfo(req.managementGuildId),
+      storage: { ...getDashboardInfo(req.managementGuildId).storage, ...counts },
     });
   }));
 

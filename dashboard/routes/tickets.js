@@ -12,7 +12,7 @@ module.exports = function ticketsRouter() {
 
   router.get('/stats', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);
-    const timezone = settings.getSettingsSync().timezone;
+    const timezone = settings.getSettingsSync(req.managementGuildId).timezone;
     const tickets = scope.requestTickets(req, await tsource.listTickets());
 
     const createdInR = tickets.filter(t => stats.createdInRange(t, range.fromMs, range.toMs));

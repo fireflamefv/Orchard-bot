@@ -30,7 +30,7 @@ module.exports = function historyRouter() {
     if (!/^\d{5,25}$/.test(id)) return res.status(400).json({ error: 'Invalid ticket ID' });
     const t = scope.requestTicket(req, await tsource.getTicketNormalized(id));
     if (!t) return res.status(404).json({ error: 'Ticket not found' });
-    const events = [...activity.readActivity()]
+    const events = scope.requestEvents(req, activity.readActivity(), [t])
       .filter(e => e.ticketId === id)
       .sort((a, b) => new Date(a.at) - new Date(b.at))
       .map(publicEvent);

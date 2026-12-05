@@ -27,7 +27,7 @@ function send(res, { filename, contentType, body }) {
 const jsonFile = (res, name, obj) => send(res, { filename: `${name}-${stamp()}.json`, contentType: 'application/json; charset=utf-8', body: JSON.stringify(obj, null, 2) });
 const csvFile = (res, name, text) => send(res, { filename: `${name}-${stamp()}.csv`, contentType: 'text/csv; charset=utf-8', body: BOM + text });
 
-function filterActivity(events, query) {
+function filterActivity(events, query, guildId) {
   let out = events;
   const q = String(query.search || '').trim().toLowerCase();
   if (q) {
@@ -52,7 +52,7 @@ function filterActivity(events, query) {
     out = out.filter(e => { const ts = new Date(e.at).getTime(); return ts >= fromMs && ts < toMs; });
   } else if (query.range) {
     try {
-      const range = rangeFromQuery({ query });
+      const range = rangeFromQuery({ query, managementGuildId: guildId });
       out = out.filter(e => {
         const ts = new Date(e.at).getTime();
         if (range.fromMs != null && ts < range.fromMs) return false;
@@ -73,7 +73,7 @@ module.exports = function exportsRouter() {
     const format = String(req.query.format || 'csv').trim().toLowerCase();
     if (!['csv', 'json'].includes(format)) return res.status(400).json({ error: 'format must be "csv" or "json"' });
 
-    const timezone = settings.getSettingsSync().timezone;
+    const timezone = settings.getSettingsSync(req.managementGuildId).timezone;
     const tickets = scope.requestTickets(req, await tsource.listTickets());
     const stampName = type;
 
@@ -160,7 +160,7 @@ module.exports = function exportsRouter() {
     }
 
     if (type === 'ticket-history') {
-      const filtered = filterTickets(tickets, req.query, q => rangeFromQuery({ query: q }))
+      const filtered = filterTickets(tickets, req.query, q => rangeFromQuery({ query: q, managementGuildId: req.managementGuildId }))
         .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
         .slice(0, MAX_ROWS);
       const rows = filtered.map(t => ({
@@ -199,7 +199,7 @@ module.exports = function exportsRouter() {
     }
 
     if (type === 'activity-logs') {
-      const events = filterActivity(scope.requestEvents(req, activity.readActivity(), tickets), req.query)
+      const events = filterActivity(scope.requestEvents(req, activity.readActivity(), tickets), req.query, req.managementGuildId)
         .sort((a, b) => new Date(a.at) - new Date(b.at))
         .slice(0, MAX_ROWS);
       const rows = events.map(e => ({

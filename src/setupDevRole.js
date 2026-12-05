@@ -34,6 +34,7 @@ async function handle(i){
  }
  if(!draft.roleId){await deny(i);return true;}
  const role=await i.guild.roles.fetch(draft.roleId).catch(()=>null);if(!role||role.guild?.id!==i.guildId){pending.delete(nonce);await i.update({content:'Role is unavailable. Run setup again.',components:[]});return true;}
+ if(!await authorized(i,record)){pending.delete(nonce);await deny(i);return true;}
  pending.delete(nonce);
  await roles.change(i.guildId,{developerRoleId:draft.roleId,managementRoleIds:record?.managementRoleIds||[],expectedRevision:draft.revision,actor:{id:i.user.id,name:i.user.username||i.user.id},action:record?'replace':'setup'});
  await i.update({content:'Developer Role saved.',components:[]});return true;

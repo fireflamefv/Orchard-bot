@@ -23,7 +23,7 @@ module.exports = function performanceRouter(ctx = {}) {
     const id = guild(req, res); if (!id) return;
     const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',') : [];
     if (ids.length < 2 || ids.length > 10 || new Set(ids).size !== ids.length || ids.some(x => !/^\d{5,25}$/.test(x))) return res.status(422).json({ error: 'Select between 2 and 10 distinct staff IDs.' });
-    const timezone = settings.getSettingsSync().timezone;
+    const timezone = settings.getSettingsSync(req.managementGuildId).timezone;
     const period = perf.range(req.query.from, req.query.to, timezone);
     const data = await store.readData(), roster = new Set(weekly.roster(data, id));
     if (ids.some(x => !roster.has(x))) return res.status(422).json({ error: 'One or more staff members have no recorded participation in this server.' });
@@ -39,14 +39,14 @@ module.exports = function performanceRouter(ctx = {}) {
   r.get('/reports', asyncHandler(async (req, res) => {
     const id = guild(req, res); if (!id) return;
     const options = await discordOptions(ctx.client, id);
-    res.json({ guildId: id, ...weekly.get(id), dashboardTimezone: settings.getSettingsSync().timezone, channels: options.textChannels });
+    res.json({ guildId: id, ...weekly.get(id), dashboardTimezone: settings.getSettingsSync(req.managementGuildId).timezone, channels: options.textChannels });
   }));
   r.put('/reports', requireManagement('admin'), asyncHandler(async (req, res) => {
     const id = guild(req, res); if (!id) return;
     const check = weekly.validate(req.body?.config);
     if (check.errors.length) return res.status(422).json({ error: 'Report settings failed validation.', errors: check.errors });
     const config = await weekly.save(id, check.value);
-    await activity.logActivity('weekly_report_settings_changed', { actorId: req.managementUser.id, actorName: req.managementUser.username, details: `Guild ${id}: weekly report settings changed`, dedupe: false });
+    await activity.logActivity('weekly_report_settings_changed', { guildId: id, actorId: req.managementUser.id, actorName: req.managementUser.username, details: `Guild ${id}: weekly report settings changed`, dedupe: false });
     res.json({ ok: true, config });
   }));
   r.post('/reports/send', asyncHandler(async (req, res) => {
@@ -55,7 +55,7 @@ module.exports = function performanceRouter(ctx = {}) {
     if (!cfg.channelId) return res.status(422).json({ error: 'Configure a report channel first.' });
     try {
       const result = await weekly.send(ctx.client, id, cfg);
-      await activity.logActivity('weekly_report_manual', { actorId: req.managementUser.id, actorName: req.managementUser.username, details: `Guild ${id}: manual weekly report sent`, dedupe: false });
+      await activity.logActivity('weekly_report_manual', { guildId: id, actorId: req.managementUser.id, actorName: req.managementUser.username, details: `Guild ${id}: manual weekly report sent`, dedupe: false });
       res.json({ ok: true, period: result.period });
     } catch (err) {
       const safe = ['Server is unavailable to the bot.', 'Report channel lookup is unavailable.', 'Report channel is missing or unavailable.', 'Bot needs View Channel, Send Messages and Embed Links in the report channel.', 'Discord could not deliver the report. Check the channel and bot permissions.'];

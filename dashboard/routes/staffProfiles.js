@@ -20,13 +20,13 @@ module.exports = function staffProfilesRouter(ctx = {}) {
     if (!cache || typeof cache.has !== 'function' || !cache.has(result.guildId)) { res.status(403).json({ error: 'Guild is not available to this bot.' }); return null; }
     return result.guildId;
   }
-  async function getProfile(id, userId) {
+  async function getProfile(id, userId, scoped) {
     if (!/^\d{5,25}$/.test(userId)) { const e = new Error('Invalid staff ID.'); e.statusCode = 400; throw e; }
     const data = await store.readData();
-    return profiles.profile(Object.values(data.tickets || {}), activity.readActivity(), id, userId, settings.getSettingsSync().timezone);
+    return profiles.profile(Object.values(data.tickets || {}), activity.readActivity(), id, userId, settings.getSettingsSync(scoped ? id : undefined).timezone);
   }
-  async function requireProfile(id, userId) {
-    const p = await getProfile(id, userId);
+  async function requireProfile(id, userId, scoped) {
+    const p = await getProfile(id, userId, scoped);
     if (!p) { const e = new Error('No recorded staff profile in this server.'); e.statusCode = 404; throw e; }
     return p;
   }
@@ -52,12 +52,12 @@ module.exports = function staffProfilesRouter(ctx = {}) {
   }));
   router.get('/:staffId', asyncHandler(async (req, res) => {
     const id = guild(req, res); if (!id) return;
-    const p = await requireProfile(id, req.params.staffId);
+    const p = await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     await profiles.addLiveIdentity(p, ctx.client, id, await store.getGuild(id));
-    res.json({ guildId: id, timezone: settings.getSettingsSync().timezone, profile: p });
+    res.json({ guildId: id, timezone: settings.getSettingsSync(req.managementGuildId).timezone, profile: p });
   }));
   router.get('/:staffId/notes', asyncHandler(async (req, res) => {
-    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId);
+    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     res.json({ notes: notes.list(id, req.params.staffId), audit: notes.auditList(id, req.params.staffId) });
   }));
   function validateBody(req) {
@@ -67,18 +67,18 @@ module.exports = function staffProfilesRouter(ctx = {}) {
   }
   router.post('/:staffId/notes', asyncHandler(async (req, res) => {
     validateBody(req);
-    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId);
+    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     const note = await notes.mutate(id, req.params.staffId, 'create', null, req.body, req.managementUser);
     res.status(201).json({ note });
   }));
   router.put('/:staffId/notes/:noteId', asyncHandler(async (req, res) => {
     validateBody(req);
-    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId);
+    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     const note = await notes.mutate(id, req.params.staffId, 'edit', req.params.noteId, req.body, req.managementUser);
     res.json({ note });
   }));
   router.delete('/:staffId/notes/:noteId', asyncHandler(async (req, res) => {
-    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId);
+    const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     await notes.mutate(id, req.params.staffId, 'delete', req.params.noteId, null, req.managementUser);
     res.json({ ok: true });
   }));
