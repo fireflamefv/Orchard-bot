@@ -34,9 +34,9 @@ async function step(name, fn) {
 
 // Raw HTTP GET with a fresh socket (bypasses undici keep-alive pooling, which holds dead
 // connections after stopDashboard() and breaks fetch() across a dashboard restart).
-function rawGet(pathName) {
+function rawGet(pathName, headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.get({ host: '127.0.0.1', port: PORT, path: pathName, agent: false }, res => {
+    const req = http.get({ host: '127.0.0.1', port: PORT, path: pathName, agent: false, headers }, res => {
       const chunks = [];
       res.on('data', c => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
@@ -108,6 +108,251 @@ async function seed() {
   ok('dashboard listening on 127.0.0.1');
 
   console.log('\nRunning checks…');
+
+  let managementCookie;
+  await step('Management accounts: hashing, authorization, CSRF and revocation', async () => {
+    const accounts = require('../dashboard/lib/managementAccounts');
+    const secret = 'test-password-long-and-unique';
+    await accounts.putAccount('manager.one', secret, 'manager');
+    const raw = fs.readFileSync(path.join(tmpDir, 'management-accounts.json'), 'utf8');
+    assert.ok(!raw.includes(secret), 'plaintext must not be stored');
+    assert.equal(fs.statSync(path.join(tmpDir, 'management-accounts.json')).mode & 0o077, 0);
+    assert.equal((await fetch(BASE + '/api/management-auth/session')).status, 401);
+    const login = async (origin, password) => fetch(BASE + '/api/management-auth/login', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'manager.one', password }) });
+    assert.equal((await login('https://evil.example', secret)).status, 403);
+    assert.equal((await login(BASE, 'incorrect-password')).status, 401);
+    const good = await login(BASE, secret);
+    assert.equal(good.status, 200);
+    const setCookie = good.headers.get('set-cookie');
+    assert.match(setCookie, /HttpOnly/i); assert.match(setCookie, /SameSite=Strict/i);
+    managementCookie = setCookie.split(';')[0];
+    const get = p => fetch(BASE + p, { headers: { cookie: managementCookie } });
+    assert.equal((await get('/api/management-auth/session')).status, 200);
+    assert.equal((await get('/api/management-auth/admin-check')).status, 403);
+    assert.equal((await fetch(BASE + '/api/management-auth/logout', { method: 'POST', headers: { cookie: managementCookie, origin: 'https://evil.example' } })).status, 403);
+    await accounts.putAccount('manager.one', secret, 'admin');
+    assert.equal((await get('/api/management-auth/session')).status, 401, 'role/password change invalidates session');
+    const admin = await login(BASE, secret);
+    managementCookie = admin.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(BASE + '/api/management-auth/admin-check', { headers: { cookie: managementCookie } })).status, 200);
+    accounts.disableAccount('manager.one');
+    assert.equal((await fetch(BASE + '/api/management-auth/session', { headers: { cookie: managementCookie } })).status, 401);
+    await accounts.putAccount('manager.one', secret, 'admin');
+    const file = path.join(tmpDir, 'management-accounts.json');
+    const saved = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(file, '{broken');
+    assert.equal((await login(BASE, secret)).status, 503, 'corruption must fail closed, not silently restore stale accounts');
+    fs.writeFileSync(file, saved);
+    assert.ok(fs.existsSync(file + '.bak'));
+    fs.unlinkSync(file);
+    assert.equal((await login(BASE, secret)).status, 503, 'missing primary with backup must not be treated as a fresh install');
+    await assert.rejects(accounts.putAccount('new.user', secret, 'admin'), /storage is missing/);
+    assert.ok(!fs.existsSync(file), 'provisioning must not replace a missing primary when backup exists');
+    fs.writeFileSync(file, saved);
+    const relogin = await login(BASE, secret);
+    managementCookie = relogin.headers.get('set-cookie').split(';')[0];
+  });
+
+  await step('Host provisioning CLI creates, lists and disables accounts with an audit event', async () => {
+    const { execFileSync } = require('node:child_process');
+    const cli = path.resolve(__dirname, '../scripts/management-account.js');
+    const options = { env: { ...process.env, ORCHARD_DATA_DIR: tmpDir }, encoding: 'utf8' };
+    execFileSync(process.execPath, [cli, 'set', 'cli.manager', 'manager'], { ...options, input: 'another-unique-test-password\n' });
+    assert.match(execFileSync(process.execPath, [cli, 'list'], options), /cli\.manager\s+manager\s+enabled/);
+    execFileSync(process.execPath, [cli, 'disable', 'cli.manager'], options);
+    assert.match(execFileSync(process.execPath, [cli, 'list'], options), /cli\.manager\s+manager\s+disabled/);
+    const events = require('../dashboard/lib/activity').readActivity();
+    assert.ok(events.some(e => e.type === 'management_account_updated' && e.targetName === 'cli.manager' && e.actorName));
+    assert.ok(events.some(e => e.type === 'management_account_disabled' && e.targetName === 'cli.manager' && e.actorName));
+    assert.ok(!JSON.stringify(events).includes('another-unique-test-password'));
+  });
+
+  await step('Cooldown calculation uses real openings, guild scope, both rules and bypass roles', async () => {
+    const c = require('../src/cooldowns');
+    const now = Date.now(), userId = '800000000000000001';
+    const config = { enabled: true, globalSeconds: 60, categorySeconds: { support: 300, billing: 0 }, bypassRoleIds: ['800000000000000777'] };
+    const record = { config, cleared: {} };
+    const tickets = [{ guildId: 'guild-test', ownerId: userId, type: 'support', createdAt: new Date(now - 120000).toISOString() }, { guildId: 'other-guild', ownerId: userId, type: 'support', createdAt: new Date(now).toISOString() }];
+    assert.equal(c.calculate(record, tickets, 'guild-test', userId, 'support', now).remainingMs, 180000);
+    assert.equal(c.calculate(record, tickets, 'guild-test', userId, 'billing', now), null);
+    const recent = [...tickets, { guildId: 'guild-test', ownerId: userId, type: 'billing', createdAt: new Date(now - 30000).toISOString() }];
+    assert.equal(c.calculate(record, recent, 'guild-test', userId, 'billing', now).remainingMs, 30000, 'global rule follows any ticket');
+    assert.equal(c.calculate({ config: { ...config, enabled: false }, cleared: {} }, recent, 'guild-test', userId, 'support', now), null);
+    assert.match(c.message(c.calculate(record, tickets, 'guild-test', userId, 'support', now)), /3 minutes/);
+    assert.equal(c.calculate({ config, cleared: { [userId]: now } }, tickets, 'guild-test', userId, 'support', now), null);
+    await c.saveConfig('guild-test', config);
+    const bypass = await c.check('guild-test', userId, 'support', { roles: ['800000000000000777'] });
+    assert.equal(bypass, null);
+    assert.equal(c.validateConfig({ ...config, globalSeconds: -1 }).errors.length > 0, true);
+  });
+
+  await step('Cooldown dashboard API requires administrator and validates, saves, lists and clears', async () => {
+    const headers = { cookie: managementCookie, origin: BASE, 'content-type': 'application/json' };
+    assert.equal((await fetch(BASE + '/api/cooldowns')).status, 401);
+    await require('../dashboard/lib/managementAccounts').putAccount('ordinary.manager', 'ordinary-manager-password', 'manager');
+    const managerLogin = await fetch(BASE + '/api/management-auth/login', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ordinary.manager', password: 'ordinary-manager-password' }) });
+    const managerCookie = managerLogin.headers.get('set-cookie').split(';')[0];
+    assert.equal((await fetch(BASE + '/api/cooldowns', { headers: { cookie: managerCookie } })).status, 403);
+    const badOrigin = await fetch(BASE + '/api/cooldowns', { method: 'PUT', headers: { ...headers, origin: 'https://evil.example' }, body: '{}' });
+    assert.equal(badOrigin.status, 403);
+    const config = { enabled: true, globalSeconds: 14400, categorySeconds: { support: 18000 }, bypassRoleIds: ['800000000000000777'] };
+    const save = async cfg => fetch(BASE + '/api/cooldowns', { method: 'PUT', headers, body: JSON.stringify({ config: cfg }) });
+    assert.equal((await save({ ...config, globalSeconds: -1 })).status, 422);
+    assert.equal((await save({ ...config, categorySeconds: { nonexistent: 30 } })).status, 422);
+    assert.equal((await save(config)).status, 200);
+    const view = await fetch(BASE + '/api/cooldowns', { headers });
+    assert.equal(view.status, 200); const data = await view.json();
+    assert.equal(data.guildId, 'guild-test'); assert.equal(data.config.globalSeconds, 14400);
+    assert.ok(data.active.some(row => row.userId === '800000000000000001'));
+    const clear = await fetch(BASE + '/api/cooldowns/clear', { method: 'POST', headers, body: JSON.stringify({ userId: '800000000000000001' }) });
+    assert.equal(clear.status, 200);
+    const after = await (await fetch(BASE + '/api/cooldowns', { headers })).json();
+    assert.ok(!after.active.some(row => row.userId === '800000000000000001'));
+    const cooldownFile = path.join(tmpDir, 'ticket-cooldowns.json');
+    const intact = fs.readFileSync(cooldownFile, 'utf8');
+    fs.writeFileSync(cooldownFile, '{bad');
+    assert.throws(() => require('../src/cooldowns').getRecord('guild-test'), /unreadable or invalid/);
+    fs.writeFileSync(cooldownFile, intact);
+    const wrongGuild = await fetch(BASE + '/api/cooldowns?guildId=other-guild', { headers }); assert.equal(wrongGuild.status, 403);
+    const events = require('../dashboard/lib/activity').readActivity();
+    assert.ok(events.some(e => e.type === 'ticket_cooldown_cleared' && e.actorName === 'manager.one'));
+    await save(config);
+    await save(config);
+    assert.ok(require('../dashboard/lib/activity').readActivity().filter(e => e.type === 'ticket_cooldowns_updated' && e.actorName === 'manager.one').length >= 3, 'repeated administrative actions are not deduplicated');
+  });
+
+  await step('Staff profiles use recorded per-server data and individually attributable timestamps', async () => {
+    const headers = { cookie: managementCookie };
+    assert.equal((await fetch(BASE + '/api/staff-profiles')).status, 401);
+    const view = await fetch(BASE + '/api/staff-profiles/800000000000000101', { headers });
+    assert.equal(view.status, 200); assert.equal(view.headers.get('cache-control'), 'no-store');
+    const { profile: p } = await view.json();
+    assert.equal(p.participated, 3); assert.equal(p.handled, 3); assert.equal(p.closed, 1); assert.equal(p.solo, 2);
+    assert.equal(p.messages, 6); assert.equal(p.avgFirstResponseMs, 240000); assert.equal(p.avgHandlingMs, 7200000);
+    const tracker = (await (await fetch(BASE + '/api/staff-tracker?range=all')).json()).staff.find(x => x.id === p.id);
+    assert.equal(p.participated, tracker.participated); assert.equal(p.solo, tracker.solo); assert.equal(p.messages, tracker.messages);
+    assert.equal(p.currentStaffRoles, null); assert.ok(p.firstRecordedAt); assert.ok(p.lastActivityAt);
+    assert.equal((await fetch(BASE + '/api/staff-profiles/800000000000000101?guildId=other-guild', { headers })).status, 403);
+    assert.equal((await fetch(BASE + '/api/staff-profiles/800000000000000002', { headers })).status, 404, 'ticket owner alone is not classified as staff');
+    const model = require('../dashboard/lib/staffProfiles');
+    const lone = model.profile([{ guildId: 'guild-test', staffIds: ['123456789'], createdAt: 'invalid', firstResponderId: '123456789', firstResponseAt: 'invalid' }], [], 'guild-test', '123456789', 'UTC');
+    assert.equal(lone.firstRecordedAt, null); assert.equal(lone.lastActivityAt, null); assert.equal(lone.avgFirstResponseMs, null); assert.equal(lone.messages, null);
+    const scoped = model.profile([{ channelId: 'one', guildId: 'guild-test', staffIds: ['123456789'], createdAt: '2025-01-01T00:00:00Z' }, { channelId: 'two', guildId: 'guild-test', ownerId: '123456789', createdAt: '2026-01-01T00:00:00Z' }], [{ ticketId: 'two', actorId: '123456789', at: '2026-01-01T00:00:00Z' }], 'guild-test', '123456789', 'UTC');
+    assert.equal(scoped.lastActivityAt, null, 'unrelated ticket activity is not credited to staff');
+    const role = { id: '555555', name: 'Support', permissions: { has: () => false } };
+    await model.addLiveIdentity(lone, { isReady: () => true, guilds: { cache: new Map([['guild-test', { members: { cache: new Map([['123456789', { user: { username: 'LiveName' }, roles: { cache: new Map([['555555', role]]) } }]]) } }]]) } }, 'guild-test', { staffRoleId: '555555' });
+    assert.equal(lone.username, 'LiveName'); assert.deepEqual(lone.currentStaffRoles.map(r => r.name), ['Support']);
+  });
+
+  await step('Private management notes enforce access, preserve history, audit each action and stay out of exports', async () => {
+    const base = '/api/staff-profiles/800000000000000101/notes';
+    const headers = { cookie: managementCookie, origin: BASE, 'content-type': 'application/json' };
+    assert.equal((await fetch(BASE + base)).status, 401);
+    const login = await fetch(BASE + '/api/management-auth/login', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ordinary.manager', password: 'ordinary-manager-password' }) });
+    const manager = login.headers.get('set-cookie').split(';')[0];
+    const invalid = await fetch(BASE + base, { method: 'POST', headers, body: JSON.stringify({ text: 'note', createdBy: { username: 'spoof' } }) });
+    assert.equal(invalid.status, 422, 'client cannot supply author');
+    const empty = await fetch(BASE + base, { method: 'POST', headers, body: JSON.stringify({ text: '   ' }) });
+    assert.equal(empty.status, 422);
+    const create = await fetch(BASE + base, { method: 'POST', headers, body: JSON.stringify({ text: 'secret-original-orchard-739', category: 'Review' }) });
+    assert.equal(create.status, 201); const note = (await create.json()).note;
+    const bad = await fetch(BASE + base + '/' + note.id, { method: 'PUT', headers: { ...headers, origin: 'https://evil.example' }, body: JSON.stringify({ text: 'attack' }) });
+    assert.equal(bad.status, 403);
+    const edit = await fetch(BASE + base + '/' + note.id, { method: 'PUT', headers: { ...headers, cookie: manager }, body: JSON.stringify({ text: 'secret-updated-orchard-739', category: 'Follow-up' }) });
+    assert.equal(edit.status, 200); const updated = (await edit.json()).note;
+    assert.equal(updated.createdBy.username, 'manager.one'); assert.equal(updated.updatedBy.username, 'ordinary.manager');
+    assert.equal(updated.history[0].text, 'secret-original-orchard-739');
+    const wrongStaff = await fetch(BASE + '/api/staff-profiles/800000000000000102/notes/' + note.id, { method: 'DELETE', headers });
+    assert.equal(wrongStaff.status, 404);
+    const keep = await fetch(BASE + base, { method: 'POST', headers, body: JSON.stringify({ text: 'secret-persistent-orchard-739' }) });
+    assert.equal(keep.status, 201);
+    const del = await fetch(BASE + base + '/' + note.id, { method: 'DELETE', headers }); assert.equal(del.status, 200);
+    const list = await (await fetch(BASE + base, { headers })).json();
+    assert.equal(list.notes.length, 1); assert.deepEqual(list.audit.map(e => e.action), ['delete', 'create', 'edit', 'create']);
+    assert.equal(list.audit[2].actor.username, 'ordinary.manager');
+    const notesFile = path.join(tmpDir, 'management-notes.json');
+    assert.equal(fs.statSync(notesFile).mode & 0o077, 0); assert.equal(fs.statSync(notesFile + '.bak').mode & 0o077, 0);
+    const concurrent = await Promise.all(['simultaneous one', 'simultaneous two'].map(text => fetch(BASE + base, { method: 'POST', headers, body: JSON.stringify({ text }) })));
+    assert.ok(concurrent.every(r => r.status === 201));
+    const concurrentNotes = await (await fetch(BASE + base, { headers })).json();
+    assert.equal(concurrentNotes.notes.length, 3);
+    assert.equal(concurrentNotes.audit.length, 6);
+    const intact = fs.readFileSync(notesFile, 'utf8'); fs.writeFileSync(notesFile, '{broken');
+    assert.equal((await fetch(BASE + base, { headers })).status, 500, 'corruption fails closed'); fs.writeFileSync(notesFile, intact);
+    for (const type of ['ticket-stats', 'staff-stats', 'ticket-history', 'activity-logs', 'category-stats']) {
+      const exportResult = await fetch(BASE + '/api/export?type=' + type + '&format=json&range=all');
+      assert.ok(!(await exportResult.text()).includes('secret-'), type + ' export leaked note contents');
+    }
+    assert.ok(!JSON.stringify(require('../dashboard/lib/activity').readActivity()).includes('secret-'));
+    for (const type of ['ticket-stats', 'staff-stats', 'ticket-history', 'activity-logs', 'category-stats']) {
+      const r = await fetch(BASE + '/api/export?type=' + type + '&format=csv&range=all');
+      assert.ok(!(await r.text()).includes('secret-'));
+    }
+    assert.equal((await fetch(BASE + '/data/management-notes.json')).status, 404);
+  });
+
+  await step('Comparisons and weekly reports enforce roles and send only recorded evidence', async () => {
+    const origin = BASE, authHeaders = { cookie: managementCookie, origin, 'content-type': 'application/json' };
+    const managerLogin = await fetch(BASE + '/api/management-auth/login', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ordinary.manager', password: 'ordinary-manager-password' }) });
+    const managerCookie = managerLogin.headers.get('set-cookie').split(';')[0];
+    const managerHeaders = { ...authHeaders, cookie: managerCookie };
+    assert.equal((await fetch(BASE + '/api/performance/reports')).status, 401);
+    const ids = '800000000000000101,800000000000000102';
+    const query = '/api/performance/compare?from=2020-01-01&to=2020-01-31&ids=' + ids;
+    const comparison = await fetch(BASE + query, { headers: managerHeaders }); assert.equal(comparison.status, 200);
+    const compared = await comparison.json(); assert.equal(compared.rows.length, 2); assert.equal(compared.rows[0].messages, null); assert.equal(compared.rows[0].solo, null);
+    assert.equal((await fetch(BASE + '/api/performance/compare?from=2020-02-30&to=2020-03-01&ids=' + ids, { headers: managerHeaders })).status, 422);
+    const cfg = { enabled: true, channelId: '800000000000009999', day: 1, time: '09:00', timezone: 'Pacific/Auckland', sections: ['statistics', 'changes', 'active', 'inactive'] };
+    const configReq = h => fetch(BASE + '/api/performance/reports', { method: 'PUT', headers: h, body: JSON.stringify({ config: cfg }) });
+    assert.equal((await configReq(managerHeaders)).status, 403); assert.equal((await configReq(authHeaders)).status, 200);
+    let sent;
+    const guild = mainClient.guilds.cache.get('guild-test');
+    guild.members = { me: {} };
+    guild.channels = { fetch: async () => ({ guildId: 'guild-test', isTextBased: () => true, permissionsFor: () => ({ has: () => true }), send: async payload => { sent = payload; } }) };
+    const manual = await fetch(BASE + '/api/performance/reports/send', { method: 'POST', headers: managerHeaders, body: '{}' });
+    assert.equal(manual.status, 200); assert.ok(sent); assert.ok(!JSON.stringify(sent.embeds[0].toJSON()).includes('secret-persistent-orchard-739'));
+    assert.deepEqual(sent.allowedMentions, { parse: [] });
+    assert.ok(require('../dashboard/lib/activity').readActivity().some(e => e.type === 'weekly_report_manual' && e.actorName === 'ordinary.manager'));
+    assert.equal((await fetch(BASE + '/api/performance/reports?guildId=other-guild', { headers: managerHeaders })).status, 403);
+  });
+
+  await step('Ticket heatmap enforces management access, server isolation and accurate drilldown', async () => {
+    assert.equal((await fetch(BASE + '/api/heatmap?range=all')).status, 401);
+    assert.equal((await fetch(BASE + '/api/heatmap/details?from=2020-01-01&to=2020-01-01')).status, 401);
+    const login = await fetch(BASE + '/api/management-auth/login', { method:'POST', headers:{ origin:BASE, 'content-type':'application/json' }, body:JSON.stringify({username:'ordinary.manager',password:'ordinary-manager-password'}) });
+    const headers = { cookie: login.headers.get('set-cookie').split(';')[0] };
+    assert.equal((await fetch(BASE + '/api/heatmap?guildId=other-guild', {headers})).status, 403);
+    assert.equal((await fetch(BASE + '/api/heatmap?range=custom&from=2020-02-30&to=2020-03-01', {headers})).status, 422);
+    assert.equal((await fetch(BASE + '/api/heatmap/details?from=2020-01-02&to=2020-01-01', {headers})).status, 422);
+    const response = await fetch(BASE + '/api/heatmap?range=custom&from=2020-01-01&to=2020-01-31', {headers});
+    assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+    const result = await response.json(); assert.equal(result.days.length, 31); assert.equal(result.guildId, 'guild-test');
+    const drill = await fetch(BASE + '/api/heatmap/details?from=2020-01-01&to=2020-01-31&pageSize=1', {headers});
+    assert.equal(drill.status, 200); const detail = await drill.json();
+    assert.equal(detail.total, result.days.reduce((n,d) => n+d.total,0)); assert.ok(detail.events.length <= 1);
+    assert.ok(!JSON.stringify(detail).includes('secret-persistent-orchard-739'));
+  });
+
+  await step('Embed builder enforces management identity, guild scope, CSRF, templates and Discord permissions', async () => {
+    assert.equal((await fetch(BASE + '/api/embeds')).status, 401);
+    assert.equal((await fetch(BASE + '/api/embeds/send', {method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status, 401);
+    const login = await fetch(BASE + '/api/management-auth/login', {method:'POST',headers:{origin:BASE,'content-type':'application/json'},body:JSON.stringify({username:'ordinary.manager',password:'ordinary-manager-password'})});
+    const cookie=login.headers.get('set-cookie').split(';')[0], headers={cookie,origin:BASE,'content-type':'application/json'};
+    assert.equal((await fetch(BASE + '/api/embeds?guildId=other-guild',{headers})).status,403);
+    const body={name:'Test',embed:{title:'Hello',fields:[{name:'Name',value:'Value',inline:false}]}};
+    assert.equal((await fetch(BASE + '/api/embeds/templates',{method:'POST',headers:{...headers,origin:'https://evil.example'},body:JSON.stringify(body)})).status,403);
+    assert.equal((await fetch(BASE + '/api/embeds/templates',{method:'POST',headers,body:JSON.stringify({name:'Invalid',embed:{title:'x'.repeat(257)}})})).status,422);
+    const create=await fetch(BASE + '/api/embeds/templates',{method:'POST',headers,body:JSON.stringify(body)});assert.equal(create.status,201);const t=(await create.json()).template;
+    const list=await fetch(BASE + '/api/embeds',{headers});assert.equal(list.headers.get('cache-control'),'no-store');assert.ok((await list.json()).templates.some(x=>x.id===t.id));
+    const update=await fetch(BASE + '/api/embeds/templates/'+t.id,{method:'PUT',headers,body:JSON.stringify({...body,name:'Updated'})});assert.equal(update.status,200);
+    const guild=mainClient.guilds.cache.get('guild-test');let sent;guild.members={me:{}};guild.channels={fetch:async()=>({guildId:'guild-test',type:0,permissionsFor:()=>({has:()=>true}),send:async p=>{sent=p;return{id:'123456789012345678'};}})};
+    const sendBody={channelId:'800000000000009999',embed:body.embed};
+    assert.equal((await fetch(BASE + '/api/embeds/send',{method:'POST',headers,body:JSON.stringify(sendBody)})).status,200);assert.deepEqual(sent.allowedMentions,{parse:[]});
+    guild.channels.fetch=async()=>({guildId:'guild-test',type:0,permissionsFor:()=>({has:()=>false}),send:async()=>{throw Error('must not send');}});
+    assert.equal((await fetch(BASE + '/api/embeds/send',{method:'POST',headers,body:JSON.stringify(sendBody)})).status,422);
+    const history=(await (await fetch(BASE + '/api/embeds',{headers})).json()).audit;assert.ok(history.some(a=>a.action==='send'&&a.status==='sent'&&a.actor.username==='ordinary.manager'));
+    assert.equal((await fetch(BASE + '/api/embeds/templates/'+t.id,{method:'DELETE',headers,body:'{}'})).status,200);
+  });
 
   await step('GET / serves the website', async () => {
     const r = await fetch(`${BASE}/`);
@@ -251,10 +496,12 @@ async function seed() {
     assert.equal(body.items[0].action, 'Ticket closed');
   });
 
-  await step('GET /api/activity/types lists 17 event types', async () => {
+  await step('GET /api/activity/types lists existing and management event types', async () => {
     const { status, body } = await getJson('/api/activity/types');
     assert.equal(status, 200);
-    assert.equal(body.types.length, 17);
+    assert.ok(body.types.some(t => t.type === 'ticket_closed'));
+    assert.ok(body.types.some(t => t.type === 'management_account_updated'));
+    assert.ok(body.types.some(t => t.type === 'management_account_disabled'));
   });
 
   await step('GET /api/categories returns per-category stats + configured table', async () => {
@@ -524,6 +771,17 @@ async function seed() {
     await stopDashboard();
     const restart = await startDashboard({ client: fakeClient(), port: PORT });
     assert.equal(restart.started, true);
+    assert.equal((await rawGet('/api/management-auth/session', { cookie: managementCookie })).status, 401, 'sessions expire across restart');
+    assert.ok(require('../dashboard/lib/managementAccounts').readAccounts().some(a => a.username === 'manager.one'), 'accounts survive restart');
+    const savedCooldown = require('../src/cooldowns').getRecord('guild-test');
+    assert.equal(savedCooldown.config.globalSeconds, 14400);
+    assert.ok(savedCooldown.cleared['800000000000000001'], 'manual clear survives restart');
+    assert.equal(require('../dashboard/lib/managementNotes').list('guild-test', '800000000000000101')[0].text, 'secret-persistent-orchard-739', 'private notes survive restart');
+    assert.equal(require('../dashboard/lib/weeklyReports').get('guild-test').config.timezone, 'Pacific/Auckland', 'report settings survive restart');
+    const child = require('node:child_process').execFileSync(process.execPath, ['-e', "const c=require('./src/cooldowns').getRecord('guild-test'); if(c.config.globalSeconds!==14400 || !c.cleared['800000000000000001']) process.exit(3)"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: tmpDir } });
+    assert.ok(child, 'a fresh process reads persisted cooldown state');
+    require('node:child_process').execFileSync(process.execPath, ['-e', "if(require('./dashboard/lib/weeklyReports').get('guild-test').config.timezone!=='Pacific/Auckland')process.exit(3)"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: tmpDir } });
+    require('node:child_process').execFileSync(process.execPath, ['-e', "const n=require('./dashboard/lib/managementNotes').list('guild-test','800000000000000101'); if(!n.some(x=>x.text==='secret-persistent-orchard-739'))process.exit(3)"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: tmpDir } });
     const dash = await rawGet('/api/dashboard?range=all');
     const body = JSON.parse(dash.body.toString('utf8'));
     assert.equal(dash.status, 200);
@@ -549,6 +807,7 @@ async function seed() {
     assert.match(refused.error || '', /token/i);
   });
   process.env.DASHBOARD_ACCESS_TOKEN = 'integration-test-token-0123456789abcdef';
+  process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY = 'true';
   const pub = await startPub({ client: fakeClient(), port: 3739 });
   assert.equal(pub.started, true, 'public mode with strong token starts');
   const PUB = 'http://127.0.0.1:3739';
@@ -583,6 +842,39 @@ async function seed() {
     const dash = JSON.parse(api.body.toString('utf8'));
     assert.equal(dash.dashboard.authProtected, true);
   });
+  await step('Public management login refuses insecure HTTP even with the shared token', async () => {
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef' });
+    const cookie = auth.headers.get('set-cookie').split(';')[0];
+    const result = await rawPub('/api/management-auth/login', { method: 'POST', headers: { cookie, origin: PUB, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'manager.one', password: 'test-password-long-and-unique' }) });
+    assert.equal(result.status, 403);
+  });
+  await step('Trusted loopback HTTPS proxy permits a separate secure management session', async () => {
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'x-forwarded-proto': 'https' }, body: 'token=integration-test-token-0123456789abcdef' });
+    assert.match(auth.headers.get('set-cookie'), /Secure/i);
+    const shared = auth.headers.get('set-cookie').split(';')[0];
+    const headers = { cookie: shared, origin: 'https://127.0.0.1:3739', 'x-forwarded-proto': 'https', 'Content-Type': 'application/json' };
+    const logged = await rawPub('/api/management-auth/login', { method: 'POST', headers, body: JSON.stringify({ username: 'manager.one', password: 'test-password-long-and-unique' }) });
+    assert.equal(logged.status, 200); assert.match(logged.headers.get('set-cookie'), /Secure/i);
+    const individual = logged.headers.get('set-cookie').split(';')[0];
+    const status = await rawPub('/api/management-auth/session', { headers: { cookie: shared + '; ' + individual, 'x-forwarded-proto': 'https' } });
+    assert.equal(status.status, 200);
+    const noHttps = await rawPub('/api/management-auth/session', { headers: { cookie: shared + '; ' + individual } });
+    assert.equal(noHttps.status, 403);
+  });
+  await step('Management login rate limits repeated failures', async () => {
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef' });
+    const cookie = auth.headers.get('set-cookie').split(';')[0];
+    let last;
+    for (let i = 0; i < 10; i++) last = await rawPub('/api/management-auth/login', { method: 'POST', headers: { cookie, origin: 'https://127.0.0.1:3739', 'x-forwarded-proto': 'https', 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'manager.one', password: 'wrong' }) });
+    assert.equal(last.status, 429);
+  });
+  await step('Public shared token alone cannot access private management notes', async () => {
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef' });
+    const cookie = auth.headers.get('set-cookie').split(';')[0];
+    const result = await rawPub('/api/staff-profiles/800000000000000101/notes', { headers: { cookie, 'x-forwarded-proto': 'https' } });
+    assert.equal(result.status, 401);
+    assert.ok(!result.body.toString('utf8').includes('secret-persistent-orchard-739'));
+  });
   await step('Public mode: open redirect is blocked and logout clears the session', async () => {
     const evil = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef&next=https://evil.example.com/' });
     assert.equal(evil.headers.get('location'), '/');
@@ -590,6 +882,7 @@ async function seed() {
     assert.match((out.headers.getSetCookie ? out.headers.getSetCookie() : [out.headers.get('set-cookie')])[0], /Max-Age=0/);
   });
   await stopPub();
+  delete process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY;
   delete process.env.DASHBOARD_BIND;
   delete process.env.DASHBOARD_ACCESS_TOKEN;
   console.log('Public mode checks done.');

@@ -107,14 +107,6 @@ async function writeFileAtomic(file, contents) {
   }
 }
 
-function save(data) {
-  writeQueue = writeQueue.then(async () => {
-    await fs.mkdir(path.dirname(dataFile), { recursive: true });
-    await writeFileAtomic(dataFile, JSON.stringify(data, null, 2));
-  });
-  return writeQueue;
-}
-
 /**
  * Run a read-modify-write cycle inside the shared write queue. `mutator(data)` may return a
  * new object (preferred) or mutate in place; either way the result is persisted atomically.
@@ -154,14 +146,17 @@ async function getGuild(guildId) {
 }
 
 async function setGuild(guildId, config) {
-  const data = await readData();
   const normalizedConfig = normalizeApplicationConfig(config);
-  data.guilds[guildId] = {
-    ...normalizedConfig,
-    ticketCounters: normalizedConfig.ticketCounters || data.guilds[guildId]?.ticketCounters || {},
-  };
-  await save(data);
-  return data.guilds[guildId];
+  let result;
+  await updateData(data => {
+    data.guilds ||= {};
+    result = data.guilds[guildId] = {
+      ...normalizedConfig,
+      ticketCounters: data.guilds[guildId]?.ticketCounters || normalizedConfig.ticketCounters || {},
+    };
+    return data;
+  });
+  return result;
 }
 
 async function getOpenTicket(guildId, ownerId) {
@@ -172,19 +167,20 @@ async function getOpenTicket(guildId, ownerId) {
 }
 
 async function nextTicketNumber(guildId, ticketType) {
-  const data = await readData();
-  const guild = data.guilds[guildId] || {};
-  guild.ticketCounters ||= {};
-  guild.ticketCounters[ticketType] = Number(guild.ticketCounters[ticketType] || 0) + 1;
-  data.guilds[guildId] = guild;
-  await save(data);
-  return guild.ticketCounters[ticketType];
+  let number;
+  await updateData(data => {
+    data.guilds ||= {};
+    const guild = data.guilds[guildId] || {};
+    guild.ticketCounters ||= {};
+    number = guild.ticketCounters[ticketType] = Number(guild.ticketCounters[ticketType] || 0) + 1;
+    data.guilds[guildId] = guild;
+    return data;
+  });
+  return number;
 }
 
 async function saveTicket(ticket) {
-  const data = await readData();
-  data.tickets[ticket.channelId] = ticket;
-  await save(data);
+  await updateData(data => { data.tickets ||= {}; data.tickets[ticket.channelId] = ticket; return data; });
   return ticket;
 }
 
@@ -219,14 +215,13 @@ async function getPendingApplications() {
 }
 
 async function saveApplication(application) {
-  const data = await readData();
-  data.applications ||= {};
-  data.applications[application.id] = {
-    ...application,
-    type: canonicalApplicationType(application.type),
-  };
-  await save(data);
-  return normalizeApplicationRecord(data.applications[application.id]);
+  let result;
+  await updateData(data => {
+    data.applications ||= {};
+    result = data.applications[application.id] = { ...application, type: canonicalApplicationType(application.type) };
+    return data;
+  });
+  return normalizeApplicationRecord(result);
 }
 
 async function getApplication(applicationId) {
@@ -235,28 +230,29 @@ async function getApplication(applicationId) {
 }
 
 async function updateApplication(applicationId, updates) {
-  const data = await readData();
-  if (!data.applications?.[applicationId]) return null;
-  data.applications[applicationId] = {
-    ...data.applications[applicationId],
-    ...updates,
-    type: canonicalApplicationType(updates.type || data.applications[applicationId].type),
-  };
-  await save(data);
-  return normalizeApplicationRecord(data.applications[applicationId]);
+  let result = null;
+  await updateData(data => {
+    if (!data.applications?.[applicationId]) return data;
+    result = data.applications[applicationId] = {
+      ...data.applications[applicationId], ...updates,
+      type: canonicalApplicationType(updates.type || data.applications[applicationId].type),
+    };
+    return data;
+  });
+  return normalizeApplicationRecord(result);
 }
 
 async function closeTicket(channelId, closedBy = null, closedByName = null) {
-  const data = await readData();
-  if (!data.tickets[channelId]) return null;
-  data.tickets[channelId].status = "closed";
-  data.tickets[channelId].closedAt = new Date().toISOString();
-  if (closedBy) {
-    data.tickets[channelId].closedBy = closedBy;
-    if (closedByName) data.tickets[channelId].closedByName = closedByName;
-  }
-  await save(data);
-  return data.tickets[channelId];
+  let result = null;
+  await updateData(data => {
+    if (!data.tickets?.[channelId]) return data;
+    result = data.tickets[channelId];
+    result.status = "closed";
+    result.closedAt = new Date().toISOString();
+    if (closedBy) { result.closedBy = closedBy; if (closedByName) result.closedByName = closedByName; }
+    return data;
+  });
+  return result;
 }
 
 module.exports = {

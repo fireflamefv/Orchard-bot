@@ -19,11 +19,20 @@ const NAV = [
     { id: 'dashboard', label: 'Home', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5M7 10.5V19h10v-8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
     { id: 'analytics', label: 'Analytics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M6.5 16l4-5 3.5 3L19 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="7.5" r="1.15" fill="currentColor"/></svg>' },
   ] },
+  { group: 'Analytics', items: [
+    { id: 'staff-comparisons', label: 'Staff Comparisons', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 16V9m5 7V5m5 11v-4" stroke="currentColor" stroke-width="1.6"/></svg>' },
+    { id: 'ticket-heatmap', label: 'Ticket Activity Heatmap', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M4 10h16M8 3v4m8-4v4M8 13h2m4 0h2m-8 4h2m4 0h2" stroke="currentColor" stroke-width="1.6"/></svg>' },
+    { id: 'weekly-reports', label: 'Weekly Reports', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4m8-4v4M4 10h16" stroke="currentColor" stroke-width="1.6"/></svg>' },
+  ] },
   { group: 'Tickets', items: [
     { id: 'ticket-settings', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 7.2 12 11.4l7.5-4.2M12 11.4V21" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     { id: 'panel', label: 'Ticket Panels', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4.5" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="7.5" y="8.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' },
     { id: 'history', label: 'Ticket Management', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.4a2.4 2.4 0 0 0 0 5.2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.4a2.4 2.4 0 0 0 0-5.2V7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 5v14" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.4"/></svg>' },
     { id: 'staff-tracker', label: 'Staff Tracker', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="4.4" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>' },
+    { id: 'cooldowns', label: 'Cooldowns', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.6"/></svg>' },
+  ] },
+  { group: 'Staff Management', items: [
+    { id: 'staff-profiles', label: 'Staff Profiles', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.6"/></svg>' },
   ] },
   { group: 'Applications', items: [
     { id: 'applications', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 9.5h5M9.5 13h5M9.5 16.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
@@ -31,6 +40,7 @@ const NAV = [
     { id: 'submissions', label: 'Submissions', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5V8h4.5M9.5 12h5M9.5 15.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
   ] },
   { group: 'System', items: [
+    { id: 'embed-builder', label: 'Embed Builder', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 9h8M8 13h8M8 17h5" stroke="currentColor" stroke-width="1.6"/></svg>' },
     { id: 'categories', label: 'Categories', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     { id: 'logs', label: 'Activity Logs', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 10h14M5 14h9M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
     { id: 'exports', label: 'Exports', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v12M8 11l4 4 4-4M4 19h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
@@ -48,7 +58,7 @@ const RANGE_OPTIONS = [
   { id: 'custom', label: 'Custom range' },
 ];
 
-const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports', 'staff-tracker']);
+const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'exports', 'staff-tracker', 'ticket-heatmap']);
 
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
@@ -254,7 +264,8 @@ function refreshCurrentPage() {
     exports: window.renderExports, settings: window.renderSettings,
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
     'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
-    'staff-tracker': window.renderStaffTracker,
+    'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles,
+    'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports, 'ticket-heatmap': window.renderTicketHeatmap, 'embed-builder': window.renderEmbedBuilder,
   };
   const fn = renderers[state.currentPage];
   if (typeof fn === 'function') {

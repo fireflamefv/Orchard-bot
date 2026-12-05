@@ -129,11 +129,11 @@ function createAuthGate(token) {
       return res.send(loginPageHtml('Invalid access token.', nextPath));
     }
     limiter.recordSuccess(ip);
-    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=${publicAccess.createSessionValue(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${publicAccess.SESSION_TTL_SECONDS}`);
+    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=${publicAccess.createSessionValue(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${publicAccess.SESSION_TTL_SECONDS}${req.secure ? "; Secure" : ""}`);
     return res.redirect(nextPath);
   };
   const handleLogout = (req, res) => {
-    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${req.secure ? "; Secure" : ""}`);
     return res.redirect('/login');
   };
   return { gate, handleLoginGet, handleLoginPost, handleLogout };
@@ -161,7 +161,8 @@ async function startDashboard({ client, port }) {
   const publicDir = path.join(__dirname, 'public');
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', false);
+  // Only a loopback reverse proxy can supply HTTPS metadata for management login.
+  app.set('trust proxy', process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY === 'true' ? 'loopback' : false);
   app.use(securityHeaders);
   app.use(express.json({ limit: '32kb' }));
 
@@ -189,9 +190,16 @@ async function startDashboard({ client, port }) {
     app.use(gate);
   }
 
+  const managementHttpsRequired = publicMode || process.env.MANAGEMENT_TRUST_LOOPBACK_PROXY === 'true';
+  app.locals.managementHttpsRequired = managementHttpsRequired;
+  app.use('/api/management-auth', require('./lib/managementAuth').router({ publicMode: managementHttpsRequired }));
   app.use('/api/dashboard', require('./routes/dashboard')(ctx));
   app.use('/api/tickets', require('./routes/tickets')(ctx));
   app.use('/api/staff', require('./routes/staff')(ctx));
+  app.use('/api/staff-profiles', require('./routes/staffProfiles')(ctx));
+  app.use('/api/performance', require('./routes/performance')(ctx));
+  app.use('/api/heatmap', require('./routes/heatmap')(ctx));
+  app.use('/api/embeds', require('./routes/embeds')(ctx));
   app.use('/api/history', require('./routes/history')(ctx));
   app.use('/api/categories', require('./routes/categories')(ctx));
   app.use('/api/activity', require('./routes/activity')(ctx));
@@ -199,6 +207,7 @@ async function startDashboard({ client, port }) {
   app.use('/api/settings', require('./routes/settings')(ctx));
   app.use('/api/panels', require('./routes/panels')(ctx));
   app.use('/api/ticket-settings', require('./routes/ticketSettings')(ctx));
+  app.use('/api/cooldowns', require('./routes/cooldowns')(ctx));
   app.use('/api/applications', require('./routes/applications')(ctx));
   app.use('/api/staff-tracker', require('./routes/staffTracker')(ctx));
   app.use('/api/status', require('./routes/status')(ctx));
@@ -246,6 +255,7 @@ async function startDashboard({ client, port }) {
 
 /** Gracefully close the HTTP server (called on SIGINT/SIGTERM). */
 async function stopDashboard() {
+  require('./lib/managementAuth').clearSessions();
   if (!httpServer) return;
   const server = httpServer;
   httpServer = null;

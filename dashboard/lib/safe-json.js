@@ -14,9 +14,11 @@ const crypto = require('crypto');
 const stores = new Map();
 
 class JsonStore {
-  constructor(filePath, defaultValue) {
+  constructor(filePath, defaultValue, { mode } = {}) {
     this.filePath = filePath;
     this.defaultValue = defaultValue;
+    this.fileMode = mode == null ? 0o666 : mode;
+    this.restrictMode = mode != null;
     this.queue = Promise.resolve();
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     if (!fs.existsSync(filePath)) this._writeNow(this._serialize(this.defaultValue));
@@ -27,9 +29,9 @@ class JsonStore {
   _writeNow(contents) {
     const dir = path.dirname(this.filePath);
     const tmp = path.join(dir, `.${path.basename(this.filePath)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
-    try { if (fs.existsSync(this.filePath)) fs.copyFileSync(this.filePath, this.filePath + '.bak'); } catch { /* ok */ }
+    try { if (fs.existsSync(this.filePath)) { fs.copyFileSync(this.filePath, this.filePath + '.bak'); if (this.restrictMode) fs.chmodSync(this.filePath + '.bak', this.fileMode); } } catch { /* ok */ }
     try {
-      const fd = fs.openSync(tmp, 'w');
+      const fd = fs.openSync(tmp, 'w', this.fileMode);
       try { fs.writeSync(fd, contents); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       fs.renameSync(tmp, this.filePath);
     } finally {
@@ -58,9 +60,10 @@ class JsonStore {
 
   writeSync(value) { this._writeNow(this._serialize(value)); }
 
-  update(mutator) {
+  update(mutator, { strict = false } = {}) {
     const run = this.queue.then(() => {
-      const current = this.readSync();
+      // Security-sensitive stores can fail closed rather than restoring an older backup.
+      const current = strict ? JSON.parse(fs.readFileSync(this.filePath, 'utf8')) : this.readSync();
       const next = mutator(current);
       const value = next === undefined ? current : next;
       this._writeNow(this._serialize(value));
@@ -71,9 +74,9 @@ class JsonStore {
   }
 }
 
-function getStore(filePath, defaultValue) {
+function getStore(filePath, defaultValue, options) {
   const key = path.resolve(filePath);
-  if (!stores.has(key)) stores.set(key, new JsonStore(key, defaultValue));
+  if (!stores.has(key)) stores.set(key, new JsonStore(key, defaultValue, options));
   return stores.get(key);
 }
 

@@ -52,7 +52,7 @@ function renderTable() {
     return;
   }
   tbody.innerHTML = sortRows(state.rows).map(s => `<tr>
-    <td><div class="staff-cell">${O8().avatarHtml(s.avatar, s.name, 34)}<div><div class="staff-name">${esc(s.name)}</div><div class="staff-id">${esc(s.id)}</div></div></div></td>
+    <td><div class="staff-cell">${O8().avatarHtml(s.avatar, s.name, 34)}<div><button type="button" class="link-btn staff-name" data-profile="${esc(s.id)}">${esc(s.name)}</button><div class="staff-id">${esc(s.id)}</div></div></div></td>
     <td class="num">${esc(O8().fmtNumber(s.participated))}</td>
     <td class="num">${esc(O8().fmtNumber(s.solo))}</td>
     <td class="num">${esc(O8().fmtNumber(s.shared))}</td>
@@ -98,6 +98,8 @@ async function loadTracker(force) {
 }
 
 function onClick(event) {
+  const profile = event.target.closest ? event.target.closest('[data-profile]') : null;
+  if (profile) { window.openStaffProfile(profile.dataset.profile); return; }
   const btn = event.target.closest ? event.target.closest('.th-sort') : null;
   if (btn && btn.closest('#trackerTable')) {
     const key = btn.dataset.sort;

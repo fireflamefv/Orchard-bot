@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node test/integration.test.js",
+    "test": "node test/integration.test.js && node test/cooldown-bot.test.js && node test/performance.test.js && node test/heatmap.test.js && node test/embed-builder.test.js",
     "preview": "node scripts/preview-dashboard.js"
   },
   "engines": {

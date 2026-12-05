@@ -25,6 +25,12 @@
 <script src="js/submissions.js" defer></script>
 <script src="js/staffTracker.js" defer></script>
 <script src="js/settings.js" defer></script>
+<script src="js/managementAuth.js" defer></script>
+<script src="js/cooldowns.js" defer></script>
+<script src="js/staffProfiles.js" defer></script>
+<script src="js/performance.js" defer></script>
+<script src="js/ticketHeatmap.js" defer></script>
+<script src="js/embedBuilder.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -391,6 +397,25 @@
       <div class="panel-errors" id="tsErrors" hidden><strong>Fix these before saving:</strong><ul id="tsErrorList"></ul></div>
     </section>
 
+    <section class="page" id="page-cooldowns" hidden>
+      <div class="ts-note"><span><strong>Administrator sign-in required.</strong> Sign in under Settings → Management sign-in. Cooldowns start when a ticket is opened, and do not replace the one-open-ticket rule.</span></div>
+      <div class="card"><div class="card-head"><h2>Ticket cooldowns</h2></div><div class="form-body">
+        <div class="field"><label for="cdGuild">Server ID (optional for one server)</label><input id="cdGuild" class="mono" placeholder="Server ID"><button type="button" class="btn btn-ghost btn-sm" id="cdReload">Load server</button></div>
+        <div id="cdMessage" class="field-hint" aria-live="polite"></div>
+        <div id="cdControls" hidden>
+          <div class="field"><label><input id="cdEnabled" type="checkbox"> Enable cooldowns</label></div>
+          <div class="field"><label for="cdGlobal">Global duration (seconds)</label><input id="cdGlobal" type="number" min="0" max="31536000" step="1"><p class="field-hint">Applies after any ticket. Zero disables the global rule.</p></div>
+          <h3>Ticket type durations</h3><p class="field-hint">Each type rule applies after a ticket of that type. If both rules apply, the longer remaining wait wins. Zero disables that type rule.</p><div id="cdTypes" class="grid-2"></div>
+          <div class="field"><label for="cdRoles">Bypass role IDs</label><input id="cdRoles" class="mono" placeholder="Role IDs separated by commas"><p class="field-hint">Only configured roles bypass cooldowns. IDs remain valid if Discord role lists are unavailable; deleted roles cannot bypass.</p><div id="cdRoleOptions" class="check-list"></div></div>
+          <button type="button" class="btn btn-primary" id="cdSave">Save cooldown settings</button>
+        </div>
+      </div></div>
+      <div class="card"><div class="card-head"><div><h2>Active cooldowns</h2><p class="card-sub">Based on recorded ticket openings and current settings. Role bypass is checked at ticket creation, so bypassed staff may still appear here.</p></div></div>
+        <div class="form-body"><div class="field"><label for="cdClearId">Clear a member by Discord user ID</label><input id="cdClearId" class="mono" placeholder="Discord user ID"><button type="button" class="btn btn-ghost btn-sm" id="cdClear">Clear cooldown</button></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Member</th><th>Ticket type and available time</th><th></th></tr></thead><tbody id="cdActive"><tr><td colspan="3">Sign in and load a server.</td></tr></tbody></table></div></div>
+      </div>
+    </section>
+
     <section class="page" id="page-applications" hidden>
       <div class="ts-note">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -525,6 +550,86 @@
     </div>
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
+    <section class="page" id="page-embed-builder" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> Only individual management accounts can manage templates or send embeds. Sends do not trigger mentions.</span></div>
+      <div class="card"><div class="card-head"><div><h2>Embed builder</h2><p class="card-sub">Create a Discord embed, preview it, save a server-specific template, or send it to a text channel.</p></div></div><div class="form-body">
+        <div class="grid-2"><div class="field"><label for="ebGuild">Server ID (optional for one server)</label><input id="ebGuild" class="mono" placeholder="Server ID"><button id="ebLoadServer" class="btn btn-ghost btn-sm" type="button">Load server / refresh channels</button></div><div class="field"><label for="ebTemplate">Saved template</label><select id="ebTemplate"><option value="">New embed</option></select><div class="eb-actions"><button id="ebLoadTemplate" class="btn btn-ghost btn-sm" type="button">Load template</button><button id="ebNew" class="btn btn-ghost btn-sm" type="button">New</button></div></div></div>
+        <p id="ebMessage" class="field-hint" aria-live="polite"></p>
+        <div id="ebControls" hidden><div class="eb-layout"><div>
+          <div class="field"><label for="ebName">Template name</label><input id="ebName" maxlength="80" placeholder="Required when saving"></div>
+          <div class="field"><label for="ebTitle">Title</label><input id="ebTitle" maxlength="256"></div>
+          <div class="field"><label for="ebUrl">Title URL</label><input id="ebUrl" maxlength="2048" type="url" placeholder="https://…"></div>
+          <div class="field"><label for="ebDescription">Description</label><textarea id="ebDescription" maxlength="4096" rows="5"></textarea></div>
+          <div class="grid-2"><div class="field"><label for="ebColor">Color</label><input id="ebColor" maxlength="7" placeholder="#a435ff"></div><div class="field"><label for="ebThumbnail">Thumbnail URL</label><input id="ebThumbnail" maxlength="2048" type="url" placeholder="https://…"></div></div>
+          <div class="grid-2"><div class="field"><label for="ebAuthor">Author name</label><input id="ebAuthor" maxlength="256"></div><div class="field"><label for="ebAuthorUrl">Author URL</label><input id="ebAuthorUrl" maxlength="2048" type="url" placeholder="https://…"></div></div>
+          <div class="field"><label for="ebAuthorIcon">Author icon URL</label><input id="ebAuthorIcon" maxlength="2048" type="url" placeholder="https://…"></div>
+          <div class="grid-2"><div class="field"><label for="ebFooter">Footer text</label><input id="ebFooter" maxlength="2048"></div><div class="field"><label for="ebFooterIcon">Footer icon URL</label><input id="ebFooterIcon" maxlength="2048" type="url" placeholder="https://…"></div></div>
+          <div class="field"><label for="ebImage">Image URL</label><input id="ebImage" maxlength="2048" type="url" placeholder="https://…"></div>
+          <h3>Fields</h3><p class="field-hint">Up to 25; use the arrows to reorder. Each needs a name and value.</p><div id="ebFields"></div><button id="ebAddField" class="btn btn-ghost btn-sm" type="button">Add field</button>
+        </div><div><h3>Live preview</h3><p class="field-hint">Approximate display; Discord renders Markdown and images itself. Remote images load in this browser.</p><div id="ebPreview" class="eb-preview"></div><p id="ebValidation" class="field-hint" aria-live="polite"></p></div></div>
+        <div class="eb-actions"><button id="ebSaveNew" class="btn btn-primary" type="button">Save as new template</button><button id="ebUpdate" class="btn btn-ghost" type="button">Update loaded template</button><button id="ebDelete" class="btn btn-ghost" type="button">Delete loaded template</button></div>
+        <hr><h3>Send to Discord</h3><div class="grid-2"><div class="field"><label for="ebChannel">Channel ID</label><input id="ebChannel" class="mono" placeholder="Discord text channel ID"></div><div class="field"><label for="ebChannels">Available channels</label><select id="ebChannels"><option value="">Choose a channel</option></select></div></div><button id="ebSend" class="btn btn-primary" type="button">Send embed</button>
+        <h3>Recent audit</h3><p class="field-hint">Records template actions and Discord send attempts without embed content. Pending or unconfirmed means the final send outcome is unknown; check Discord before retrying.</p><div id="ebAudit"></div>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="page" id="page-ticket-heatmap" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> The map counts recorded ticket openings and closures, not messages. A ticket opened and closed on the same day contributes two events.</span></div>
+      <div class="card"><div class="card-head"><div><h2>Ticket activity heatmap</h2><p class="card-sub">Uses the dashboard date filter and timezone. Select a day or period to inspect its tickets.</p></div></div><div class="form-body">
+        <div class="grid-2"><div class="field"><label for="hmGuild">Server ID (optional for one server)</label><input id="hmGuild" class="mono" placeholder="Server ID"><button id="hmReload" class="btn btn-ghost btn-sm" type="button">Load server / refresh</button></div><div class="field"><label for="hmView">View</label><select id="hmView"><option value="daily">Daily calendar</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div></div>
+        <p id="hmMessage" class="field-hint" aria-live="polite"></p><p id="hmCoverage" class="field-hint"></p>
+        <div class="hm-legend" aria-label="Recorded activity intensity legend"><span>Recorded events:</span><span class="hm-key hm-level-0">0</span><span class="hm-key hm-level-1">1–2</span><span class="hm-key hm-level-2">3–5</span><span class="hm-key hm-level-3">6–10</span><span class="hm-key hm-level-4">11+</span><span>· No data = unavailable date or timestamps</span></div>
+        <div id="hmMap"></div>
+      </div></div>
+      <div class="card" id="hmDetails" hidden><div class="card-head"><div><h2>Tickets in selected period</h2><p class="card-sub" id="hmDetailTitle"></p></div></div><div class="form-body"><div class="table-wrap"><table class="table"><thead><tr><th>Event</th><th>Ticket</th><th>Member</th><th>Type</th><th>Recorded time</th><th>Current status</th></tr></thead><tbody id="hmRows"></tbody></table></div><div class="pagination"><button id="hmPrev" type="button" class="btn btn-ghost btn-sm">Previous</button><span id="hmPage"></span><button id="hmNext" type="button" class="btn btn-ghost btn-sm">Next</button></div></div></div>
+    </section>
+
+    <section class="page" id="page-staff-comparisons" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> Comparison counts use timestamped recorded evidence, not complete historical activity. Ticket volume alone does not measure quality.</span></div>
+      <div class="card"><div class="card-head"><h2>Staff comparisons</h2></div><div class="form-body">
+        <div class="field"><label for="cmpGuild">Server ID (optional for one server)</label><input id="cmpGuild" class="mono" placeholder="Server ID"><button id="cmpLoad" class="btn btn-ghost btn-sm" type="button">Load server</button></div>
+        <p class="field-hint" id="cmpMessage" aria-live="polite"></p>
+        <div id="cmpControls" hidden><div class="field"><label for="cmpStaff">Select 2–10 staff members</label><select id="cmpStaff" multiple size="6"></select></div>
+          <div class="grid-2"><div class="field"><label for="cmpFrom">From</label><input id="cmpFrom" type="date"></div><div class="field"><label for="cmpTo">To (inclusive)</label><input id="cmpTo" type="date"></div></div>
+          <button id="cmpRun" type="button" class="btn btn-primary">Compare</button></div>
+      </div></div>
+      <div class="card" id="cmpResults" hidden><div class="card-head"><div><h2>Recorded comparison</h2><p class="card-sub" id="cmpRange"></p></div></div><div class="form-body"><div class="table-wrap"><table class="table"><thead><tr><th>Staff</th><th>Participated</th><th>Handled</th><th>Closed</th><th>Solo</th><th>Messages</th><th>Avg first response</th><th>Avg handling</th><th>Recorded evidence</th></tr></thead><tbody id="cmpRows"></tbody></table></div><div id="cmpNotes" class="field-hint"></div><h3>Recorded evidence over time</h3><p class="field-hint">Weekly evidence counts combine first responses, closures, staff additions and timestamped staff messages. These are not quality rankings; No data is not zero.</p><div class="chart-wrap tall"><canvas id="cmpChart" role="img" aria-label="Recorded evidence over time"></canvas></div><div class="table-wrap"><table class="table"><thead id="cmpTrendHead"></thead><tbody id="cmpTrend"></tbody></table></div></div></div>
+    </section>
+    <section class="page" id="page-weekly-reports" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> Administrators configure reports; managers can send a report manually. Reports contain no management notes.</span></div>
+      <div class="card"><div class="card-head"><h2>Weekly staff reports</h2></div><div class="form-body">
+        <div class="field"><label for="wrGuild">Server ID (optional for one server)</label><input id="wrGuild" class="mono" placeholder="Server ID"><button id="wrLoad" type="button" class="btn btn-ghost btn-sm">Load server</button></div>
+        <p id="wrMessage" class="field-hint" aria-live="polite"></p>
+        <div id="wrControls" hidden>
+          <div class="field"><label><input type="checkbox" id="wrEnabled"> Enable automatic reports</label></div>
+          <div class="field"><label for="wrChannel">Destination channel ID</label><input id="wrChannel" class="mono" placeholder="Discord channel ID"><select id="wrChannels" aria-label="Choose destination channel"><option value="">Choose a channel (optional)</option></select></div>
+          <div class="grid-2"><div class="field"><label for="wrDay">Report day</label><select id="wrDay"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></div><div class="field"><label for="wrTime">Report time</label><input id="wrTime" type="time"></div></div>
+          <div class="field"><label for="wrTimezone">Report timezone (optional override)</label><input id="wrTimezone" placeholder="Leave blank to use dashboard timezone"><p class="field-hint" id="wrTimezoneHint"></p></div>
+          <fieldset class="field"><legend>Sections</legend><label><input type="checkbox" data-wr-section="statistics"> Statistics</label> <label><input type="checkbox" data-wr-section="changes"> Changes</label> <label><input type="checkbox" data-wr-section="active"> Recorded activity</label> <label><input type="checkbox" data-wr-section="inactive"> No-activity coverage</label></fieldset>
+          <p class="field-hint" id="wrLast"></p><button id="wrSave" type="button" class="btn btn-primary">Save report settings</button> <button id="wrSend" type="button" class="btn btn-ghost">Send report now</button>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="page" id="page-staff-profiles" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> Profiles and notes are scoped to the selected server. Sign in under Settings → Management sign-in.</span></div>
+      <div class="card"><div class="card-head"><div><h2>Staff profiles</h2><p class="card-sub">Recorded ticket activity, not a measure of staff quality.</p></div></div><div class="form-body">
+        <div class="field"><label for="spGuild">Server ID (optional for one server)</label><input id="spGuild" class="mono" placeholder="Server ID"><button class="btn btn-ghost btn-sm" type="button" id="spLoad">Load server</button></div>
+        <p id="spMessage" class="field-hint" aria-live="polite"></p>
+        <div id="spDirectory" class="check-list"></div>
+      </div></div>
+      <div id="spDetail" hidden>
+        <div class="card"><div class="card-head"><h2>Overview</h2></div><div class="form-body" id="spOverview"></div></div>
+        <div class="card"><div class="card-head"><h2>Ticket statistics</h2></div><div class="form-body" id="spStats"></div></div>
+        <div class="card"><div class="card-head"><div><h2>Performance history</h2><p class="card-sub">Ticket-creation cohorts, not dates of staff actions. Counts reflect information currently recorded on those tickets.</p></div></div><div class="form-body" id="spHistory"></div></div>
+        <div class="card"><div class="card-head"><div><h2>Management notes</h2><p class="card-sub">Private to individual management accounts. Notes are not included in standard exports.</p></div></div><div class="form-body">
+          <form id="spNoteForm"><div class="field"><label for="spCategory">Category (optional)</label><input id="spCategory" maxlength="40"></div><div class="field"><label for="spText">Note</label><textarea id="spText" maxlength="2000" required rows="4"></textarea></div><button class="btn btn-primary" id="spNoteSave" type="submit">Add note</button> <button class="btn btn-ghost" id="spCancelEdit" type="button" hidden>Cancel edit</button></form>
+          <div id="spNotes"></div><h3>Management activity log</h3><div id="spAudit"></div>
+        </div></div>
+      </div>
+    </section>
+
     <section class="page" id="page-settings" hidden>
       <div class="grid-2">
         <div class="card">
@@ -535,6 +640,19 @@
             <div class="field"><label for="setDefaultRange">Default date filter</label><select id="setDefaultRange"></select></div>
             <div class="field"><label for="setTimezone">Timezone</label><input type="text" id="setTimezone" placeholder="e.g. Pacific/Auckland" autocomplete="off" spellcheck="false"><p class="field-hint">Any valid IANA timezone, e.g. <code>Pacific/Auckland</code>, <code>Europe/London</code>, <code>UTC</code>.</p></div>
             <button class="btn btn-primary" id="saveSettingsBtn">Save settings</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Management sign-in</h2></div>
+          <div class="form-body">
+            <p class="field-hint">Individual credentials are separate from the shared dashboard token. Existing pages retain their current access settings.</p>
+            <p id="managementStatus" aria-live="polite">Checking sign-in…</p>
+            <form id="managementLoginForm">
+              <div class="field"><label for="managementUsername">Username</label><input id="managementUsername" autocomplete="username" maxlength="40" required></div>
+              <div class="field"><label for="managementPassword">Password</label><input id="managementPassword" type="password" autocomplete="current-password" required></div>
+              <button class="btn btn-primary" type="submit">Sign in</button>
+            </form>
+            <button class="btn" type="button" id="managementLogout" hidden>Sign out of management</button>
           </div>
         </div>
         <div class="card">
