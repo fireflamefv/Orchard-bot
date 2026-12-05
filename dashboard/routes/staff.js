@@ -2,6 +2,7 @@
 /** routes/staff.js — GET /api/staff and GET /api/staff/:id?range=&from=&to= */
 const express = require('express');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const activity = require('../lib/activity');
 const { asyncHandler, rangeFromQuery, publicEvent } = require('../lib/http');
@@ -19,7 +20,7 @@ module.exports = function staffRouter() {
 
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
     const list = stats.staffBreakdown(tickets, range);
     res.json({ range: { preset: range.preset, label: range.label }, staff: list, leaderboards: leaderboards(list) });
   }));
@@ -28,7 +29,7 @@ module.exports = function staffRouter() {
     const id = String(req.params.id || '');
     if (!/^\d{5,25}$/.test(id)) return res.status(400).json({ error: 'Invalid staff ID' });
     const range = rangeFromQuery(req);
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
     const list = stats.staffBreakdown(tickets, range);
     const base = list.find(s => s.id === id) || {
       id, name: `user-${id}`, avatar: null, handled: 0, closed: 0, messages: 0,
@@ -47,7 +48,7 @@ module.exports = function staffRouter() {
         ownerName: t.ownerName || null, ownerId: t.ownerId,
       }));
 
-    const events = [...activity.readActivity()]
+    const events = [...scope.requestEvents(req, activity.readActivity(), tickets)]
       .filter(e => e.actorId === id)
       .sort((a, b) => new Date(b.at) - new Date(a.at))
       .slice(0, 25)

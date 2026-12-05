@@ -5,6 +5,7 @@
  */
 const express = require('express');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const activity = require('../lib/activity');
 const settings = require('../lib/settings');
@@ -73,7 +74,7 @@ module.exports = function exportsRouter() {
     if (!['csv', 'json'].includes(format)) return res.status(400).json({ error: 'format must be "csv" or "json"' });
 
     const timezone = settings.getSettingsSync().timezone;
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
     const stampName = type;
 
     if (type === 'ticket-stats' || type === 'category-stats') {
@@ -198,7 +199,7 @@ module.exports = function exportsRouter() {
     }
 
     if (type === 'activity-logs') {
-      const events = filterActivity(activity.readActivity(), req.query)
+      const events = filterActivity(scope.requestEvents(req, activity.readActivity(), tickets), req.query)
         .sort((a, b) => new Date(a.at) - new Date(b.at))
         .slice(0, MAX_ROWS);
       const rows = events.map(e => ({

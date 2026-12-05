@@ -2,6 +2,8 @@
 /** routes/activity.js — GET /api/activity (search/filter/paginate) · GET /api/activity/types */
 const express = require('express');
 const activity = require('../lib/activity');
+const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const { asyncHandler, rangeFromQuery, parsePage, publicEvent } = require('../lib/http');
 
 module.exports = function activityRouter() {
@@ -12,7 +14,7 @@ module.exports = function activityRouter() {
   }));
 
   router.get('/', asyncHandler(async (req, res) => {
-    let events = activity.readActivity();
+    let events = scope.requestEvents(req, activity.readActivity(), req.managementGuildId ? await tsource.listTickets() : []);
 
     const q = String(req.query.search || '').trim().toLowerCase();
     if (q) {

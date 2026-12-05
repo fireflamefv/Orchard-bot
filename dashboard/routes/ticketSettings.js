@@ -43,9 +43,9 @@ function publicConfig(cfg) {
 
 /** Top reason phrases across everything this bot recorded (reasons are only stored for tickets
  *  opened after the feature shipped — older records honestly show up in `unrecorded`). */
-async function reasonStatsFor() {
+async function reasonStatsFor(guildId) {
   try {
-    const tickets = await tsource.listTickets();
+    const tickets = (await tsource.listTickets()).filter(t => !guildId || t.guildId === guildId);
     const reasonTexts = [];
     let unrecorded = 0;
     for (const t of tickets) {
@@ -69,7 +69,7 @@ module.exports = function ticketSettingsRouter(ctx = {}) {
     const [cfg, options, reasonStats] = await Promise.all([
       store.getGuild(guildId).catch(err => { console.error('[ticket-settings] read failed:', err.message); return null; }),
       discordOptions(ctx.client, guildId, { force: req.query.refresh === '1' }),
-      reasonStatsFor(),
+      reasonStatsFor(req.managementGuildId),
     ]);
     res.json({ guildId, config: publicConfig(cfg), options, reasonStats });
   }));

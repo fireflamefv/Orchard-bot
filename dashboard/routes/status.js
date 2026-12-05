@@ -4,6 +4,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const activity = require('../lib/activity');
 const settings = require('../lib/settings');
 const paths = require('../lib/paths');
@@ -12,11 +13,9 @@ const { asyncHandler } = require('../lib/http');
 
 let clientRef = null;
 
-async function storageCounts() {
+async function storageCounts(guildId) {
   let ticketsCount = 0, activityCount = 0, transcriptsCount = 0;
-  try { ticketsCount = (await tsource.listTickets()).length; } catch { ticketsCount = 0; }
-  try { activityCount = activity.readActivity().length; } catch { activityCount = 0; }
-  try { transcriptsCount = fs.existsSync(paths.transcriptsDir()) ? fs.readdirSync(paths.transcriptsDir()).filter(f => f.endsWith('.html')).length : 0; } catch { transcriptsCount = 0; }
+  try { const tickets = await tsource.listTickets(); const own = guildId ? scope.ticketsFor(tickets, guildId) : tickets; ticketsCount = own.length; activityCount = guildId ? scope.eventsFor(activity.readActivity(), own, guildId).length : activity.readActivity().length; transcriptsCount = guildId ? own.filter(t => t.transcript?.generated && t.transcript?.file).length : (fs.existsSync(paths.transcriptsDir()) ? fs.readdirSync(paths.transcriptsDir()).filter(f => f.endsWith('.html')).length : 0); } catch { /* no counts available */ }
   return { ticketsCount, activityCount, transcriptsCount };
 }
 
@@ -52,7 +51,7 @@ module.exports = function statusRouter(ctx) {
   const router = express.Router();
 
   router.get('/', asyncHandler(async (req, res) => {
-    const counts = await storageCounts();
+    const counts = await storageCounts(req.managementGuildId);
     res.json({
       ok: true,
       uptimeSeconds: Math.floor(process.uptime()),

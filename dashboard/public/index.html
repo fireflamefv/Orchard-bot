@@ -26,11 +26,13 @@
 <script src="js/staffTracker.js" defer></script>
 <script src="js/settings.js" defer></script>
 <script src="js/managementAuth.js" defer></script>
+<script src="js/managementRoles.js" defer></script>
 <script src="js/cooldowns.js" defer></script>
 <script src="js/staffProfiles.js" defer></script>
 <script src="js/performance.js" defer></script>
 <script src="js/ticketHeatmap.js" defer></script>
 <script src="js/embedBuilder.js" defer></script>
+<script src="js/autoresponder.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -550,6 +552,26 @@
     </div>
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
+    <section class="page" id="page-autoresponder" hidden>
+      <div class="ts-note"><span><strong>Administrator sign-in required.</strong> Auto responses can post anywhere the bot has permission, except excluded channels. Bot and webhook messages are ignored; mentions never ping.</span></div>
+      <div class="card"><div class="card-head"><div><h2>Autoresponder</h2><p class="card-sub">Rules are evaluated in order. The first eligible matching rule wins. Save settings to activate changes.</p></div></div><div class="form-body">
+        <div class="field"><label for="arGuild">Server ID (optional for one server)</label><input id="arGuild" class="mono" placeholder="Server ID"><button type="button" id="arLoad" class="btn btn-ghost btn-sm">Load server / refresh Discord lists</button></div>
+        <p id="arMessage" class="field-hint" aria-live="polite"></p><div id="arControls" hidden>
+        <div class="field"><label><input type="checkbox" id="arEnabled"> Enable autoresponder</label></div>
+        <div class="field"><label for="arExcluded">Excluded channel IDs (all rules)</label><input id="arExcluded" class="mono" placeholder="IDs separated by commas"><p class="field-hint">Runs in all other accessible server channels. Excluding a parent also excludes its threads. Select below or paste IDs if lists are unavailable.</p><div id="arChannels" class="check-list"></div></div>
+        <h3>Ordered rules</h3><div id="arList"></div><button type="button" id="arNew" class="btn btn-ghost btn-sm">Add rule</button>
+        <div id="arEditor" class="eb-field" hidden><h3 id="arEditorTitle">Rule</h3><div class="grid-2"><div class="field"><label for="arTrigger">Trigger</label><input id="arTrigger" maxlength="200" placeholder="hello or {*} for any message"></div><div class="field"><label for="arType">Response type</label><select id="arType"><option value="text">Text message</option><option value="embed">Embed</option><option value="reaction">Reactions</option><option value="components">Components V2 text display</option></select></div></div>
+        <div class="eb-actions"><label><input type="checkbox" id="arRuleEnabled" checked> Rule enabled</label><label><input type="checkbox" id="arWildcard"> Wildcard (trigger anywhere in message)</label></div>
+        <div id="arTextArea" class="field"><label for="arText">Response text</label><textarea id="arText" rows="5" maxlength="4000"></textarea><p class="field-hint">Variables: {user}, {username}, {server}, {channel}, {avatar}, {everyone}, {here}, {@username}, {&role}, {#channel}. Named lookups use Discord’s current cache. Mentions display but never ping.</p></div>
+        <div id="arEmbedArea" hidden><div class="field"><label for="arTemplate">Load an embed template (optional)</label><select id="arTemplate"><option value="">Choose a saved template</option></select><button id="arUseTemplate" type="button" class="btn btn-ghost btn-sm">Use template</button></div><div class="field"><label for="arEmbedTitle">Embed title</label><input id="arEmbedTitle" maxlength="256"></div><div class="field"><label for="arEmbedDescription">Embed description</label><textarea id="arEmbedDescription" maxlength="4096" rows="4"></textarea></div><div class="field"><label for="arEmbedColor">Embed color</label><input id="arEmbedColor" maxlength="7" placeholder="#a435ff"></div><p class="field-hint">Using a template also retains its fields, images, author and footer. Change those in Embed Builder and reload the template.</p></div>
+        <div id="arReactionArea" class="field" hidden><label for="arReactions">Reactions (one emoji per line, up to 3)</label><textarea id="arReactions" rows="3" placeholder="👋"></textarea></div>
+        <div class="grid-2"><div class="field"><label for="arRuleChannels">Additional excluded channel IDs</label><input id="arRuleChannels" class="mono" placeholder="Comma-separated IDs"></div><div class="field"><label for="arCooldown">Per-user cooldown (seconds)</label><input id="arCooldown" type="number" min="0" max="86400" value="10"><p class="field-hint">In-memory and resets after a restart. A one-second minimum prevents concurrent duplicates.</p></div></div>
+        <div class="grid-2"><div class="field"><label for="arIgnoredRoles">Ignored role IDs</label><input id="arIgnoredRoles" class="mono" placeholder="Comma-separated IDs"></div><div class="field"><label for="arRequiredRoles">Required role IDs (any)</label><input id="arRequiredRoles" class="mono" placeholder="Comma-separated IDs"></div></div>
+        <div class="eb-actions"><button type="button" id="arApply" class="btn btn-primary btn-sm">Apply rule to list</button><button type="button" id="arCancel" class="btn btn-ghost btn-sm">Cancel</button></div></div>
+        <div class="eb-actions"><button type="button" id="arSave" class="btn btn-primary">Save settings</button></div><h3>Recent settings audit</h3><div id="arAudit"></div></div>
+      </div></div>
+    </section>
+
     <section class="page" id="page-embed-builder" hidden>
       <div class="ts-note"><span><strong>Management sign-in required.</strong> Only individual management accounts can manage templates or send embeds. Sends do not trigger mentions.</span></div>
       <div class="card"><div class="card-head"><div><h2>Embed builder</h2><p class="card-sub">Create a Discord embed, preview it, save a server-specific template, or send it to a text channel.</p></div></div><div class="form-body">
@@ -654,6 +676,10 @@
             </form>
             <button class="btn" type="button" id="managementLogout" hidden>Sign out of management</button>
           </div>
+        </div>
+        <div class="card" id="managementRolesCard" hidden>
+          <div class="card-head"><h2>Management Roles</h2></div>
+          <div class="form-body"><p id="managementRolesDeveloper" class="field-hint"></p><div class="field"><label for="managementRolesSelect">Management Roles</label><select id="managementRolesSelect" multiple size="8"></select><p class="field-hint">Choose multiple roles. The Developer Role is managed separately with /setupdevrole.</p></div><p id="managementRolesStatus" class="field-hint" aria-live="polite"></p><button type="button" class="btn btn-primary" id="managementRolesSave">Save Management Roles</button></div>
         </div>
         <div class="card">
           <div class="card-head"><h2>System information</h2></div>

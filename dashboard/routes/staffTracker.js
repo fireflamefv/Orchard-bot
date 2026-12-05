@@ -17,6 +17,7 @@
 const express = require('express');
 const { PermissionFlagsBits } = require('discord.js');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const store = require('../../src/store');
 const { asyncHandler, rangeFromQuery } = require('../lib/http');
@@ -26,7 +27,7 @@ module.exports = function staffTrackerRouter(ctx = {}) {
 
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
     const inRange = tickets.filter(t => stats.createdInRange(t, range.fromMs, range.toMs));
 
     const staff = new Map();

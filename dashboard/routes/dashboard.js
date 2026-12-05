@@ -2,6 +2,7 @@
 /** routes/dashboard.js — GET /api/dashboard?range=&from=&to= */
 const express = require('express');
 const tsource = require('../lib/ticketSource');
+const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const activity = require('../lib/activity');
 const settings = require('../lib/settings');
@@ -19,13 +20,13 @@ module.exports = function dashboardRouter() {
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);
     const timezone = settings.getSettingsSync().timezone;
-    const tickets = await tsource.listTickets();
+    const tickets = scope.requestTickets(req, await tsource.listTickets());
     const k = stats.kpis(tickets, range, timezone);
     const series = stats.buildSeries(tickets, range, timezone);
     const ops = stats.operations(tickets, range, timezone);
     const cats = stats.categoryBreakdown(tickets, range);
     const popular = stats.mostPopular(cats);
-    const events = [...activity.readActivity()].sort((a, b) => new Date(b.at) - new Date(a.at));
+    const events = [...scope.requestEvents(req, activity.readActivity(), tickets)].sort((a, b) => new Date(b.at) - new Date(a.at));
     const recentActivity = events.slice(0, 10).map(publicEvent);
     const recentStaffActivity = events.filter(e => e.actorId && STAFF_TYPES.has(e.type)).slice(0, 8).map(publicEvent);
 
