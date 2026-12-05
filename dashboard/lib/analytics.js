@@ -129,6 +129,11 @@ async function recordTicketMessage(ticket, message, member) {
         if (staff) {
           t.staffMessageCount = (t.staffMessageCount || 0) + 1;
           t.messagesByStaff[author.id] = (t.messagesByStaff[author.id] || 0) + 1;
+          // Timestamped metadata for date-range comparisons; no message content is retained.
+          if (message.id && typeof message.id === 'string') {
+            if (t.staffMessageEvents == null) t.staffMessageEvents = [];
+            if (Array.isArray(t.staffMessageEvents) && !t.staffMessageEvents.some(event => event && event.id === message.id)) t.staffMessageEvents.push({ id: message.id, userId: author.id, at: now });
+          }
           if (!t.staffIds.includes(author.id)) t.staffIds.push(author.id);
           t.staffNames[author.id] = author.username;
           const av = userAvatar(author); if (av) t.staffAvatars[author.id] = av;

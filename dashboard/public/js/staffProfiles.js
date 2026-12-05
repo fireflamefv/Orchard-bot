@@ -83,7 +83,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.addEventListener('management-session-changed', e => { if (!e.detail.signedIn) { wipe(); $('spMessage').textContent = 'Sign in with a management account under Settings.'; } });
 });
-window.openStaffProfile = id => {
+window.openStaffProfile = (id, guildId) => {
+  if (guildId && state.guild !== guildId) { state.guild = guildId; $('spGuild').value = guildId; state.loaded = false; }
   state.id = id; state.generation++; $('spDetail').hidden = true;
   document.querySelector('[data-nav="staff-profiles"]').click();
 };

@@ -320,6 +320,7 @@ client.once(Events.ClientReady, async readyClient => {
   try { await retireLegacyControlPanel(readyClient); } catch (error) { console.error("[controlPanel] retire migration failed:", error); }
   try { await retireFaqConfig(readyClient); } catch (error) { console.error("[faqs] retire migration failed:", error); }
   console.log(`Ready as ${readyClient.user.tag}`);
+  try { require("../dashboard/lib/weeklyReports").start(client); } catch (error) { console.error("[weekly-reports] scheduler failed to start:", error.message); }
   // Local analytics website (127.0.0.1 only). Never let dashboard failure affect the bot.
   try {
     const { startDashboard } = require("../dashboard/server");
@@ -583,6 +584,7 @@ async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`\n${signal} received — shutting down…`);
+  try { require("../dashboard/lib/weeklyReports").stop(); } catch {}
   try {
     const { stopDashboard } = require("../dashboard/server");
     await stopDashboard();

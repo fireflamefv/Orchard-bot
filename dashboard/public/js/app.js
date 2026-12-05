@@ -19,6 +19,10 @@ const NAV = [
     { id: 'dashboard', label: 'Home', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5M7 10.5V19h10v-8.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
     { id: 'analytics', label: 'Analytics', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M6.5 16l4-5 3.5 3L19 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="7.5" r="1.15" fill="currentColor"/></svg>' },
   ] },
+  { group: 'Analytics', items: [
+    { id: 'staff-comparisons', label: 'Staff Comparisons', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 16V9m5 7V5m5 11v-4" stroke="currentColor" stroke-width="1.6"/></svg>' },
+    { id: 'weekly-reports', label: 'Weekly Reports', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="15" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4m8-4v4M4 10h16" stroke="currentColor" stroke-width="1.6"/></svg>' },
+  ] },
   { group: 'Tickets', items: [
     { id: 'ticket-settings', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 7.2 12 11.4l7.5-4.2M12 11.4V21" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     { id: 'panel', label: 'Ticket Panels', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4.5" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/><rect x="7.5" y="8.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' },
@@ -259,6 +263,7 @@ function refreshCurrentPage() {
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
     'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
     'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles,
+    'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports,
   };
   const fn = renderers[state.currentPage];
   if (typeof fn === 'function') {

@@ -285,6 +285,31 @@ async function seed() {
     assert.equal((await fetch(BASE + '/data/management-notes.json')).status, 404);
   });
 
+  await step('Comparisons and weekly reports enforce roles and send only recorded evidence', async () => {
+    const origin = BASE, authHeaders = { cookie: managementCookie, origin, 'content-type': 'application/json' };
+    const managerLogin = await fetch(BASE + '/api/management-auth/login', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'ordinary.manager', password: 'ordinary-manager-password' }) });
+    const managerCookie = managerLogin.headers.get('set-cookie').split(';')[0];
+    const managerHeaders = { ...authHeaders, cookie: managerCookie };
+    assert.equal((await fetch(BASE + '/api/performance/reports')).status, 401);
+    const ids = '800000000000000101,800000000000000102';
+    const query = '/api/performance/compare?from=2020-01-01&to=2020-01-31&ids=' + ids;
+    const comparison = await fetch(BASE + query, { headers: managerHeaders }); assert.equal(comparison.status, 200);
+    const compared = await comparison.json(); assert.equal(compared.rows.length, 2); assert.equal(compared.rows[0].messages, null); assert.equal(compared.rows[0].solo, null);
+    assert.equal((await fetch(BASE + '/api/performance/compare?from=2020-02-30&to=2020-03-01&ids=' + ids, { headers: managerHeaders })).status, 422);
+    const cfg = { enabled: true, channelId: '800000000000009999', day: 1, time: '09:00', timezone: 'Pacific/Auckland', sections: ['statistics', 'changes', 'active', 'inactive'] };
+    const configReq = h => fetch(BASE + '/api/performance/reports', { method: 'PUT', headers: h, body: JSON.stringify({ config: cfg }) });
+    assert.equal((await configReq(managerHeaders)).status, 403); assert.equal((await configReq(authHeaders)).status, 200);
+    let sent;
+    const guild = mainClient.guilds.cache.get('guild-test');
+    guild.members = { me: {} };
+    guild.channels = { fetch: async () => ({ guildId: 'guild-test', isTextBased: () => true, permissionsFor: () => ({ has: () => true }), send: async payload => { sent = payload; } }) };
+    const manual = await fetch(BASE + '/api/performance/reports/send', { method: 'POST', headers: managerHeaders, body: '{}' });
+    assert.equal(manual.status, 200); assert.ok(sent); assert.ok(!JSON.stringify(sent.embeds[0].toJSON()).includes('secret-persistent-orchard-739'));
+    assert.deepEqual(sent.allowedMentions, { parse: [] });
+    assert.ok(require('../dashboard/lib/activity').readActivity().some(e => e.type === 'weekly_report_manual' && e.actorName === 'ordinary.manager'));
+    assert.equal((await fetch(BASE + '/api/performance/reports?guildId=other-guild', { headers: managerHeaders })).status, 403);
+  });
+
   await step('GET / serves the website', async () => {
     const r = await fetch(`${BASE}/`);
     const body = await r.text();
@@ -708,8 +733,10 @@ async function seed() {
     assert.equal(savedCooldown.config.globalSeconds, 14400);
     assert.ok(savedCooldown.cleared['800000000000000001'], 'manual clear survives restart');
     assert.equal(require('../dashboard/lib/managementNotes').list('guild-test', '800000000000000101')[0].text, 'secret-persistent-orchard-739', 'private notes survive restart');
+    assert.equal(require('../dashboard/lib/weeklyReports').get('guild-test').config.timezone, 'Pacific/Auckland', 'report settings survive restart');
     const child = require('node:child_process').execFileSync(process.execPath, ['-e', "const c=require('./src/cooldowns').getRecord('guild-test'); if(c.config.globalSeconds!==14400 || !c.cleared['800000000000000001']) process.exit(3)"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: tmpDir } });
     assert.ok(child, 'a fresh process reads persisted cooldown state');
+    require('node:child_process').execFileSync(process.execPath, ['-e', "if(require('./dashboard/lib/weeklyReports').get('guild-test').config.timezone!=='Pacific/Auckland')process.exit(3)"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: tmpDir } });
     require('node:child_process').execFileSync(process.execPath, ['-e', "const n=require('./dashboard/lib/managementNotes').list('guild-test','800000000000000101'); if(!n.some(x=>x.text==='secret-persistent-orchard-739'))process.exit(3)"], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: tmpDir } });
     const dash = await rawGet('/api/dashboard?range=all');
     const body = JSON.parse(dash.body.toString('utf8'));

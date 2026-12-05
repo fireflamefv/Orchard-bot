@@ -1,0 +1,61 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orchard-performance-'));
+process.env.ORCHARD_DATA_DIR = dir;
+const perf = require('../dashboard/lib/performance');
+const weekly = require('../dashboard/lib/weeklyReports');
+const store = require('../src/store');
+const analytics = require('../dashboard/lib/analytics');
+const uid = '800000000000000101', other = '800000000000000102', guild = 'guild-test', channelId = '800000000000009999';
+(async () => {
+  const dst = perf.range('2026-09-27', '2026-09-27', 'Pacific/Auckland');
+  assert.equal(dst.toMs - dst.fromMs, 23 * 3600000, 'DST spring day has 23 hours');
+  assert.throws(() => perf.range('2026-02-30', '2026-03-02', 'UTC'));
+  const period = perf.range('2026-11-23', '2026-11-29', 'UTC');
+  const tickets = [
+    { guildId: guild, channelId: 'a', staffIds: [uid], createdAt: '2026-11-22T23:00:00Z', firstResponderId: uid, firstResponseAt: '2026-11-23T00:00:00Z', closedBy: uid, closedAt: '2026-11-24T00:00:00Z', staffMessageEvents: [{ id: '1', userId: uid, at: '2026-11-25T10:00:00Z' }] },
+    { guildId: 'different-guild', channelId: 'b', staffIds: [uid], firstResponderId: uid, firstResponseAt: '2026-11-25T00:00:00Z' },
+  ];
+  const rows = perf.compare(tickets, [], guild, [uid, other], period);
+  assert.equal(rows[0].participated, 1); assert.equal(rows[0].handled, 1); assert.equal(rows[0].closed, 1); assert.equal(rows[0].messages, 1); assert.equal(rows[0].solo, null);
+  assert.equal(rows[0].avgFirstResponseMs, 3600000); assert.equal(rows[0].avgHandlingMs, 25 * 3600000);
+  assert.equal(rows[1].messages, null); assert.equal(rows[1].recordedActivity, null); assert.equal(rows[0].previous.messages, null);
+  const old = perf.compute([{ ...tickets[0], staffMessageEvents: undefined, messagesByStaff: { [uid]: 70 } }], [], guild, [uid], period.fromMs, period.toMs);
+  assert.equal(old[0].messages, null, 'untimed aggregate messages are never invented in a period');
+  await store.setGuild(guild, {});
+  await store.saveTicket({ guildId: guild, channelId: 'a', ownerId: '800000000000000010', type: 'support', status: 'open', createdAt: new Date().toISOString() });
+  const t = await store.getTicket('a');
+  await analytics.recordTicketMessage(t, { id: '900000000000000001', author: { id: uid, username: 'Staff', bot: false } }, { permissions: { has: () => true } });
+  const tracked = await store.getTicket('a');
+  assert.equal(tracked.staffMessageEvents.length, 1); assert.equal(tracked.staffMessageEvents[0].userId, uid); assert.ok(tracked.staffMessageEvents[0].at); assert.ok(!JSON.stringify(tracked.staffMessageEvents).includes('content'));
+  let sent = [];
+  const discordChannel = { guildId: guild, isTextBased: () => true, permissionsFor: () => ({ has: () => true }), send: async payload => { sent.push(payload); } };
+  const client = { guilds: { cache: new Map([[guild, { members: { me: {} }, channels: { fetch: async id => id === channelId ? discordChannel : null } }]]) } };
+  let cfg = { enabled: true, channelId, day: 1, time: '09:00', timezone: 'UTC', sections: ['statistics','changes','active','inactive'] };
+  assert.equal(weekly.validate(cfg).errors.length, 0); assert.ok(weekly.validate({ ...cfg, timezone: 'invalid-zone' }).errors.length);
+  await weekly.save(guild, cfg);
+  await weekly.tick(client, new Date('2026-11-30T08:59:00Z')); assert.equal(sent.length, 0);
+  await Promise.all([weekly.tick(client, new Date('2026-11-30T09:00:00Z')), weekly.tick(client, new Date('2026-11-30T09:00:00Z'))]);
+  await weekly.tick(client, new Date('2026-11-30T10:00:00Z')); assert.equal(sent.length, 1, 'scheduled run cannot duplicate');
+  assert.equal(weekly.get(guild).lastAttempt.status, 'sent');
+  require('node:child_process').execFileSync(process.execPath, ['-e', `const w=require('./dashboard/lib/weeklyReports'); const c={guilds:{cache:new Map([['guild-test',{members:{me:{}},channels:{fetch:async()=>({guildId:'guild-test',isTextBased:()=>true,permissionsFor:()=>({has:()=>true}),send:async()=>{process.exitCode=5}})}}]])}}; w.tick(c,new Date('2026-11-30T10:00:00Z'));`], { cwd: path.resolve(__dirname, '..'), env: { ...process.env, ORCHARD_DATA_DIR: dir } });
+  const embed = JSON.stringify(sent[0].embeds[0].toJSON()); assert.match(embed, /2026-11-23 through 2026-11-29/); assert.match(embed, /No data/); assert.ok(!embed.includes('management note'));
+  assert.deepEqual(sent[0].allowedMentions, { parse: [] });
+  cfg = { ...cfg, day: 0, time: '02:30', timezone: 'Pacific/Auckland' }; await weekly.save(guild, cfg);
+  await weekly.tick(client, new Date('2026-04-04T13:30:00Z')); await weekly.tick(client, new Date('2026-04-04T14:30:00Z'));
+  assert.equal(sent.length, 2, 'repeated fall-back hour sends once');
+  await weekly.tick(client, new Date('2026-09-26T14:00:00Z'));
+  assert.equal(sent.length, 3, 'a skipped local schedule time runs at the next valid local time');
+  discordChannel.permissionsFor = () => ({ has: () => false });
+  await assert.rejects(() => weekly.send(client, guild, cfg), /needs View Channel/);
+  cfg = { ...cfg, day: 1, time: '09:00', timezone: 'UTC' }; await weekly.save(guild, cfg);
+  await weekly.tick(client, new Date('2026-12-07T09:00:00Z'));
+  assert.equal(weekly.get(guild).lastAttempt.status, 'failed');
+  await weekly.tick(client, new Date('2026-12-07T10:00:00Z'));
+  assert.equal(sent.length, 3, 'failed delivery is not duplicated automatically');
+  const file = path.join(dir, 'weekly-reports.json'), good = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, '{bad'); assert.throws(() => weekly.get(guild), /unreadable/); fs.writeFileSync(file, good);
+
+  console.log('Performance timezone, evidence, missing data, message capture, scheduler and mocked Discord send checks passed.');
+})().catch(err => { console.error(err); process.exitCode = 1; }).finally(() => { weekly.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
