@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+process.env.ORCHARD_DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'orchard-embed-test-'));
+const b=require('../dashboard/lib/embedBuilder');
+const actor={id:'11111111-1111-4111-8111-111111111111',username:'manager.one'};
+const embed={title:'Hello',description:'Content',color:'#a435ff',fields:[{name:'First',value:'One',inline:true},{name:'Second',value:'Two',inline:false}]};
+(async()=>{
+ assert.equal(b.validate(embed).errors.length,0);
+ for(const x of [{},{title:'x'.repeat(257)},{title:'ok',url:'javascript:alert(1)'},{authorIcon:'https://example.com/a.png'},{title:'ok',color:'#zzzzzz'},{fields:Array.from({length:26},()=>({name:'a',value:'b',inline:false}))},{fields:[{name:'',value:'x',inline:false}]},{title:'x',description:'a'.repeat(4096),footer:'b'.repeat(1904)}]) assert.ok(b.validate(x).errors.length,JSON.stringify(x).slice(0,100));
+ const e=b.discordEmbed(b.validate(embed).value); assert.equal(e.color,0xa435ff);assert.equal(e.fields[0].name,'First');
+ const t=await b.mutate('guild-a','create',null,'Greeting',embed,actor);assert.equal(b.list('guild-a').templates.length,1);assert.equal(b.list('guild-b').templates.length,0);
+ await b.mutate('guild-a','update',t.id,'Updated',{...embed,fields:[...embed.fields].reverse()},actor);assert.equal(b.list('guild-a').templates[0].embed.fields[0].name,'Second');
+ await assert.rejects(b.mutate('guild-b','delete',t.id,null,null,actor),/not found/);
+ const channelId='800000000000009999';let payload;const channel={id:channelId,guildId:'guild-a',type:0,permissionsFor:()=>({has:()=>true}),send:async p=>{payload=p;return {id:'123456789012345678'};}};
+ const client={guilds:{cache:new Map([['guild-a',{channels:{fetch:async()=>channel},members:{me:{}}}]])}};
+ await b.send(client,'guild-a',channelId,embed,actor);assert.deepEqual(payload.allowedMentions,{parse:[]});assert.equal(b.list('guild-a').audit[0].status,'sent');
+ channel.permissionsFor=()=>({has:()=>false});await assert.rejects(b.send(client,'guild-a',channelId,embed,actor),/needs View Channel/);
+ channel.permissionsFor=()=>({has:()=>true});channel.send=async()=>{throw Error('Discord token or sensitive detail')};await assert.rejects(b.send(client,'guild-a',channelId,embed,actor),/did not confirm delivery/);assert.equal(b.list('guild-a').audit[0].status,'unconfirmed');
+ channel.guildId='guild-b';await assert.rejects(b.send(client,'guild-a',channelId,embed,actor),/available server/);
+ await b.mutate('guild-a','delete',t.id,null,null,actor);assert.equal(b.list('guild-a').templates.length,0);assert.equal(b.list('guild-a').audit[0].action,'delete');
+ const f=path.join(process.env.ORCHARD_DATA_DIR,'embed-templates.json');assert.equal(fs.statSync(f).mode&0o777,0o600);fs.writeFileSync(f,'{bad');assert.throws(()=>b.list('guild-a'),/invalid/);
+ console.log('Embed validation, template persistence, isolation, audit and mocked Discord send tests passed.');fs.rmSync(process.env.ORCHARD_DATA_DIR,{recursive:true,force:true});
+})().catch(e=>{console.error(e);process.exit(1)});

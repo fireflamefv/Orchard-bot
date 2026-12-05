@@ -327,6 +327,27 @@ async function seed() {
     assert.ok(!JSON.stringify(detail).includes('secret-persistent-orchard-739'));
   });
 
+  await step('Embed builder enforces management identity, guild scope, CSRF, templates and Discord permissions', async () => {
+    assert.equal((await fetch(BASE + '/api/embeds')).status, 401);
+    assert.equal((await fetch(BASE + '/api/embeds/send', {method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status, 401);
+    const login = await fetch(BASE + '/api/management-auth/login', {method:'POST',headers:{origin:BASE,'content-type':'application/json'},body:JSON.stringify({username:'ordinary.manager',password:'ordinary-manager-password'})});
+    const cookie=login.headers.get('set-cookie').split(';')[0], headers={cookie,origin:BASE,'content-type':'application/json'};
+    assert.equal((await fetch(BASE + '/api/embeds?guildId=other-guild',{headers})).status,403);
+    const body={name:'Test',embed:{title:'Hello',fields:[{name:'Name',value:'Value',inline:false}]}};
+    assert.equal((await fetch(BASE + '/api/embeds/templates',{method:'POST',headers:{...headers,origin:'https://evil.example'},body:JSON.stringify(body)})).status,403);
+    assert.equal((await fetch(BASE + '/api/embeds/templates',{method:'POST',headers,body:JSON.stringify({name:'Invalid',embed:{title:'x'.repeat(257)}})})).status,422);
+    const create=await fetch(BASE + '/api/embeds/templates',{method:'POST',headers,body:JSON.stringify(body)});assert.equal(create.status,201);const t=(await create.json()).template;
+    const list=await fetch(BASE + '/api/embeds',{headers});assert.equal(list.headers.get('cache-control'),'no-store');assert.ok((await list.json()).templates.some(x=>x.id===t.id));
+    const update=await fetch(BASE + '/api/embeds/templates/'+t.id,{method:'PUT',headers,body:JSON.stringify({...body,name:'Updated'})});assert.equal(update.status,200);
+    const guild=mainClient.guilds.cache.get('guild-test');let sent;guild.members={me:{}};guild.channels={fetch:async()=>({guildId:'guild-test',type:0,permissionsFor:()=>({has:()=>true}),send:async p=>{sent=p;return{id:'123456789012345678'};}})};
+    const sendBody={channelId:'800000000000009999',embed:body.embed};
+    assert.equal((await fetch(BASE + '/api/embeds/send',{method:'POST',headers,body:JSON.stringify(sendBody)})).status,200);assert.deepEqual(sent.allowedMentions,{parse:[]});
+    guild.channels.fetch=async()=>({guildId:'guild-test',type:0,permissionsFor:()=>({has:()=>false}),send:async()=>{throw Error('must not send');}});
+    assert.equal((await fetch(BASE + '/api/embeds/send',{method:'POST',headers,body:JSON.stringify(sendBody)})).status,422);
+    const history=(await (await fetch(BASE + '/api/embeds',{headers})).json()).audit;assert.ok(history.some(a=>a.action==='send'&&a.status==='sent'&&a.actor.username==='ordinary.manager'));
+    assert.equal((await fetch(BASE + '/api/embeds/templates/'+t.id,{method:'DELETE',headers,body:'{}'})).status,200);
+  });
+
   await step('GET / serves the website', async () => {
     const r = await fetch(`${BASE}/`);
     const body = await r.text();

@@ -30,6 +30,7 @@
 <script src="js/staffProfiles.js" defer></script>
 <script src="js/performance.js" defer></script>
 <script src="js/ticketHeatmap.js" defer></script>
+<script src="js/embedBuilder.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -549,6 +550,30 @@
     </div>
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
+    <section class="page" id="page-embed-builder" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> Only individual management accounts can manage templates or send embeds. Sends do not trigger mentions.</span></div>
+      <div class="card"><div class="card-head"><div><h2>Embed builder</h2><p class="card-sub">Create a Discord embed, preview it, save a server-specific template, or send it to a text channel.</p></div></div><div class="form-body">
+        <div class="grid-2"><div class="field"><label for="ebGuild">Server ID (optional for one server)</label><input id="ebGuild" class="mono" placeholder="Server ID"><button id="ebLoadServer" class="btn btn-ghost btn-sm" type="button">Load server / refresh channels</button></div><div class="field"><label for="ebTemplate">Saved template</label><select id="ebTemplate"><option value="">New embed</option></select><div class="eb-actions"><button id="ebLoadTemplate" class="btn btn-ghost btn-sm" type="button">Load template</button><button id="ebNew" class="btn btn-ghost btn-sm" type="button">New</button></div></div></div>
+        <p id="ebMessage" class="field-hint" aria-live="polite"></p>
+        <div id="ebControls" hidden><div class="eb-layout"><div>
+          <div class="field"><label for="ebName">Template name</label><input id="ebName" maxlength="80" placeholder="Required when saving"></div>
+          <div class="field"><label for="ebTitle">Title</label><input id="ebTitle" maxlength="256"></div>
+          <div class="field"><label for="ebUrl">Title URL</label><input id="ebUrl" maxlength="2048" type="url" placeholder="https://…"></div>
+          <div class="field"><label for="ebDescription">Description</label><textarea id="ebDescription" maxlength="4096" rows="5"></textarea></div>
+          <div class="grid-2"><div class="field"><label for="ebColor">Color</label><input id="ebColor" maxlength="7" placeholder="#a435ff"></div><div class="field"><label for="ebThumbnail">Thumbnail URL</label><input id="ebThumbnail" maxlength="2048" type="url" placeholder="https://…"></div></div>
+          <div class="grid-2"><div class="field"><label for="ebAuthor">Author name</label><input id="ebAuthor" maxlength="256"></div><div class="field"><label for="ebAuthorUrl">Author URL</label><input id="ebAuthorUrl" maxlength="2048" type="url" placeholder="https://…"></div></div>
+          <div class="field"><label for="ebAuthorIcon">Author icon URL</label><input id="ebAuthorIcon" maxlength="2048" type="url" placeholder="https://…"></div>
+          <div class="grid-2"><div class="field"><label for="ebFooter">Footer text</label><input id="ebFooter" maxlength="2048"></div><div class="field"><label for="ebFooterIcon">Footer icon URL</label><input id="ebFooterIcon" maxlength="2048" type="url" placeholder="https://…"></div></div>
+          <div class="field"><label for="ebImage">Image URL</label><input id="ebImage" maxlength="2048" type="url" placeholder="https://…"></div>
+          <h3>Fields</h3><p class="field-hint">Up to 25; use the arrows to reorder. Each needs a name and value.</p><div id="ebFields"></div><button id="ebAddField" class="btn btn-ghost btn-sm" type="button">Add field</button>
+        </div><div><h3>Live preview</h3><p class="field-hint">Approximate display; Discord renders Markdown and images itself. Remote images load in this browser.</p><div id="ebPreview" class="eb-preview"></div><p id="ebValidation" class="field-hint" aria-live="polite"></p></div></div>
+        <div class="eb-actions"><button id="ebSaveNew" class="btn btn-primary" type="button">Save as new template</button><button id="ebUpdate" class="btn btn-ghost" type="button">Update loaded template</button><button id="ebDelete" class="btn btn-ghost" type="button">Delete loaded template</button></div>
+        <hr><h3>Send to Discord</h3><div class="grid-2"><div class="field"><label for="ebChannel">Channel ID</label><input id="ebChannel" class="mono" placeholder="Discord text channel ID"></div><div class="field"><label for="ebChannels">Available channels</label><select id="ebChannels"><option value="">Choose a channel</option></select></div></div><button id="ebSend" class="btn btn-primary" type="button">Send embed</button>
+        <h3>Recent audit</h3><p class="field-hint">Records template actions and Discord send attempts without embed content. Pending or unconfirmed means the final send outcome is unknown; check Discord before retrying.</p><div id="ebAudit"></div>
+        </div>
+      </div></div>
+    </section>
+
     <section class="page" id="page-ticket-heatmap" hidden>
       <div class="ts-note"><span><strong>Management sign-in required.</strong> The map counts recorded ticket openings and closures, not messages. A ticket opened and closed on the same day contributes two events.</span></div>
       <div class="card"><div class="card-head"><div><h2>Ticket activity heatmap</h2><p class="card-sub">Uses the dashboard date filter and timezone. Select a day or period to inspect its tickets.</p></div></div><div class="form-body">
