@@ -160,7 +160,7 @@ async function renderAnalyticsTeam() {
   }
   tbody.innerHTML = data.staff.map((s, i) => `<tr>
     <td class="cell-id">${i + 1}</td>
-    <td><div class="staff-cell">${avatarHtml(s.avatar, s.name, 34)}<div><div class="staff-name">${escapeHtml(s.name)}</div><div class="staff-id">${escapeHtml(s.id)}</div></div></div></td>
+    <td><div class="staff-cell">${avatarHtml(s.avatar, s.name, 34)}<div><button class="link-btn staff-name" type="button" data-profile="${escapeHtml(s.id)}">${escapeHtml(s.name)}</button><div class="staff-id">${escapeHtml(s.id)}</div></div></div></td>
     <td>${fmtNumber(s.handled)}</td>
     <td>${fmtNumber(s.closed)}</td>
     <td>${fmtNumber(s.messages)}</td>
@@ -171,6 +171,7 @@ async function renderAnalyticsTeam() {
   </tr>`).join('');
 
   tbody.querySelectorAll('[data-staff]').forEach(btn => btn.addEventListener('click', () => openStaffDrawer(btn.dataset.staff)));
+  tbody.querySelectorAll('[data-profile]').forEach(btn => btn.addEventListener('click', () => window.openStaffProfile(btn.dataset.profile)));
 }
 
 async function openStaffDrawer(id) {

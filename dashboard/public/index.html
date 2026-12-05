@@ -27,6 +27,7 @@
 <script src="js/settings.js" defer></script>
 <script src="js/managementAuth.js" defer></script>
 <script src="js/cooldowns.js" defer></script>
+<script src="js/staffProfiles.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -546,6 +547,24 @@
     </div>
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
+    <section class="page" id="page-staff-profiles" hidden>
+      <div class="ts-note"><span><strong>Management sign-in required.</strong> Profiles and notes are scoped to the selected server. Sign in under Settings → Management sign-in.</span></div>
+      <div class="card"><div class="card-head"><div><h2>Staff profiles</h2><p class="card-sub">Recorded ticket activity, not a measure of staff quality.</p></div></div><div class="form-body">
+        <div class="field"><label for="spGuild">Server ID (optional for one server)</label><input id="spGuild" class="mono" placeholder="Server ID"><button class="btn btn-ghost btn-sm" type="button" id="spLoad">Load server</button></div>
+        <p id="spMessage" class="field-hint" aria-live="polite"></p>
+        <div id="spDirectory" class="check-list"></div>
+      </div></div>
+      <div id="spDetail" hidden>
+        <div class="card"><div class="card-head"><h2>Overview</h2></div><div class="form-body" id="spOverview"></div></div>
+        <div class="card"><div class="card-head"><h2>Ticket statistics</h2></div><div class="form-body" id="spStats"></div></div>
+        <div class="card"><div class="card-head"><div><h2>Performance history</h2><p class="card-sub">Ticket-creation cohorts, not dates of staff actions. Counts reflect information currently recorded on those tickets.</p></div></div><div class="form-body" id="spHistory"></div></div>
+        <div class="card"><div class="card-head"><div><h2>Management notes</h2><p class="card-sub">Private to individual management accounts. Notes are not included in standard exports.</p></div></div><div class="form-body">
+          <form id="spNoteForm"><div class="field"><label for="spCategory">Category (optional)</label><input id="spCategory" maxlength="40"></div><div class="field"><label for="spText">Note</label><textarea id="spText" maxlength="2000" required rows="4"></textarea></div><button class="btn btn-primary" id="spNoteSave" type="submit">Add note</button> <button class="btn btn-ghost" id="spCancelEdit" type="button" hidden>Cancel edit</button></form>
+          <div id="spNotes"></div><h3>Management activity log</h3><div id="spAudit"></div>
+        </div></div>
+      </div>
+    </section>
+
     <section class="page" id="page-settings" hidden>
       <div class="grid-2">
         <div class="card">

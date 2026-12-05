@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function render(user, message) {
     status.textContent = message || (user ? `Signed in as ${user.username} (${user.role}).` : 'Not signed in to management.');
     form.hidden = Boolean(user); logout.hidden = !user;
+    document.dispatchEvent(new CustomEvent('management-session-changed', { detail: { signedIn: Boolean(user) } }));
   }
   async function request(url, options) {
     const r = await fetch(url, options); const data = await r.json();
