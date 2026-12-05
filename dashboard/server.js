@@ -129,11 +129,11 @@ function createAuthGate(token) {
       return res.send(loginPageHtml('Invalid access token.', nextPath));
     }
     limiter.recordSuccess(ip);
-    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=${publicAccess.createSessionValue(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${publicAccess.SESSION_TTL_SECONDS}`);
+    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=${publicAccess.createSessionValue(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${publicAccess.SESSION_TTL_SECONDS}${req.secure ? "; Secure" : ""}`);
     return res.redirect(nextPath);
   };
   const handleLogout = (req, res) => {
-    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+    res.setHeader('Set-Cookie', `${publicAccess.SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${req.secure ? "; Secure" : ""}`);
     return res.redirect('/login');
   };
   return { gate, handleLoginGet, handleLoginPost, handleLogout };

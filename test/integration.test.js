@@ -143,6 +143,12 @@ async function seed() {
     fs.writeFileSync(file, '{broken');
     assert.equal((await login(BASE, secret)).status, 503, 'corruption must fail closed, not silently restore stale accounts');
     fs.writeFileSync(file, saved);
+    assert.ok(fs.existsSync(file + '.bak'));
+    fs.unlinkSync(file);
+    assert.equal((await login(BASE, secret)).status, 503, 'missing primary with backup must not be treated as a fresh install');
+    await assert.rejects(accounts.putAccount('new.user', secret, 'admin'), /storage is missing/);
+    assert.ok(!fs.existsSync(file), 'provisioning must not replace a missing primary when backup exists');
+    fs.writeFileSync(file, saved);
     const relogin = await login(BASE, secret);
     managementCookie = relogin.headers.get('set-cookie').split(';')[0];
   });
@@ -843,7 +849,8 @@ async function seed() {
     assert.equal(result.status, 403);
   });
   await step('Trusted loopback HTTPS proxy permits a separate secure management session', async () => {
-    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'token=integration-test-token-0123456789abcdef' });
+    const auth = await rawPub('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'x-forwarded-proto': 'https' }, body: 'token=integration-test-token-0123456789abcdef' });
+    assert.match(auth.headers.get('set-cookie'), /Secure/i);
     const shared = auth.headers.get('set-cookie').split(';')[0];
     const headers = { cookie: shared, origin: 'https://127.0.0.1:3739', 'x-forwarded-proto': 'https', 'Content-Type': 'application/json' };
     const logged = await rawPub('/api/management-auth/login', { method: 'POST', headers, body: JSON.stringify({ username: 'manager.one', password: 'test-password-long-and-unique' }) });

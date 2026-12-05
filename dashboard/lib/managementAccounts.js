@@ -15,7 +15,7 @@ const ROLES = new Set(['manager', 'admin']);
 function readAccounts() {
   let raw;
   try { raw = fs.readFileSync(FILE, 'utf8'); }
-  catch (e) { if (e.code === 'ENOENT') return []; throw e; }
+  catch (e) { if (e.code === 'ENOENT') { if (fs.existsSync(FILE + '.bak')) throw new Error('Management account storage is missing; operator recovery required'); return []; } throw e; }
   let data;
   try { data = JSON.parse(raw); } catch { throw new Error('Management account storage is unreadable'); }
   if (!data || data.version !== 1 || !Array.isArray(data.accounts) || data.accounts.some(a => !a || typeof a.id !== 'string' || !USERNAME.test(a.username) || !ROLES.has(a.role) || !/^[a-f0-9]{32}$/.test(a.salt) || !/^[a-f0-9]{128}$/.test(a.hash) || typeof a.disabled !== 'boolean' || !Number.isSafeInteger(a.revision))) throw new Error('Management account storage is invalid');

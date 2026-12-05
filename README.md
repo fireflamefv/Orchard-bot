@@ -50,9 +50,9 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 
 ## Ticket analytics website
 
-`npm start` also launches a local analytics website for the ticket system — no hosting or database required. It binds to **127.0.0.1 only** (never publicly accessible), opens automatically in your default browser, and stops cleanly with the bot. If the port is already in use, the bot keeps running and the website is simply not served.
+`npm start` also launches a local analytics website for the ticket system — no hosting or database required. By default it binds to **127.0.0.1 only**, opens automatically in your default browser, and stops cleanly with the bot. Public binding is an explicit opt-in described below. If the port is already in use, the bot keeps running and the website is simply not served.
 
-**Pages**: Home, Analytics (with the staff leaderboard under the Team tab), Tickets → Configuration / Ticket Panels / Ticket Management / Staff Tracker, Applications → Configuration / Application Panels / Submissions, Categories, Activity Logs, Exports, Settings.
+**Pages**: Home; Analytics, Staff Comparisons, Ticket Activity Heatmap and Weekly Reports; Tickets → Configuration, Ticket Panels, Ticket Management, Staff Tracker and Cooldowns; Staff Management → Staff Profiles; Applications → Configuration, Application Panels and Submissions; System → Embed Builder, Categories, Activity Logs, Exports and Settings.
 
 **What it shows**
 
@@ -65,7 +65,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 - Exports: ticket stats, staff stats, ticket history, activity logs and category stats as **CSV or JSON**, filtered by the selected date range. Downloads are real files.
 - Settings: dark (default) or light theme, refresh interval, default date filter, IANA timezone — saved to `data/dashboard-settings.json` and restored on boot. Port info and bot connection status are shown on the same page.
 
-**Date filters**: Today, Yesterday, Last 7/30/90 days, This year, All time, and Custom (max 5 years) — every page and export honours the selected range.
+**Date filters**: Today, Yesterday, Last 7/30/90 days, This year, All time, and Custom (max 5 years) — supported analytics pages and exports use this filter. Staff comparisons use their own dates and weekly reports use their configured seven-day reporting period.
 
 **Access modes**
 
@@ -74,11 +74,12 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 
 **Configuration** (in `.env`, all optional)
 
-- `DASHBOARD_PORT` — website port (default `3000`). Change it if 3000 is taken; the port is never exposed externally.
+- `DASHBOARD_PORT` — website port (default `3000`, or the host-provided `SERVER_PORT` when set). Reachability depends on `DASHBOARD_BIND`.
 - `DASHBOARD_NO_OPEN` — set to `true` to stop the browser opening automatically (also auto-disabled when `CI=true`).
 - `ORCHARD_DATA_DIR` — override the `data/` directory (used by the test suite).
 - `DASHBOARD_BIND` — bind address (default `127.0.0.1`). Non-loopback values require `DASHBOARD_ACCESS_TOKEN`.
 - `DASHBOARD_ACCESS_TOKEN` — shared-hosting access token (min 16 chars; use 32+ random chars). Required iff `DASHBOARD_BIND` is non-loopback.
+- `MANAGEMENT_TRUST_LOOPBACK_PROXY` — set to `true` only behind a trusted loopback HTTPS proxy that overwrites `X-Forwarded-Proto`; see management sign-in below.
 
 **Files**
 
@@ -87,7 +88,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 - `data/dashboard-settings.json` — website preferences.
 - `data/transcripts/` — local copies of HTML transcripts for dashboard download.
 
-All writes are atomic (temp file + rename, with `.bak` backups); corrupt files are quarantined rather than deleted. Ticket records survive channel deletion, analytics fields are backfilled idempotently on every boot, and deleting `data/tickets.json` does not lose activity history. Statistics are fresh-baseline: tickets opened before the analytics system was deployed contribute their raw totals, but average response/closing times are computed only from tickets with recorded analytics data (shown as `N/A · no samples`, never as 0).
+The primary JSON stores use atomic temp-file replacement with `.bak` backups. Recovery differs by store: security-sensitive account, cooldown, note, report and embed stores fail closed rather than automatically restoring an older state; some legacy stores can quarantine corrupt files and restore a backup or use defaults. Ticket records survive channel deletion, analytics fields are backfilled idempotently on every boot, and deleting `data/tickets.json` does not lose activity history. Statistics are fresh-baseline: tickets opened before the analytics system was deployed contribute their raw totals, but average response/closing times are computed only from tickets with recorded analytics data (shown as `N/A · no samples`, never as 0).
 
 **Testing**
 
@@ -99,7 +100,7 @@ Runs an integration suite (mocked Discord client, throwaway data directory, real
 
 **Honesty notes**
 
-- Bot messages never count as staff responses; first response time is measured from the ticket owner's message to the first staff member's message (staff = Manage Channels permission or configured staff/high-staff roles).
+- Bot messages never count as staff responses; first response time is measured from ticket creation to the first recorded staff message by someone other than the ticket owner (staff = Manage Channels permission or configured staff/high-staff roles).
 - Averages without recorded samples display `N/A`, not zero. This bot does not delete tickets when their channels are deleted (it has no delete flow), so "deleted tickets" is reported as `N/A — not tracked` rather than a fabricated number.
 - Live-Discord verification (Message Content Intent, panel flows) still requires running the bot in your server.
 
@@ -115,13 +116,13 @@ unset ORCHARD_MANAGEMENT_PASSWORD
 
 Use a unique password of at least 16 characters; replace `alice` with the individual username and use `admin` or `manager`. Run `node scripts/management-account.js list` to list account names and status, and `node scripts/management-account.js disable alice` to revoke an account. Setting an existing username resets its password and role and re-enables it. Account changes invalidate that account's existing sessions. The command reads `.env` and respects `ORCHARD_DATA_DIR`. Provisioning changes are logged with the host operator name, not the password; this is not proof of a Discord identity.
 
-Sign in under **Settings → Management sign-in**. Sessions use random HttpOnly, SameSite=Strict cookies, expire after eight hours, and are invalidated by restart, password/role changes or account disablement. Only the host operator can provision accounts; `admin` and `manager` are dashboard roles, not Discord roles. Future management endpoints must apply `requireManagement()` or `requireManagement('admin')` on the server. No private notes or embed-sending features are present in this phase.
+Sign in under **Settings → Management sign-in**. Sessions use random HttpOnly, SameSite=Strict cookies, expire after eight hours, and are invalidated by restart, password/role changes or account disablement. Only the host operator can provision accounts; `admin` and `manager` are dashboard roles, not Discord roles. Management-only endpoints apply `requireManagement()` or `requireManagement('admin')` on the server.
 
 Existing dashboard pages and APIs keep their previous local/shared-token access behavior. **Individual management sign-in does not make those existing pages private** and does not replace the existing shared token in public mode. Limit access to the dashboard accordingly.
 
 For a publicly bound dashboard, individual login and management endpoints require HTTPS. The app does not terminate TLS. Place it behind a trusted **loopback** HTTPS reverse proxy, restrict direct access to the backend, and set `MANAGEMENT_TRUST_LOOPBACK_PROXY=true`; the proxy must overwrite (not trust client-supplied) `X-Forwarded-Proto` with `https` and forward the correct `Host`. This option also requires HTTPS for individual sign-in when the dashboard itself binds to loopback. Without a trusted proxy, public HTTP management login is refused. The existing shared-token login remains a separate, older access mechanism; protect it with HTTPS as well.
 
-Account hashes are held in `data/management-accounts.json` (and a `.bak` on changes), with file permissions restricted to the host account where supported. Protect the data directory and backups. Damaged account storage fails closed rather than automatically restoring an older backup that might re-enable a revoked account. An operator must inspect and restore data deliberately. If a provisioning command is interrupted and leaves `management-accounts.json.lock`, confirm no other provisioning command is running before removing the lock. Sessions are intentionally not stored on disk. No new dependency is required.
+Account hashes are held in `data/management-accounts.json` (and a `.bak` on changes), with file permissions restricted to the host account where supported. Protect the data directory and backups. Damaged account storage, or a missing primary when a backup exists, fails closed rather than automatically restoring an older backup that might re-enable a revoked account. An operator must inspect and restore data deliberately. If a provisioning command is interrupted and leaves `management-accounts.json.lock`, confirm no other provisioning command is running before removing the lock. Sessions are intentionally not stored on disk. No new dependency is required.
 
 ### Ticket cooldowns
 
