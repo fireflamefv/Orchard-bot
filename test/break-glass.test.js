@@ -67,9 +67,14 @@ const sessionCookieOf = response => {
   // ── Disabled by default: identical failure for anything supplied ──────────
   const off = await buildApp();
   try {
-    assert.equal((await post(off.base, { code: CODE })).status, 403, 'no code configured means no entry');
-    assert.equal((await post(off.base, { code: '' })).status, 403);
+    const unconfigured = await post(off.base, { code: CODE });
+    assert.equal(unconfigured.status, 503, 'no code configured means no entry');
+    assert.match((await unconfigured.json()).error, /No developer access code is configured/);
+    assert.equal(sessionCookieOf(unconfigured), null);
+    assert.equal((await post(off.base, { code: '' })).status, 503);
     assert.equal((await fetch(off.base + '/api/protected')).status, 401);
+    const health = await (await fetch(off.base + '/api/management-auth/health')).json();
+    assert.equal(health.breakGlassConfigured, false);
   } finally { await off.close(); }
 
   const app = await buildApp({ devAccessCode: CODE });
@@ -88,6 +93,13 @@ const sessionCookieOf = response => {
     assert.equal((await post(app.base, { code: CODE, guildId: '850000000000000099' })).status, 400);
 
     // ── Correct code: a management session, attributed, not a Discord user ──
+    const health = await (await fetch(app.base + '/api/management-auth/health')).json();
+    assert.equal(health.ok, true);
+    assert.equal(health.breakGlassConfigured, true);
+    assert.equal(health.httpsDetected, true, 'the test client is trusted as secure over loopback');
+    assert.equal(health.guilds, 2);
+    assert.ok(!JSON.stringify(health).includes(CODE), 'health never exposes the code');
+
     const ok = await post(app.base, { code: CODE, guildId: GUILD });
     assert.equal(ok.status, 200);
     const body = await ok.json();

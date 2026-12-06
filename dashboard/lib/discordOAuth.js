@@ -43,9 +43,11 @@ class OAuthConfigurationError extends Error {
  */
 function resolveOAuthConfig({ env = process.env, redirectUri } = {}) {
   const clientId = String(env.DISCORD_CLIENT_ID || env.DISCORD_APPLICATION_ID || '').trim();
-  const clientSecret = String(env.DISCORD_CLIENT_SECRET || '').trim();
+  // Host panels often store values with surrounding quotes; accept both forms.
+  const unquote = value => String(value || '').trim().replace(/^(['"])(.*)\1$/, '$2');
+  const clientSecret = unquote(env.DISCORD_CLIENT_SECRET);
   const publicUrl = String(env.DASHBOARD_PUBLIC_URL || '').trim().replace(/\/+$/, '');
-  const devAccessCode = String(env.DASHBOARD_DEV_ACCESS_CODE || '').trim();
+  const devAccessCode = unquote(env.DASHBOARD_DEV_ACCESS_CODE);
   const explicitRedirect = String(env.DISCORD_OAUTH_REDIRECT_URI || '').trim();
   const uri = String(redirectUri || explicitRedirect || (publicUrl ? publicUrl + CALLBACK_PATH : '')).trim();
   if (!/^\d{5,25}$/.test(clientId)) throw new OAuthConfigurationError('DISCORD_CLIENT_ID must be the numeric Discord application ID.');
@@ -144,9 +146,10 @@ function createDiscordOAuth({
    * Browser navigations get a friendly redirect back to /login; programmatic clients keep the
    * plain status code. Security decisions never depend on this hint.
    */
-  function respondError(req, res, status, message) {
+  function respondError(req, res, status, message, reason) {
     if (/\btext\/html\b/.test(String(req.headers.accept || ''))) {
-      return res.redirect('/login?error=' + encodeURIComponent(String(status)));
+      const query = 'error=' + encodeURIComponent(String(status)) + (reason ? '&reason=' + encodeURIComponent(String(reason)) : '');
+      return res.redirect('/login?' + query);
     }
     return res.status(status).send(message);
   }
@@ -259,13 +262,13 @@ function createDiscordOAuth({
   router.use(express.json({ limit: '8kb' }));
 
   router.get('/start', (req, res) => {
-    if (!requestSecure(req)) return respondError(req, res, 403, 'HTTPS is required. Set DASHBOARD_TRUST_PROXY if a trusted reverse proxy terminates TLS.');
-    if (!throttle('start:' + (req.ip || 'unknown'))) return respondError(req, res, 429, 'Too many sign-in attempts. Try again later.');
+    if (!requestSecure(req)) return respondError(req, res, 403, 'HTTPS is required. Set DASHBOARD_TRUST_PROXY if a trusted reverse proxy terminates TLS.', 'https');
+    if (!throttle('start:' + (req.ip || 'unknown'))) return respondError(req, res, 429, 'Too many sign-in attempts. Try again later.', 'throttle');
     const available = client?.guilds?.cache ? [...client.guilds.cache.keys()] : [];
     const guildId = typeof req.query.guildId === 'string' && req.query.guildId ? req.query.guildId : (available.length === 1 ? available[0] : null);
-    if (!roleStore.validId(guildId) || !client?.guilds?.cache?.has?.(guildId)) return respondError(req, res, 400, 'Choose a server the bot is in.');
+    if (!roleStore.validId(guildId) || !client?.guilds?.cache?.has?.(guildId)) return respondError(req, res, 400, 'Choose a server the bot is in.', 'guild');
     purge(pending);
-    if (pending.size >= MAX_PENDING) return respondError(req, res, 503, 'Sign-in is temporarily unavailable.');
+    if (pending.size >= MAX_PENDING) return respondError(req, res, 503, 'Sign-in is temporarily unavailable.', 'busy');
     const state = crypto.randomBytes(32).toString('hex');
     const verifier = crypto.randomBytes(32).toString('base64url');
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
@@ -279,19 +282,19 @@ function createDiscordOAuth({
   });
 
   router.get('/callback', async (req, res) => {
-    if (!requestSecure(req)) return respondError(req, res, 403, 'HTTPS is required.');
-    if (!throttle('callback:' + (req.ip || 'unknown'))) return respondError(req, res, 429, 'Too many sign-in attempts. Try again later.');
+    if (!requestSecure(req)) return respondError(req, res, 403, 'HTTPS is required.', 'https');
+    if (!throttle('callback:' + (req.ip || 'unknown'))) return respondError(req, res, 429, 'Too many sign-in attempts. Try again later.', 'throttle');
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     const saved = state ? pending.get(state) : null;
     // Only a request carrying the matching browser cookie consumes the pending state. A
     // cookie-less probe must not be able to invalidate the real user's in-flight sign-in.
     if (!saved || saved.expires <= now() || readCookie(req, STATE_COOKIE) !== state) {
-      return respondError(req, res, 403, 'Sign-in expired or invalid. Start again.');
+      return respondError(req, res, 403, 'Sign-in expired or invalid. Start again.', 'state');
     }
     pending.delete(state); // single use: a replayed callback finds nothing here
     res.clearCookie(STATE_COOKIE, { httpOnly: true, sameSite: 'lax', secure, path: CALLBACK_PATH });
     if (typeof req.query.code !== 'string' || !req.query.code || req.query.code.length > 512) {
-      return respondError(req, res, 403, 'Sign-in expired or invalid. Start again.');
+      return respondError(req, res, 403, 'Sign-in expired or invalid. Start again.', 'state');
     }
     try {
       const body = new URLSearchParams({
@@ -308,9 +311,9 @@ function createDiscordOAuth({
       if (!profileResponse.ok) throw new Error('Discord identity lookup failed.');
       const user = await profileResponse.json();
       if (!roleStore.validId(user?.id) || typeof user.username !== 'string' || !user.username || user.username.length > 100) throw new Error('Discord returned an unusable identity.');
-      if (!await memberFor(saved.guildId, user.id)) return respondError(req, res, 403, 'You do not have management access to that server.');
+      if (!await memberFor(saved.guildId, user.id)) return respondError(req, res, 403, 'You do not have management access to that server.', 'access');
       purge(sessions);
-      if (sessions.size >= MAX_SESSIONS) return respondError(req, res, 503, 'Sign-in is temporarily unavailable.');
+      if (sessions.size >= MAX_SESSIONS) return respondError(req, res, 503, 'Sign-in is temporarily unavailable.', 'busy');
       const previous = readCookie(req, SESSION_COOKIE);
       if (previous) sessions.delete(previous);
       const key = crypto.randomBytes(32).toString('hex');
@@ -319,7 +322,7 @@ function createDiscordOAuth({
       return res.redirect('/');
     } catch (err) {
       console.error('[oauth] sign-in failed:', err.message);
-      return respondError(req, res, 503, 'Discord sign-in failed. Try again.');
+      return respondError(req, res, 503, 'Discord sign-in failed. Try again.', 'discord');
     }
   });
 
@@ -335,8 +338,11 @@ function createDiscordOAuth({
     if (!throttle('breakglass:' + (req.ip || 'unknown'), 5, 10 * 60 * 1000)) {
       return res.status(429).json({ error: 'Too many attempts. Try again later.' });
     }
+    if (!devAccessCode) {
+      return res.status(503).json({ error: 'No developer access code is configured on this host.' });
+    }
     const supplied = typeof req.body?.code === 'string' ? req.body.code : '';
-    if (!devAccessCode || !supplied || supplied.length > 512 || !secretMatches(supplied)) {
+    if (!supplied || supplied.length > 512 || !secretMatches(supplied)) {
       return res.status(403).json({ error: 'Invalid access code.' });
     }
     const available = client?.guilds?.cache ? [...client.guilds.cache.keys()] : [];
@@ -362,6 +368,22 @@ function createDiscordOAuth({
       console.error('[oauth] could not audit the developer access code sign-in:', error.message);
     }
     return res.json({ ok: true });
+  });
+
+  /**
+   * Unauthenticated diagnostics for the sign-in page: no secrets, no guild IDs, no session data.
+   * Lets an operator see why a browser sign-in is being refused (TLS detection, code availability).
+   */
+  router.get('/health', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      httpsDetected: requestSecure(req),
+      expectedOrigin: redirect.origin,
+      redirectUri: redirect.href,
+      breakGlassConfigured: Boolean(devAccessCode),
+      guilds: client?.guilds?.cache?.size ?? 0,
+    });
   });
 
   router.get('/session', authenticate, (req, res) => {

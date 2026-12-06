@@ -17,23 +17,60 @@ document.addEventListener('DOMContentLoaded', () => {
   const guildInput = $('guildId');
 
   // ── Why the last sign-in failed ─────────────────────────────────────────────
+  // The server sends both a status and a precise reason; "403" alone cannot distinguish an
+  // HTTPS/proxy problem from a missing role, which is what made this confusing before.
+  const reasons = {
+    https: 'The server did not detect an HTTPS request, so it refused to start sign-in. The host proxy is probably not forwarding X-Forwarded-Proto: https, or DASHBOARD_TRUST_PROXY does not trust that proxy.',
+    throttle: 'Too many sign-in attempts. Wait a few minutes and try again.',
+    guild: 'That server was not recognised. Leave the server field blank when the bot is in one server.',
+    busy: 'Sign-in is temporarily busy. Try again in a moment.',
+    state: 'That sign-in link expired or was already used. Click Sign in with Discord again.',
+    access: 'That Discord account is not a current member of the server with the Developer Role or a Management Role.',
+    discord: 'Discord rejected the sign-in. Check DISCORD_CLIENT_SECRET and that the redirect URL is registered exactly as shown in the help panel.',
+  };
   const messages = {
-    '400': 'That server ID was not recognised. Leave the field blank if the bot is in one server.',
-    '403': 'Sign-in was refused. That Discord account is not a current member of that server with the Developer Role or a Management Role.',
-    '429': 'Too many sign-in attempts. Wait a few minutes and try again.',
+    '400': reasons.guild,
+    '403': reasons.access,
+    '429': reasons.throttle,
     '503': 'Discord sign-in is temporarily unavailable. Try again shortly.',
   };
-  const code = new URLSearchParams(window.location.search).get('error');
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('error');
+  const reason = params.get('reason');
   if (banner && code) {
-    banner.textContent = messages[code] || 'That sign-in did not complete. Please try again.';
+    banner.textContent = reasons[reason] || messages[code] || 'That sign-in did not complete. Please try again.';
     banner.setAttribute('data-show', '');
     // A refusal usually means "roles", so surface the explanation immediately.
     if (code === '403') openHelp(false);
   }
 
+  // ── Server-side diagnostics: explains HTTPS detection and code availability ─
+  async function loadHealth(showBanner) {
+    const line = $('healthLine');
+    try {
+      const response = await fetch('/api/management-auth/health', { headers: { Accept: 'application/json' } });
+      if (!response.ok) return null;
+      const health = await response.json();
+      if (line) {
+        line.textContent = [
+          `HTTPS detected: ${health.httpsDetected ? 'yes' : 'no'}`,
+          `developer access code: ${health.breakGlassConfigured ? 'configured' : 'not configured'}`,
+          `servers: ${health.guilds}`,
+        ].join(' · ');
+      }
+      if (showBanner && health.httpsDetected === false && banner && !code) {
+        banner.textContent = reasons.https;
+        banner.setAttribute('data-show', '');
+      }
+      return health;
+    } catch { return null; }
+  }
+  loadHealth(true);
+
   // ── Help dialog ─────────────────────────────────────────────────────────────
   function openHelp(resetStatus) {
     if (!dialog) return;
+    loadHealth(false);
     if (resetStatus && codeStatus) { codeStatus.textContent = ''; codeStatus.className = 'status'; }
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
@@ -56,17 +93,13 @@ document.addEventListener('DOMContentLoaded', () => {
   signinForm?.addEventListener('submit', () => {
     // An empty server field must not be submitted at all (multi-server hosts need a choice).
     if (guildInput && !guildInput.value.trim()) guildInput.removeAttribute('name');
-    if (signinButton) {
-      signinButton.disabled = true;
-      signinButton.textContent = 'Redirecting to Discord…';
-    }
+    // Do not disable the submitter: some browsers abort the navigation when it is disabled mid-submit.
+    if (signinButton) signinButton.textContent = 'Redirecting to Discord…';
     if (picker) picker.open = false;
-    // If the browser cancels the navigation (e.g. back button), let the button work again.
-    setTimeout(() => {
-      if (!signinButton) return;
-      signinButton.disabled = false;
-      signinButton.innerHTML = signinMarkup;
-    }, 6000);
+  });
+  // Restore the button when the page comes back from the bfcache (e.g. the Back button).
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && signinButton) signinButton.innerHTML = signinMarkup;
   });
   // Keep the server field available when the URL already carries a guild hint.
   const hint = new URLSearchParams(window.location.search).get('guildId');
@@ -104,8 +137,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       setStatus(
         response.status === 429 ? 'Too many attempts. Try again later.'
-          : response.status === 403 ? 'Access code refused. Check the code on the bot host, or ask a Developer Role holder for the role.'
-            : (body && body.error) || 'Could not verify the access code.',
+          : response.status === 503 ? (body && body.error) || 'The developer access code is not configured on this host.'
+            : response.status === 403 ? 'Access code refused. Check the code on the bot host, or ask a Developer Role holder for the role.'
+              : (body && body.error) || 'Could not verify the access code.',
         'bad',
       );
       codeInput.value = '';
