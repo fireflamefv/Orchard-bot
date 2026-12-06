@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), O = () => window.Orchard, esc = v => O().escapeHtml(v);
 const state = { compareLoaded: false, reportLoaded: false, compareGuild: '', reportGuild: '', chart: null, loadingCompare: false, loadingReport: false, generation: 0 };
 async function request(url, options) { const r = await fetch(url, options); const body = await r.json(); if (!r.ok) { const e = new Error(body.error || 'Request failed'); e.status = r.status; throw e; } return body; }
-function reportError(id, e) { $(id).textContent = (e.status === 401 || e.status === 403) ? `${e.message} Sign in with an authorized management account under Settings.` : e.message; }
+function reportError(id, e) { $(id).textContent = (e.status === 401 || e.status === 403) ? `${e.message} Sign in with Discord using an account that holds the Developer Role or a Management Role.` : e.message; }
 function suffix(id) { return id ? `?guildId=${encodeURIComponent(id)}` : ''; }
 function clearPrivate() {
   state.generation++; state.compareLoaded = false; state.reportLoaded = false;

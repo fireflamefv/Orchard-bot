@@ -12,9 +12,11 @@ const activity = require('../lib/activity');
 const paths = require('../lib/paths');
 const { ticketSummary, filterTickets } = require('../lib/historyQuery');
 const { asyncHandler, rangeFromQuery, parsePage, publicEvent } = require('../lib/http');
+const { requireManagement } = require('../lib/managementAuth');
 
 module.exports = function historyRouter() {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
     const tickets = scope.requestTickets(req, await tsource.listTickets());

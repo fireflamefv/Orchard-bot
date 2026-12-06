@@ -178,8 +178,20 @@ async function actOnPanelMessage(client, guildId, panel, messageId, action) {
 }
 
 /** Resolve which guild the dashboard should edit: explicit ?guildId=, or the only cached guild. */
-function resolveGuildId(explicit, client) {
+/**
+ * Resolve the guild for a management request.
+ *
+ * When an authorized guild is supplied (the Discord OAuth session's verified guild), it is the
+ * only acceptable answer: an explicit guildId that differs is rejected instead of ignored.
+ * The cache-based fallback exists only for direct internal/test calls without a session.
+ */
+function resolveGuildId(explicit, client, authorizedGuildId) {
   const fromQuery = typeof explicit === 'string' ? explicit.trim() : '';
+  if (authorizedGuildId != null) {
+    if (typeof authorizedGuildId !== 'string' || !/^\d{5,25}$/.test(authorizedGuildId)) return { error: 'Invalid authorized server.' };
+    if (fromQuery && fromQuery !== authorizedGuildId) return { error: 'That server is not authorized for this session.' };
+    return { guildId: authorizedGuildId };
+  }
   if (fromQuery) return { guildId: fromQuery };
   const cache = client && client.guilds && client.guilds.cache;
   if (cache && typeof cache.keys === 'function') {

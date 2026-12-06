@@ -7,6 +7,7 @@ const {
   getOpenApplicationsByUser, getPendingApplications,
 } = require("./store");
 const { memberHasRole } = require("./blacklist");
+const discordManagement = require("./discordManagement");
 
 /** Applications are closed to blacklisted members. The reply text is deliberately identical everywhere. */
 const APPLICATION_BLACKLIST_MESSAGE = "You are blacklisted from submitting an application.";
@@ -229,6 +230,11 @@ function buildReasonModal(applicationId, accepted) {
 }
 function buildApplicationModal() { return null; }
 function canReviewApplication(member, config) { return Boolean(member?.permissions?.has(PermissionFlagsBits.ManageChannels) || member?.roles?.cache?.has(config?.staffRoleId)); }
+/** Staff/high-staff as before, or a current Developer/Management role holder (re-checked live). */
+async function mayReviewApplication(interaction, config) {
+  if (canReviewApplication(interaction?.member, config)) return true;
+  try { return Boolean(await discordManagement.level(interaction)); } catch { return false; }
+}
 function getApplicationReviewChannelId(config, type) {
   return type === "media" ? config?.mediaApplicationReviewChannelId : config?.applicationReviewChannelId;
 }
@@ -313,7 +319,7 @@ async function processApplicationDecisionModal(interaction, applicationId, accep
   const application = await getApplication(applicationId);
   if (!interaction.guildId) { await interaction.reply({ content: "This action can only be used in the server.", ephemeral: true }); return true; }
   const config = await getGuild(interaction.guildId);
-  if (!config || !canReviewApplication(interaction.member, config)) { await interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true }); return true; }
+  if (!config || !(await mayReviewApplication(interaction, config))) { await interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true }); return true; }
   if (!application || application.guildId !== interaction.guildId) { await interaction.reply({ content: "That application could not be found.", ephemeral: true }); return true; }
   if (application.status !== "pending") { await interaction.reply({ content: "This application has already been **" + application.status + "**.", ephemeral: true }); return true; }
   const form = getApplicationForm(config, application.type) || { name: application.type };
@@ -392,7 +398,7 @@ async function handleApplicationInteraction(interaction) {
     }
     if (!interaction.guildId) return false;
     const config = await getGuild(interaction.guildId);
-    if (!config || !canReviewApplication(interaction.member, config)) { await interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true }); return true; }
+    if (!config || !(await mayReviewApplication(interaction, config))) { await interaction.reply({ content: "You do not have permission to review applications.", ephemeral: true }); return true; }
     if (!application || application.guildId !== interaction.guildId) { await interaction.reply({ content: "That application could not be found.", ephemeral: true }); return true; }
     if (application.status !== "pending") { await interaction.reply({ content: "This application has already been **" + application.status + "**.", ephemeral: true }); return true; }
     const form = getApplicationForm(config, application.type) || { name: application.type };
@@ -421,4 +427,4 @@ async function handleApplicationMessage(message) {
   if (nextIndex < form.questions.length) { try { await sendApplicationQuestion(message.author, updated, form, nextIndex); } catch (error) { console.error("Unable to send next application question:", error); await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {}); } return true; }
   await completeApplication(message, updated, form); return true;
 }
-module.exports = { DEFAULT_APPLICATIONS, getApplications, getApplicationForm, applicationPanel, applicationReviewMessage, buildDecisionMessage, buildApplicationModal, canReviewApplication, handleApplicationInteraction, handleApplicationMessage };
+module.exports = { DEFAULT_APPLICATIONS, getApplications, getApplicationForm, applicationPanel, applicationReviewMessage, buildDecisionMessage, buildApplicationModal, canReviewApplication, mayReviewApplication, handleApplicationInteraction, handleApplicationMessage };

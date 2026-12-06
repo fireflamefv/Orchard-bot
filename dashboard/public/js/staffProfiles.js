@@ -15,7 +15,7 @@ function wipe() {
   $('spDetail').hidden = true; $('spDirectory').innerHTML = ''; $('spOverview').innerHTML = ''; $('spStats').innerHTML = ''; $('spHistory').innerHTML = ''; $('spNotes').innerHTML = ''; $('spAudit').innerHTML = '';
   $('spText').value = ''; $('spCategory').value = ''; $('spNoteSave').textContent = 'Add note'; $('spCancelEdit').hidden = true;
 }
-function error(e) { $('spMessage').textContent = (e.status === 401 || e.status === 403) ? `${e.message} Sign in with a management account under Settings.` : e.message; }
+function error(e) { $('spMessage').textContent = (e.status === 401 || e.status === 403) ? `${e.message} Sign in with Discord using an account that holds the Developer Role or a Management Role.` : e.message; }
 async function directory(force = false) {
   if (state.loading || (state.loaded && !force)) return;
   state.loading = true; const gen = state.generation;
@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (edit) { const note = state.notes.find(n => n.id === edit.dataset.noteEdit); if (note) { state.editId = note.id; $('spText').value = note.text; $('spCategory').value = note.category || ''; $('spNoteSave').textContent = 'Save edit'; $('spCancelEdit').hidden = false; $('spText').focus(); } }
     if (del) remove(del.dataset.noteDelete);
   });
-  document.addEventListener('management-session-changed', e => { if (!e.detail.signedIn) { wipe(); $('spMessage').textContent = 'Sign in with a management account under Settings.'; } });
+  document.addEventListener('management-session-changed', e => { if (!e.detail.signedIn) { wipe(); $('spMessage').textContent = 'Sign in with Discord using an account that holds the Developer Role or a Management Role.'; } });
 });
 window.openStaffProfile = (id, guildId) => {
   if (guildId && state.guild !== guildId) { state.guild = guildId; $('spGuild').value = guildId; state.loaded = false; }

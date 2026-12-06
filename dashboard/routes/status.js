@@ -10,6 +10,7 @@ const settings = require('../lib/settings');
 const paths = require('../lib/paths');
 const { publicAccessMode } = require('../lib/publicAccess');
 const { asyncHandler } = require('../lib/http');
+const { requireManagement } = require('../lib/managementAuth');
 
 let clientRef = null;
 
@@ -41,7 +42,11 @@ function getDashboardInfo(guildId) {
       refreshMs: s.refreshMs,
       defaultRange: s.defaultRange,
       timezone: s.timezone,
-      authProtected: publicAccessMode().public,
+      // Discord OAuth protects every page and API, on loopback and on a public bind alike.
+      authProtected: true,
+      authMode: 'discord-oauth',
+      bind: publicAccessMode().bind,
+      publicBind: publicAccessMode().public,
     },
   };
 }
@@ -49,6 +54,7 @@ function getDashboardInfo(guildId) {
 module.exports = function statusRouter(ctx) {
   clientRef = ctx && ctx.client ? ctx.client : null;
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
     const counts = await storageCounts(req.managementGuildId);

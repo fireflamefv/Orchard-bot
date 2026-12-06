@@ -6,6 +6,7 @@ const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const activity = require('../lib/activity');
 const { asyncHandler, rangeFromQuery, publicEvent } = require('../lib/http');
+const { requireManagement } = require('../lib/managementAuth');
 
 function leaderboards(list) {
   const byHandled = [...list].filter(s => s.handled > 0).sort((a, b) => b.handled - a.handled).slice(0, 5);
@@ -17,6 +18,7 @@ function leaderboards(list) {
 
 module.exports = function staffRouter() {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);

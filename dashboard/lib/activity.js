@@ -35,6 +35,7 @@ const KNOWN_TYPES = new Set([
   'management_account_updated', 'management_account_disabled',
   'ticket_cooldowns_updated', 'ticket_cooldown_cleared',
   'weekly_report_settings_changed', 'weekly_report_manual',
+  'break_glass_signin',
 ]);
 
 const ACTION_LABELS = {
@@ -61,6 +62,7 @@ const ACTION_LABELS = {
   ticket_cooldown_cleared: 'Ticket cooldown cleared',
   weekly_report_settings_changed: 'Weekly report settings changed',
   weekly_report_manual: 'Weekly report sent manually',
+  break_glass_signin: 'Developer access code sign-in',
 };
 
 function prettyType(type) { return ACTION_LABELS[type] || type; }

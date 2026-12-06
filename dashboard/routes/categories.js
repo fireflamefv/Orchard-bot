@@ -6,9 +6,11 @@ const scope = require('../lib/guildScope');
 const stats = require('../lib/stats');
 const store = require('../../src/store');
 const { asyncHandler, rangeFromQuery } = require('../lib/http');
+const { requireManagement } = require('../lib/managementAuth');
 
 module.exports = function categoriesRouter() {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);

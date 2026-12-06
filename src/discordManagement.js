@@ -12,4 +12,8 @@ async function level(interaction) {
     return roles.level(record, member, guild);
   } catch { return null; }
 }
-module.exports = { level };
+/** Convenience predicate: the author currently holds the Developer Role or a Management Role. */
+async function isManagement(interaction) {
+  try { return Boolean(await level(interaction)); } catch { return false; }
+}
+module.exports = { level, isManagement };

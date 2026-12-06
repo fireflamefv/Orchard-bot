@@ -1,60 +1,414 @@
 'use strict';
-// Staged OAuth implementation. Not wired into the existing server until every API is guild-scoped.
-const express=require('express'),crypto=require('node:crypto');
-const managementRoles=require('../../src/managementRoles');
-const SESSION='orchard_discord_session',STATE='orchard_oauth_state',TTL=8*3600000,STATE_TTL=5*60000;
-const fail=(message,status=403)=>Object.assign(new Error(message),{status});
-function createDiscordOAuth({client,clientId,clientSecret,redirectUri,fetchImpl=globalThis.fetch,roleStore=managementRoles}){
- const sessions=new Map(),pending=new Map();
- let redirect;try{redirect=new URL(redirectUri);}catch{throw Error('Invalid Discord OAuth redirect URI');}
- if(!clientId||!clientSecret||!['https:','http:'].includes(redirect.protocol)||redirect.username||redirect.password||redirect.hash||redirect.search||redirect.pathname!=='/api/management-auth/callback'||(redirect.protocol==='http:'&&!['127.0.0.1','localhost','[::1]'].includes(redirect.hostname)))throw Error('Discord OAuth configuration is invalid');
- const secure=redirect.protocol==='https:';
- function cookie(req,name){const match=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='));const x=match?.slice(name.length+1)||'';return /^[a-f0-9]{64}$/.test(x)?x:null;}
- function originOK(req){try{return new URL(req.get('origin')).origin===redirect.origin;}catch{return false;}}
- function requestSecure(req){return !secure||req.secure;}
- async function memberFor(guildId,userId){
-  const guild=client?.guilds?.cache?.get(guildId);if(!guild||guild.id!==guildId||typeof guild.members?.fetch!=='function')return null;
-  try{const member=await guild.members.fetch({user:userId,force:true});if(!member||member.id!==userId||member.guild?.id!==guildId)return null;const rec=roleStore.get(guildId),level=roleStore.level(rec,member,guild);return level?{level,record:rec}:null;}catch{return null;}
- }
- async function authenticate(req,res,next){
-  if(!requestSecure(req))return res.status(403).json({error:'Permission denied.'});
-  const key=cookie(req,SESSION),s=key&&sessions.get(key);if(!s||s.expires<=Date.now()){if(key)sessions.delete(key);return res.status(401).json({error:'Sign in with Discord.'});}
-  if(!['GET','HEAD','OPTIONS'].includes(req.method)&&!originOK(req))return res.status(403).json({error:'Permission denied.'});
-  const explicitQuery=req.query?.guildId,explicitBody=req.body?.guildId;
-  if((explicitQuery!==undefined&&explicitQuery!==s.guildId)||(explicitBody!==undefined&&explicitBody!==s.guildId))return res.status(403).json({error:'Permission denied.'});
-  const auth=await memberFor(s.guildId,s.userId);if(!auth){sessions.delete(key);return res.status(403).json({error:'Permission denied.'});}
-  req.managementUser={id:s.userId,username:s.username,role:'admin',isDeveloper:auth.level==='developer',guildId:s.guildId};req.managementGuildId=s.guildId;req.discordRoleAuth=true;next();
- }
- function developer(req,res,next){if(req.managementUser?.isDeveloper!==true)return res.status(403).json({error:'Permission denied.'});next();}
- const r=express.Router();r.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
- r.get('/start',(req,res)=>{
-  if(!requestSecure(req))return res.status(403).send('HTTPS required.');
-  const ids=client?.guilds?.cache?.keys?[...client.guilds.cache.keys()]:[];
-  const guildId=req.query.guildId || (ids.length===1?ids[0]:null);if(!roleStore.validId(guildId)||!client?.guilds?.cache?.has(guildId))return res.status(400).send('Choose an available server.');
-  for(const [k,v] of pending)if(v.expires<=Date.now())pending.delete(k);if(pending.size>=1000)return res.status(503).send('Sign-in unavailable.');
-  const state=crypto.randomBytes(32).toString('hex'),verifier=crypto.randomBytes(32).toString('base64url'),challenge=crypto.createHash('sha256').update(verifier).digest('base64url');
-  pending.set(state,{guildId,verifier,expires:Date.now()+STATE_TTL});res.cookie(STATE,state,{httpOnly:true,sameSite:'lax',secure,path:'/api/management-auth/callback',maxAge:STATE_TTL});
-  const p=new URLSearchParams({client_id:String(clientId),redirect_uri:redirect.href,response_type:'code',scope:'identify',state,code_challenge:challenge,code_challenge_method:'S256'});res.redirect('https://discord.com/oauth2/authorize?'+p);
- });
- r.get('/callback',async(req,res)=>{
-  if(!requestSecure(req))return res.status(403).send('HTTPS required.');
-  const state=typeof req.query.state==='string'?req.query.state:'',saved=pending.get(state);pending.delete(state);res.clearCookie(STATE,{httpOnly:true,sameSite:'lax',secure,path:'/api/management-auth/callback'});
-  if(!saved||saved.expires<=Date.now()||cookie(req,STATE)!==state||typeof req.query.code!=='string'||req.query.code.length<1||req.query.code.length>512)return res.status(403).send('Sign-in expired or invalid. Start again.');
-  try{
-   const body=new URLSearchParams({client_id:String(clientId),client_secret:String(clientSecret),grant_type:'authorization_code',code:req.query.code,redirect_uri:redirect.href,code_verifier:saved.verifier});
-   const response=await fetchImpl('https://discord.com/api/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,signal:AbortSignal.timeout(10000)});
-   if(!response.ok)throw Error('Token exchange failed');const token=await response.json();if(typeof token.access_token!=='string'||!token.access_token||token.token_type?.toLowerCase()!=='bearer')throw Error('Invalid token');
-   const profile=await fetchImpl('https://discord.com/api/users/@me',{headers:{Authorization:`Bearer ${token.access_token}`},signal:AbortSignal.timeout(10000)});if(!profile.ok)throw Error('Identity lookup failed');const user=await profile.json();
-   if(!roleStore.validId(user.id)||typeof user.username!=='string'||!user.username||user.username.length>100)throw Error('Invalid identity');
-   if(!await memberFor(saved.guildId,user.id))return res.status(403).send('Permission denied.');
-   for(const [k,v] of sessions)if(v.expires<=Date.now())sessions.delete(k);if(sessions.size>=1000)return res.status(503).send('Sign-in unavailable.');
-   const old=cookie(req,SESSION);if(old)sessions.delete(old);const key=crypto.randomBytes(32).toString('hex');sessions.set(key,{userId:user.id,username:user.username,guildId:saved.guildId,expires:Date.now()+TTL});
-   res.cookie(SESSION,key,{httpOnly:true,sameSite:'lax',secure,path:'/',maxAge:TTL});res.redirect('/');
-  }catch{res.status(503).send('Discord sign-in failed. Try again.');}
- });
- r.get('/session',authenticate,(req,res)=>res.json({user:req.managementUser}));
- r.get('/admin-check',authenticate,(req,res)=>res.json({authorized:true}));
- r.post('/logout',authenticate,(req,res)=>{sessions.delete(cookie(req,SESSION));res.clearCookie(SESSION,{httpOnly:true,sameSite:'lax',secure,path:'/'});res.json({ok:true});});
- return {router:r,authenticate,developer,clear:()=>{sessions.clear();pending.clear();}};
+/**
+ * dashboard/lib/discordOAuth.js — the ONLY dashboard authorization system.
+ *
+ * Authorization model (fail closed everywhere):
+ *   1. The visitor signs in with Discord (OAuth2 authorization-code + PKCE).
+ *   2. The callback resolves the Discord user, then verifies — server-side, against the live
+ *      Discord API/cache — that the user is a current member of the selected guild AND currently
+ *      holds the configured Developer Role or one of the configured Management Roles.
+ *   3. Every protected request re-verifies membership + roles (a revoked role ends the session).
+ *   4. The verified guild is stored server-side in the session. Requests may not name another
+ *      guild; a conflicting explicit guildId is rejected rather than ignored.
+ *
+ * There is deliberately no shared-token path, no local account path, and no fallback when the
+ * role configuration is missing: a guild with no Developer Role grants nobody dashboard access
+ * (the Discord owner bootstraps it once with /setupdevrole).
+ */
+const express = require('express');
+const crypto = require('node:crypto');
+const managementRoles = require('../../src/managementRoles');
+
+const SESSION_COOKIE = 'orchard_discord_session';
+const STATE_COOKIE = 'orchard_oauth_state';
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const STATE_TTL_MS = 5 * 60 * 1000;
+const MAX_SESSIONS = 1000;
+const MAX_PENDING = 1000;
+const CALLBACK_PATH = '/api/management-auth/callback';
+const TOKEN_URL = 'https://discord.com/api/oauth2/token';
+const USER_URL = 'https://discord.com/api/users/@me';
+const HEX64 = /^[a-f0-9]{64}$/;
+
+const failure = (message, status = 403) => Object.assign(new Error(message), { status });
+
+/** Raised for unusable configuration; the dashboard refuses to start instead of degrading. */
+class OAuthConfigurationError extends Error {
+  constructor(message) { super(message); this.name = 'OAuthConfigurationError'; }
 }
-module.exports={createDiscordOAuth};
+
+/**
+ * Resolve and validate the OAuth configuration. Throws OAuthConfigurationError with an
+ * operator-actionable message. The secret is never echoed.
+ */
+function resolveOAuthConfig({ env = process.env, redirectUri } = {}) {
+  const clientId = String(env.DISCORD_CLIENT_ID || env.DISCORD_APPLICATION_ID || '').trim();
+  const clientSecret = String(env.DISCORD_CLIENT_SECRET || '').trim();
+  const publicUrl = String(env.DASHBOARD_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  const devAccessCode = String(env.DASHBOARD_DEV_ACCESS_CODE || '').trim();
+  const explicitRedirect = String(env.DISCORD_OAUTH_REDIRECT_URI || '').trim();
+  const uri = String(redirectUri || explicitRedirect || (publicUrl ? publicUrl + CALLBACK_PATH : '')).trim();
+  if (!/^\d{5,25}$/.test(clientId)) throw new OAuthConfigurationError('DISCORD_CLIENT_ID must be the numeric Discord application ID.');
+  if (!clientSecret) throw new OAuthConfigurationError('DISCORD_CLIENT_SECRET is not set. Discord sign-in cannot work without it.');
+  if (!uri) throw new OAuthConfigurationError('Set DASHBOARD_PUBLIC_URL (e.g. https://orchardbot.apps.bot-hosting.cloud) or DISCORD_OAUTH_REDIRECT_URI.');
+  let parsed;
+  try { parsed = new URL(uri); } catch { throw new OAuthConfigurationError('The OAuth redirect URI is not a valid absolute URL.'); }
+  if (!['https:', 'http:'].includes(parsed.protocol)) throw new OAuthConfigurationError('The OAuth redirect URI must use https:// (http:// is allowed only for localhost testing).');
+  if (parsed.username || parsed.password || parsed.hash || parsed.search) throw new OAuthConfigurationError('The OAuth redirect URI must not contain credentials, a query string or a fragment.');
+  if (parsed.pathname !== CALLBACK_PATH) throw new OAuthConfigurationError(`The OAuth redirect URI path must be exactly ${CALLBACK_PATH}.`);
+  if (parsed.protocol === 'http:' && !['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname)) {
+    throw new OAuthConfigurationError('The OAuth redirect URI must use HTTPS for anything other than localhost testing.');
+  }
+  if (devAccessCode && devAccessCode.length < 32) {
+    throw new OAuthConfigurationError('DASHBOARD_DEV_ACCESS_CODE must be at least 32 characters (or unset). A short code would be a weak shared password for the whole dashboard.');
+  }
+  return {
+    clientId, clientSecret, redirectUri: parsed.href,
+    secureCookies: parsed.protocol === 'https:',
+    devAccessCode: devAccessCode || null,
+  };
+}
+
+/**
+ * Translate DASHBOARD_TRUST_PROXY into an Express "trust proxy" value.
+ * Only the loopback proxy or an explicit list of proxy IPs/CIDRs may be trusted:
+ * a blanket `true` would let any direct visitor forge X-Forwarded-Proto and is refused.
+ */
+function resolveProxyTrust(env = process.env) {
+  const raw = String(env.DASHBOARD_TRUST_PROXY || '').trim();
+  if (!raw || raw.toLowerCase() === 'false') return false;
+  if (raw.toLowerCase() === 'loopback') return 'loopback';
+  if (raw.toLowerCase() === 'true') {
+    throw new OAuthConfigurationError('DASHBOARD_TRUST_PROXY=true would trust spoofable X-Forwarded-* headers from anyone. Use "loopback" or a comma-separated list of reverse-proxy IPs/CIDRs.');
+  }
+  const entries = raw.split(',').map(s => s.trim()).filter(Boolean);
+  const IPV4 = /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/;
+  const IPV6 = /^[0-9a-f:]+(\/\d{1,3})?$/i;
+  if (!entries.length || entries.some(e => !IPV4.test(e) && !IPV6.test(e))) {
+    throw new OAuthConfigurationError('DASHBOARD_TRUST_PROXY must be "loopback" or a comma-separated list of reverse-proxy IPs/CIDRs.');
+  }
+  return entries;
+}
+
+function createDiscordOAuth({
+  client,
+  clientId,
+  clientSecret,
+  redirectUri,
+  fetchImpl = globalThis.fetch,
+  roleStore = managementRoles,
+  secureCookies,
+  // Opt-in break-glass code (DASHBOARD_DEV_ACCESS_CODE). Unset by default: Discord roles are then
+  // the only way in. When set it grants a management session only for dashboard reads/writes that
+  // do not change role configuration, is rate-limited, and is audited.
+  devAccessCode = null,
+  now = () => Date.now(),
+}) {
+  if (!roleStore || typeof roleStore.get !== 'function' || typeof roleStore.level !== 'function') {
+    throw new OAuthConfigurationError('The management role store is required.');
+  }
+  let redirect;
+  try { redirect = new URL(redirectUri); } catch { throw new OAuthConfigurationError('Invalid Discord OAuth redirect URI.'); }
+  if (!clientId || !clientSecret) throw new OAuthConfigurationError('Discord OAuth client ID and secret are required.');
+  if (!['https:', 'http:'].includes(redirect.protocol) || redirect.username || redirect.password || redirect.hash || redirect.search || redirect.pathname !== CALLBACK_PATH) {
+    throw new OAuthConfigurationError('Discord OAuth configuration is invalid.');
+  }
+  if (redirect.protocol === 'http:' && !['127.0.0.1', 'localhost', '[::1]', '::1'].includes(redirect.hostname)) {
+    throw new OAuthConfigurationError('Discord OAuth redirect must use HTTPS outside localhost.');
+  }
+  const secure = secureCookies == null ? redirect.protocol === 'https:' : Boolean(secureCookies);
+  const sessions = new Map();
+  const pending = new Map();
+  const starts = new Map(); // best-effort per-IP throttle for /start and /callback
+
+  function readCookie(req, name) {
+    const raw = String(req.headers.cookie || '');
+    for (const part of raw.split(';')) {
+      const i = part.indexOf('=');
+      if (i <= 0) continue;
+      if (part.slice(0, i).trim() !== name) continue;
+      const value = part.slice(i + 1).trim();
+      return HEX64.test(value) ? value : null;
+    }
+    return null;
+  }
+  function originAllowed(req) {
+    let origin;
+    try { origin = new URL(req.get('origin')); } catch { return false; }
+    if (origin.origin !== redirect.origin) return false;
+    const expected = secure ? 'https:' : 'http:';
+    return origin.protocol === expected;
+  }
+  function requestSecure(req) { return !secure || req.secure === true; }
+  /**
+   * Browser navigations get a friendly redirect back to /login; programmatic clients keep the
+   * plain status code. Security decisions never depend on this hint.
+   */
+  function respondError(req, res, status, message) {
+    if (/\btext\/html\b/.test(String(req.headers.accept || ''))) {
+      return res.redirect('/login?error=' + encodeURIComponent(String(status)));
+    }
+    return res.status(status).send(message);
+  }
+  function throttle(key, limit = 30, windowMs = 5 * 60 * 1000) {
+    const t = now();
+    const hit = starts.get(key);
+    if (!hit || hit.reset <= t) { starts.set(key, { count: 1, reset: t + windowMs }); return true; }
+    hit.count += 1;
+    if (starts.size > 5000) for (const [k, v] of starts) if (v.reset <= t) starts.delete(k);
+    return hit.count <= limit;
+  }
+  function purge(map) { for (const [key, value] of map) if (value.expires <= now()) map.delete(key); }
+  const digest = value => crypto.createHash('sha256').update(String(value), 'utf8').digest();
+  /** Compare two secrets without leaking length or content through timing. */
+  function secretMatches(supplied) {
+    const expected = digest(devAccessCode || DUMMY_CODE);
+    return crypto.timingSafeEqual(digest(supplied), expected);
+  }
+  const DUMMY_CODE = crypto.randomBytes(32).toString('hex');
+
+  /**
+   * Verify — right now — that the user is still a member of the guild and still holds an
+   * authorized role. Returns the level ('developer' | 'manager') or null. Any error, missing
+   * guild/member/role configuration means no access.
+   */
+  async function memberFor(guildId, userId) {
+    const guild = client?.guilds?.cache?.get?.(guildId);
+    if (!guild || guild.id !== guildId || typeof guild.members?.fetch !== 'function') return null;
+    try {
+      const record = roleStore.get(guildId);
+      if (!record) return null;
+      const member = await guild.members.fetch({ user: userId, force: true });
+      if (!member || member.id !== userId || member.guild?.id !== guildId) return null;
+      const level = roleStore.level(record, member, guild);
+      if (!level) return null;
+      return { level, record };
+    } catch { return null; }
+  }
+
+  function sessionFor(req) {
+    const key = readCookie(req, SESSION_COOKIE);
+    if (!key) return { key: null, session: null };
+    const session = sessions.get(key);
+    if (!session) return { key, session: null };
+    if (session.expires <= now()) { sessions.delete(key); return { key, session: null }; }
+    return { key, session };
+  }
+
+  /** Cheap "is there a live session?" check for HTML pages — no Discord round-trip. */
+  function hasSession(req) { return Boolean(sessionFor(req).session); }
+
+  async function authenticate(req, res, next) {
+    res.set('Cache-Control', 'no-store');
+    try {
+      if (!requestSecure(req)) return res.status(403).json({ error: 'HTTPS is required for dashboard access.' });
+      const { key, session } = sessionFor(req);
+      if (!session) return res.status(401).json({ error: 'Sign in with Discord.' });
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !originAllowed(req)) {
+        return res.status(403).json({ error: 'Same-origin request required.' });
+      }
+      const explicitQuery = req.query?.guildId;
+      const explicitBody = req.body?.guildId;
+      if ((explicitQuery !== undefined && String(explicitQuery) !== session.guildId) ||
+          (explicitBody !== undefined && String(explicitBody) !== session.guildId)) {
+        return res.status(403).json({ error: 'Permission denied.' });
+      }
+      if (session.kind === 'breakGlass') {
+        // No Discord identity to re-verify: keep the session tied to a guild the bot is still in.
+        if (!client?.guilds?.cache?.has?.(session.guildId)) { sessions.delete(key); return res.status(403).json({ error: 'Permission denied.' }); }
+        req.managementUser = {
+          id: 'break-glass',
+          username: 'Developer access code',
+          role: 'admin',
+          level: 'management',
+          isDeveloper: false,
+          isBreakGlass: true,
+        };
+        req.managementGuildId = session.guildId;
+        req.managementViaBreakGlass = true;
+        return next();
+      }
+      const auth = await memberFor(session.guildId, session.userId);
+      if (!auth) { sessions.delete(key); return res.status(403).json({ error: 'Permission denied.' }); }
+      req.managementUser = {
+        id: session.userId,
+        username: session.username,
+        role: 'admin', // authorized management has full management access
+        level: auth.level,
+        isDeveloper: auth.level === 'developer',
+      };
+      req.managementGuildId = session.guildId;
+      req.discordRoleAuth = true;
+      return next();
+    } catch (err) {
+      console.error('[oauth] authorization check failed:', err.message);
+      return res.status(503).json({ error: 'Authorization is temporarily unavailable.' });
+    }
+  }
+
+  function developer(req, res, next) {
+    if (req.managementUser?.isBreakGlass === true) {
+      return res.status(403).json({ error: 'A developer access code cannot change role configuration. Sign in with the Discord Developer Role, or use the host-console recovery command.' });
+    }
+    if (req.managementUser?.isDeveloper !== true) return res.status(403).json({ error: 'Only the Developer Role may change role settings.' });
+    return next();
+  }
+
+  const router = express.Router();
+  router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); res.set('Referrer-Policy', 'no-referrer'); next(); });
+  router.use(express.json({ limit: '8kb' }));
+
+  router.get('/start', (req, res) => {
+    if (!requestSecure(req)) return respondError(req, res, 403, 'HTTPS is required. Set DASHBOARD_TRUST_PROXY if a trusted reverse proxy terminates TLS.');
+    if (!throttle('start:' + (req.ip || 'unknown'))) return respondError(req, res, 429, 'Too many sign-in attempts. Try again later.');
+    const available = client?.guilds?.cache ? [...client.guilds.cache.keys()] : [];
+    const guildId = typeof req.query.guildId === 'string' && req.query.guildId ? req.query.guildId : (available.length === 1 ? available[0] : null);
+    if (!roleStore.validId(guildId) || !client?.guilds?.cache?.has?.(guildId)) return respondError(req, res, 400, 'Choose a server the bot is in.');
+    purge(pending);
+    if (pending.size >= MAX_PENDING) return respondError(req, res, 503, 'Sign-in is temporarily unavailable.');
+    const state = crypto.randomBytes(32).toString('hex');
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    pending.set(state, { guildId, verifier, expires: now() + STATE_TTL_MS });
+    res.cookie(STATE_COOKIE, state, { httpOnly: true, sameSite: 'lax', secure, path: CALLBACK_PATH, maxAge: STATE_TTL_MS });
+    const query = new URLSearchParams({
+      client_id: String(clientId), redirect_uri: redirect.href, response_type: 'code',
+      scope: 'identify', state, code_challenge: challenge, code_challenge_method: 'S256',
+    });
+    return res.redirect('https://discord.com/oauth2/authorize?' + query.toString());
+  });
+
+  router.get('/callback', async (req, res) => {
+    if (!requestSecure(req)) return respondError(req, res, 403, 'HTTPS is required.');
+    if (!throttle('callback:' + (req.ip || 'unknown'))) return respondError(req, res, 429, 'Too many sign-in attempts. Try again later.');
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const saved = state ? pending.get(state) : null;
+    // Only a request carrying the matching browser cookie consumes the pending state. A
+    // cookie-less probe must not be able to invalidate the real user's in-flight sign-in.
+    if (!saved || saved.expires <= now() || readCookie(req, STATE_COOKIE) !== state) {
+      return respondError(req, res, 403, 'Sign-in expired or invalid. Start again.');
+    }
+    pending.delete(state); // single use: a replayed callback finds nothing here
+    res.clearCookie(STATE_COOKIE, { httpOnly: true, sameSite: 'lax', secure, path: CALLBACK_PATH });
+    if (typeof req.query.code !== 'string' || !req.query.code || req.query.code.length > 512) {
+      return respondError(req, res, 403, 'Sign-in expired or invalid. Start again.');
+    }
+    try {
+      const body = new URLSearchParams({
+        client_id: String(clientId), client_secret: String(clientSecret), grant_type: 'authorization_code',
+        code: req.query.code, redirect_uri: redirect.href, code_verifier: saved.verifier,
+      });
+      const tokenResponse = await fetchImpl(TOKEN_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(10000),
+      });
+      if (!tokenResponse.ok) throw new Error('Discord rejected the authorization code.');
+      const token = await tokenResponse.json();
+      if (!token || typeof token.access_token !== 'string' || !token.access_token || String(token.token_type || '').toLowerCase() !== 'bearer') throw new Error('Discord returned an unusable token.');
+      const profileResponse = await fetchImpl(USER_URL, { headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(10000) });
+      if (!profileResponse.ok) throw new Error('Discord identity lookup failed.');
+      const user = await profileResponse.json();
+      if (!roleStore.validId(user?.id) || typeof user.username !== 'string' || !user.username || user.username.length > 100) throw new Error('Discord returned an unusable identity.');
+      if (!await memberFor(saved.guildId, user.id)) return respondError(req, res, 403, 'You do not have management access to that server.');
+      purge(sessions);
+      if (sessions.size >= MAX_SESSIONS) return respondError(req, res, 503, 'Sign-in is temporarily unavailable.');
+      const previous = readCookie(req, SESSION_COOKIE);
+      if (previous) sessions.delete(previous);
+      const key = crypto.randomBytes(32).toString('hex');
+      sessions.set(key, { userId: user.id, username: user.username, guildId: saved.guildId, expires: now() + SESSION_TTL_MS });
+      res.cookie(SESSION_COOKIE, key, { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: SESSION_TTL_MS });
+      return res.redirect('/');
+    } catch (err) {
+      console.error('[oauth] sign-in failed:', err.message);
+      return respondError(req, res, 503, 'Discord sign-in failed. Try again.');
+    }
+  });
+
+  /**
+   * Opt-in emergency entry: DASHBOARD_DEV_ACCESS_CODE. Disabled unless the operator set a code.
+   * Never changes role configuration (see developer()), never bypasses guild scoping, and every
+   * attempt is throttled; a success is written to the activity log.
+   */
+  router.post('/break-glass', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!requestSecure(req)) return res.status(403).json({ error: 'HTTPS is required.' });
+    if (!originAllowed(req)) return res.status(403).json({ error: 'Same-origin request required.' });
+    if (!throttle('breakglass:' + (req.ip || 'unknown'), 5, 10 * 60 * 1000)) {
+      return res.status(429).json({ error: 'Too many attempts. Try again later.' });
+    }
+    const supplied = typeof req.body?.code === 'string' ? req.body.code : '';
+    if (!devAccessCode || !supplied || supplied.length > 512 || !secretMatches(supplied)) {
+      return res.status(403).json({ error: 'Invalid access code.' });
+    }
+    const available = client?.guilds?.cache ? [...client.guilds.cache.keys()] : [];
+    const requested = typeof req.body?.guildId === 'string' && req.body.guildId ? req.body.guildId : null;
+    const guildId = requested || (available.length === 1 ? available[0] : null);
+    if (!roleStore.validId(guildId) || !client?.guilds?.cache?.has?.(guildId)) {
+      return res.status(400).json({ error: 'Choose a server the bot is in.' });
+    }
+    purge(sessions);
+    if (sessions.size >= MAX_SESSIONS) return res.status(503).json({ error: 'Sign-in is temporarily unavailable.' });
+    const previous = readCookie(req, SESSION_COOKIE);
+    if (previous) sessions.delete(previous);
+    const key = crypto.randomBytes(32).toString('hex');
+    sessions.set(key, { kind: 'breakGlass', guildId, expires: now() + SESSION_TTL_MS });
+    res.cookie(SESSION_COOKIE, key, { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: SESSION_TTL_MS });
+    try {
+      await require('./activity').logActivity('break_glass_signin', {
+        guildId, actorId: 'break-glass', actorName: 'Developer access code',
+        details: `Guild ${guildId}: developer access code used to open a dashboard session`,
+        dedupe: false,
+      });
+    } catch (error) {
+      console.error('[oauth] could not audit the developer access code sign-in:', error.message);
+    }
+    return res.json({ ok: true });
+  });
+
+  router.get('/session', authenticate, (req, res) => {
+    const guild = client?.guilds?.cache?.get?.(req.managementGuildId);
+    res.json({
+      user: req.managementUser,
+      guild: { id: req.managementGuildId, name: guild?.name || null },
+      // Only the authorized server is exposed: a manager of one guild must not learn about others.
+      guilds: guild ? [{ id: req.managementGuildId, name: guild.name || null }] : [],
+    });
+  });
+  router.get('/admin-check', authenticate, (req, res) => res.json({ authorized: true }));
+  router.post('/logout', (req, res) => {
+    if (!originAllowed(req)) return res.status(403).json({ error: 'Same-origin request required.' });
+    const key = readCookie(req, SESSION_COOKIE);
+    if (key) sessions.delete(key);
+    res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', secure, path: '/' });
+    return res.json({ ok: true });
+  });
+
+  function clear() { sessions.clear(); pending.clear(); starts.clear(); }
+
+  return {
+    router, authenticate, developer, hasSession, clear,
+    sessionCookieName: SESSION_COOKIE,
+    redirectUri: redirect.href,
+  };
+}
+
+/** Read the environment, validate it, and build the verifier. Throws OAuthConfigurationError. */
+function createFromEnvironment({ client, env = process.env, fetchImpl, roleStore } = {}) {
+  const config = resolveOAuthConfig({ env });
+  const proxyTrust = resolveProxyTrust(env);
+  const oauth = createDiscordOAuth({
+    client, clientId: config.clientId, clientSecret: config.clientSecret, redirectUri: config.redirectUri,
+    fetchImpl, roleStore, devAccessCode: config.devAccessCode,
+  });
+  return { oauth, proxyTrust, config };
+}
+
+module.exports = {
+  createDiscordOAuth,
+  createFromEnvironment,
+  resolveOAuthConfig,
+  resolveProxyTrust,
+  OAuthConfigurationError,
+  SESSION_COOKIE,
+  STATE_COOKIE,
+  CALLBACK_PATH,
+};

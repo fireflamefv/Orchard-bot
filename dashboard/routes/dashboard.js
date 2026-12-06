@@ -7,6 +7,7 @@ const stats = require('../lib/stats');
 const activity = require('../lib/activity');
 const settings = require('../lib/settings');
 const { asyncHandler, rangeFromQuery, publicEvent } = require('../lib/http');
+const { requireManagement } = require('../lib/managementAuth');
 
 const STAFF_TYPES = new Set([
   'ticket_closed', 'close_request_accepted', 'close_request_denied',
@@ -16,6 +17,7 @@ const STAFF_TYPES = new Set([
 
 module.exports = function dashboardRouter() {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
     const range = rangeFromQuery(req);

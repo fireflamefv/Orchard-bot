@@ -695,3 +695,6 @@ input[type="color"].color-swatch { width: 46px; height: 36px; padding: 2px; bord
 .eb-preview-thumb { float:right; max-width:80px; max-height:80px; margin:0 0 8px 12px; border-radius:4px; }
 .eb-preview-icon { max-width:24px; max-height:24px; vertical-align:middle; border-radius:50%; margin-right:6px; }
 @media (max-width: 850px) { .eb-layout { grid-template-columns:1fr; } }
+
+/* Row of inline form actions (Settings → Management Roles) */
+.row-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}

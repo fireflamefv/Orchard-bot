@@ -5,9 +5,11 @@ const settings = require('../lib/settings');
 const paths = require('../lib/paths');
 const { asyncHandler } = require('../lib/http');
 const { getDashboardInfo, storageCounts } = require('./status');
+const { requireManagement } = require('../lib/managementAuth');
 
 module.exports = function settingsRouter() {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
     const counts = await storageCounts(req.managementGuildId);
