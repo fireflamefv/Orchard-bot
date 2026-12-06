@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), O = () => window.Orchard, esc = v =
 const state = { guild: '', data: null, query: '', loadedAt: 0, generation: 0, detailsSequence: 0, selection: null, page: 1 };
 async function request(url) { const r = await fetch(url); const body = await r.json(); if (!r.ok) { const e = new Error(body.error || 'Request failed'); e.status = r.status; throw e; } return body; }
 function clear() { state.generation++; state.data = null; state.query = ''; state.selection = null; $('hmMap').innerHTML = ''; $('hmRows').innerHTML = ''; $('hmCoverage').textContent = ''; $('hmDetails').hidden = true; }
-function showError(e) { $('hmMessage').textContent = (e.status === 401 || e.status === 403) ? `${e.message} Sign in with a management account under Settings.` : e.message; }
+function showError(e) { $('hmMessage').textContent = (e.status === 401 || e.status === 403) ? `${e.message} Sign in with Discord using an account that holds the Developer Role or a Management Role.` : e.message; }
 function level(n) { return n === 0 ? 0 : n <= 2 ? 1 : n <= 5 ? 2 : n <= 10 ? 3 : 4; }
 function label(from, to, created, closed, total) { return `${from === to ? from : `${from} to ${to}`}: ${total} recorded event${total === 1 ? '' : 's'} — ${created} opened, ${closed} closed`; }
 function monthTitle(date) { return new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z')); }
@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('hmMap').addEventListener('click', e => { const b = e.target.closest('[data-hm-from]'); if (b) details(b.dataset.hmFrom, b.dataset.hmTo); });
   $('hmPrev').addEventListener('click', () => { if (state.selection && state.page > 1) details(state.selection.from, state.selection.to, state.page - 1); });
   $('hmNext').addEventListener('click', () => { if (state.selection && state.page < state.pages) details(state.selection.from, state.selection.to, state.page + 1); });
-  document.addEventListener('management-session-changed', e => { if (!e.detail.signedIn) { clear(); $('hmMessage').textContent = 'Sign in with a management account under Settings.'; } });
+  document.addEventListener('management-session-changed', e => { if (!e.detail.signedIn) { clear(); $('hmMessage').textContent = 'Sign in with Discord using an account that holds the Developer Role or a Management Role.'; } });
 });
 window.renderTicketHeatmap = async () => { try { await request('/api/management-auth/session'); await load(); } catch (e) { clear(); showError(e); } };
 })();

@@ -5,9 +5,11 @@ const activity = require('../lib/activity');
 const tsource = require('../lib/ticketSource');
 const scope = require('../lib/guildScope');
 const { asyncHandler, rangeFromQuery, parsePage, publicEvent } = require('../lib/http');
+const { requireManagement } = require('../lib/managementAuth');
 
 module.exports = function activityRouter() {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/types', asyncHandler(async (req, res) => {
     res.json({ types: [...activity.KNOWN_TYPES].map(t => ({ type: t, label: activity.prettyType(t) })) });

@@ -14,7 +14,7 @@ module.exports = function performanceRouter(ctx = {}) {
   r.use(requireManagement());
   r.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   function guild(req, res) {
-    const found = resolveGuildId((req.body && req.body.guildId) || req.query.guildId, ctx.client);
+    const found = resolveGuildId((req.body && req.body.guildId) || req.query.guildId, ctx.client, req.managementGuildId);
     if (found.error) { res.status(400).json({ error: found.error }); return null; }
     if (!ctx.client?.guilds?.cache?.has(found.guildId)) { res.status(403).json({ error: 'Server is not available to this bot.' }); return null; }
     return found.guildId;

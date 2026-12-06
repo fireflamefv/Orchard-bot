@@ -5,7 +5,7 @@ const keys=['title','description','url','color','author','authorUrl','authorIcon
 const ids={title:'ebTitle',description:'ebDescription',url:'ebUrl',color:'ebColor',author:'ebAuthor',authorUrl:'ebAuthorUrl',authorIcon:'ebAuthorIcon',footer:'ebFooter',footerIcon:'ebFooterIcon',image:'ebImage',thumbnail:'ebThumbnail'};
 const state={guild:'',templates:[],fields:[],loaded:null,ready:false,generation:0,loading:false};
 async function request(url,opts) {const r=await fetch(url,opts);const b=await r.json();if(!r.ok){const e=new Error(b.error||'Request failed');e.status=r.status;throw e;}return b;}
-function error(e){$('ebMessage').textContent=(e.status===401||e.status===403)?`${e.message} Sign in with an authorized management account under Settings.`:e.message;}
+function error(e){$('ebMessage').textContent=(e.status===401||e.status===403)?`${e.message} Sign in with Discord using an account that holds the Developer Role or a Management Role.`:e.message;}
 function clear(){state.generation++;state.guild='';state.ready=false;state.loaded=null;state.templates=[];state.fields=[];$('ebControls').hidden=true;$('ebTemplate').innerHTML='<option value="">New embed</option>';$('ebAudit').innerHTML='';$('ebFields').innerHTML='';$('ebPreview').innerHTML='';$('ebName').value='';keys.forEach(k=>{$(ids[k]).value='';});}
 function data(){const e={};keys.forEach(k=>{e[k]=$(ids[k]).value;});e.fields=state.fields.map(f=>({...f}));return e;}
 function templateOptions(){const current=state.loaded||'';$('ebTemplate').innerHTML='<option value="">New embed</option>'+state.templates.map(t=>`<option value="${esc(t.id)}" ${t.id===current?'selected':''}>${esc(t.name)}</option>`).join('');$('ebUpdate').disabled=!state.loaded;$('ebDelete').disabled=!state.loaded;}
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('ebFields').addEventListener('click',e=>{const b=e.target.closest('[data-eb-action]');if(!b)return;const i=Number(b.closest('[data-eb-index]').dataset.ebIndex),a=b.dataset.ebAction;if(a==='remove')state.fields.splice(i,1);else {const j=i+(a==='up'?-1:1);if(j>=0&&j<state.fields.length)[state.fields[i],state.fields[j]]=[state.fields[j],state.fields[i]];}renderFields();preview();});
  $('ebChannels').addEventListener('change',()=>{if($('ebChannels').value)$('ebChannel').value=$('ebChannels').value;});
  [['ebSaveNew','create'],['ebUpdate','update'],['ebDelete','delete'],['ebSend','send']].forEach(([id,kind])=>$(id).addEventListener('click',()=>action(kind,$(id))));
- document.addEventListener('management-session-changed',e=>{if(!e.detail.signedIn){clear();$('ebMessage').textContent='Sign in with a management account under Settings.';}});
+ document.addEventListener('management-session-changed',e=>{if(!e.detail.signedIn){clear();$('ebMessage').textContent='Sign in with Discord using an account that holds the Developer Role or a Management Role.';}});
 });
 window.renderEmbedBuilder=async()=>{try{await request('/api/management-auth/session');await load();}catch(e){clear();error(e);}};
 })();

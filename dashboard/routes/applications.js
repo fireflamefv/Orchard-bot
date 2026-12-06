@@ -11,6 +11,7 @@ const { asyncHandler } = require('../lib/http');
 const { resolveGuildId } = require('../lib/panelResync');
 const { discordOptions } = require('../lib/discordOptions');
 const analytics = require('../lib/analytics');
+const { requireManagement } = require('../lib/managementAuth');
 
 const SNOWFLAKE_RE = /^\d{5,25}$/;
 const PANEL_TEXT_MAX = 3500;
@@ -85,9 +86,10 @@ function publicConfig(cfg) {
 
 module.exports = function applicationsRouter(ctx = {}) {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const [cfg, options] = await Promise.all([
@@ -98,7 +100,7 @@ module.exports = function applicationsRouter(ctx = {}) {
   }));
 
   router.put('/', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const body = req.body;
@@ -148,7 +150,7 @@ module.exports = function applicationsRouter(ctx = {}) {
   }));
 
   router.post('/panel', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const client = ctx.client;
@@ -190,7 +192,7 @@ module.exports = function applicationsRouter(ctx = {}) {
   }));
 
   router.get('/preview', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     let cfg = null;
@@ -209,7 +211,7 @@ module.exports = function applicationsRouter(ctx = {}) {
   }));
 
   router.get('/submissions', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const status = String(req.query.status || 'all').toLowerCase();
@@ -243,7 +245,7 @@ module.exports = function applicationsRouter(ctx = {}) {
   }));
 
   router.get('/submissions/:id', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     let all = [];
@@ -256,7 +258,7 @@ module.exports = function applicationsRouter(ctx = {}) {
   }));
 
   router.post('/panel/delete', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const client = ctx.client;

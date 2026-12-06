@@ -115,10 +115,15 @@ function toast(message, type) {
   setTimeout(() => el.remove(), 4700);
 }
 
+function signedOut() {
+  // Every API answers 401 when the Discord session is missing, expired or revoked.
+  if (window.location.pathname !== '/login') window.location.replace('/login');
+}
 async function api(path) {
   const res = await fetch(path, { headers: { Accept: 'application/json' } });
   let body = null;
   try { body = await res.json(); } catch { /* empty */ }
+  if (res.status === 401) signedOut();
   if (!res.ok) {
     const err = new Error((body && body.error) || `Request failed (${res.status})`);
     err.status = res.status;
@@ -130,6 +135,7 @@ async function apiPut(path, payload) {
   const res = await fetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) });
   let body = null;
   try { body = await res.json(); } catch { /* empty */ }
+  if (res.status === 401) signedOut();
   if (!res.ok) { const err = new Error((body && body.error) || `Save failed (${res.status})`); err.status = res.status; throw err; }
   return body;
 }

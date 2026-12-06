@@ -1,1 +1,157 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Orchard</title><style>body{font:16px system-ui;background:#131117;color:#eceaf1;min-height:100vh;display:grid;place-items:center;margin:0}.card{background:#211e26;border:1px solid #40374b;border-radius:16px;padding:32px;width:min(420px,calc(100vw - 64px));box-sizing:border-box}h1{margin:0 0 10px}p{color:#b9afc5;line-height:1.5}label{display:block;margin-top:20px}input{box-sizing:border-box;width:100%;padding:11px;border-radius:8px;margin-top:8px;background:#131117;color:#fff;border:1px solid #6c6878}button{width:100%;padding:12px;margin-top:20px;border:0;border-radius:8px;background:#9333ea;color:white;font-weight:700;cursor:pointer}</style></head><body><main class="card"><h1>Orchard</h1><p>Sign in with Discord to access your server dashboard.</p><form action="/api/management-auth/start" method="get"><label for="guildId">Server ID <small>(leave blank when the bot is in one server)</small></label><input id="guildId" name="guildId" inputmode="numeric" pattern="[0-9]{5,25}" autocomplete="off"><button type="submit">Continue with Discord</button></form></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Sign in · Orchard Dashboard</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;display:grid;place-items:center;padding:28px;
+    background:radial-gradient(1200px 600px at 50% -10%,#1d1724 0%,#121014 55%,#0e0c10 100%);
+    color:#efeaf5;font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  }
+  .card{
+    width:min(820px,100%);background:linear-gradient(180deg,#201d24 0%,#1b181f 100%);
+    border:1px solid #2e2936;border-radius:20px;padding:44px 46px 26px;
+    box-shadow:0 30px 70px rgba(0,0,0,.55);
+  }
+  .head{display:flex;align-items:center;gap:26px;margin-bottom:34px}
+  .logo{width:86px;height:86px;flex:0 0 auto;border-radius:14px;background:#241d2d;display:grid;place-items:center}
+  .logo svg{width:62px;height:62px}
+  .divider{width:0;border-left:2px solid #7b2fd0;align-self:stretch;min-height:74px}
+  h1{margin:0;font-size:clamp(30px,4.4vw,44px);line-height:1.1;font-weight:800;letter-spacing:-.5px}
+  .sub{margin:8px 0 0;font-size:clamp(15px,1.6vw,19px);color:#a89fb6}
+  .label{display:block;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#b7adc4;margin:0 0 10px}
+  .btn{
+    width:100%;display:flex;align-items:center;justify-content:center;gap:12px;
+    padding:19px 22px;border:0;border-radius:10px;cursor:pointer;
+    background:#a435ff;color:#fff;font:inherit;font-weight:800;font-size:19px;letter-spacing:.01em;
+    transition:background .15s ease,transform .05s ease;
+  }
+  .btn:hover{background:#9333ea}
+  .btn:active{transform:translateY(1px)}
+  .btn:focus-visible,.linkish:focus-visible,input:focus-visible{outline:2px solid #c98bff;outline-offset:3px}
+  .btn[disabled]{opacity:.7;cursor:progress}
+  .btn svg{width:22px;height:22px}
+  .error{display:none;background:#3b1d29;border:1px solid #83304f;color:#ffd9e5;border-radius:10px;padding:12px 14px;font-size:14px;margin:0 0 20px}
+  .error[data-show]{display:block}
+  details{margin-top:18px;font-size:14px;color:#9d93ac}
+  details summary{cursor:pointer;color:#b9aecb;width:max-content}
+  details .field{margin-top:10px}
+  input{
+    width:100%;padding:13px 14px;border-radius:10px;border:1px solid #453f52;background:#131117;color:#fff;
+    font:inherit;font-size:15px;
+  }
+  .foot{display:flex;align-items:center;gap:12px;margin-top:30px;padding-top:22px;border-top:1px solid #2b2633;font-size:15px;color:#a99fb8}
+  .info-icon{width:22px;height:22px;flex:0 0 auto;color:#a435ff}
+  .linkish{background:none;border:0;padding:0;color:#c9a6ff;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  dialog{
+    width:min(560px,calc(100vw - 32px));border:1px solid #3a3245;border-radius:16px;padding:0;
+    background:#1d1a22;color:#efeaf5;box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+  dialog::backdrop{background:rgba(8,6,10,.72)}
+  .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid #2e2936}
+  .dlg-head h2{margin:0;font-size:19px}
+  .dlg-body{padding:20px 22px 22px;font-size:14.5px;color:#c3b9d1}
+  .dlg-body p{margin:0 0 12px}
+  .dlg-body ol{margin:0 0 16px;padding-left:20px}
+  .dlg-body li{margin-bottom:6px}
+  .dlg-body code{background:#241f2b;border:1px solid #352e3f;border-radius:5px;padding:1px 5px;font-size:13px}
+  .close{background:#2a2433;border:1px solid #3d3549;color:#d9d1e4;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:16px;line-height:1}
+  .sect{margin-top:18px;padding-top:16px;border-top:1px solid #2e2936}
+  .sect h3{margin:0 0 6px;font-size:15px;color:#efeaf5}
+  .sect p{margin:0 0 10px;font-size:13.5px;color:#a99fb8}
+  .row{display:flex;gap:10px;margin-top:10px}
+  .row input{flex:1}
+  .row .btn{width:auto;padding:12px 18px;font-size:15px;border-radius:9px}
+  .status{margin-top:10px;font-size:13.5px;min-height:18px}
+  .status.bad{color:#ffb4cd}
+  .status.good{color:#9ce6b4}
+  @media (max-width:560px){
+    .card{padding:28px 22px 20px}
+    .head{gap:16px;margin-bottom:26px}
+    .logo{width:60px;height:60px}.logo svg{width:44px;height:44px}
+    .divider{min-height:52px}
+    .row{flex-direction:column}
+    .row .btn{width:100%}
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="head">
+    <div class="logo" aria-hidden="true">
+      <!-- Orchard leaf mark -->
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M32 6c5.5 6.4 8.3 12.4 8.3 18 0 5.1-3.1 8.6-8.3 8.6s-8.3-3.5-8.3-8.6C23.7 18.4 26.5 12.4 32 6Z" fill="#a435ff"/>
+        <path d="M9.8 21.6c8.2-1.2 14.4.3 18.5 4.4 3.6 3.6 3 8.6-.7 12.3-3.7 3.7-8.7 4.3-12.3.7-4.1-4.1-5.6-10.3-5.5-17.4Z" fill="#a435ff" opacity=".85"/>
+        <path d="M54.2 21.6c1.2 8.2-.3 14.4-4.4 18.5-3.6 3.6-8.6 3-12.3-.7-3.7-3.7-4.3-8.7-.7-12.3 4.1-4.1 10.3-5.6 17.4-5.5Z" fill="#a435ff" opacity=".85"/>
+        <path d="M32 38.5c7.5 0 13.4 3.3 17.6 9.8-3.4 5.9-9.6 9.2-17.6 9.2s-14.2-3.3-17.6-9.2C18.6 41.8 24.5 38.5 32 38.5Z" fill="#a435ff" opacity=".7"/>
+      </svg>
+    </div>
+    <div class="divider" aria-hidden="true"></div>
+    <div>
+      <h1>Orchard Dashboard</h1>
+      <p class="sub">This dashboard is protected by Discord sign-in.</p>
+    </div>
+  </div>
+
+  <p class="error" id="error" role="alert"></p>
+
+  <form action="/api/management-auth/start" method="get" id="signinForm">
+    <span class="label" id="signinLabel">Discord sign-in</span>
+    <button class="btn" type="submit" id="signinButton" aria-describedby="signinLabel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
+      Sign in with Discord
+    </button>
+    <details id="serverPicker">
+      <summary>Signing in to a different server</summary>
+      <div class="field">
+        <label class="label" for="guildId" style="margin-bottom:6px">Server ID</label>
+        <input id="guildId" name="guildId" inputmode="numeric" pattern="[0-9]{5,25}" autocomplete="off" placeholder="Leave blank when the bot is in one server">
+      </div>
+    </details>
+  </form>
+
+  <div class="foot">
+    <svg class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+    <span>Sign-in not working? <button class="linkish" type="button" id="helpOpen">Open sign-in help</button></span>
+  </div>
+</main>
+
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="dlg-head">
+    <h2 id="helpTitle">Sign-in help</h2>
+    <button class="close" type="button" id="helpClose" aria-label="Close">✕</button>
+  </div>
+  <div class="dlg-body">
+    <p>Access is granted by your Discord account. You must be a current member of the server and hold the <strong>Developer Role</strong> or one of its <strong>Management Roles</strong>.</p>
+    <ol>
+      <li>The server owner runs <code>/setupdevrole</code> once to choose the Developer Role.</li>
+      <li>After that, a Developer Role holder can add Management Roles under <strong>Settings</strong>.</li>
+      <li>Roles are re-checked on every request, so a removed role ends access immediately.</li>
+    </ol>
+
+    <div class="sect">
+      <h3>Developer access code</h3>
+      <p>If the host operator set <code>DASHBOARD_DEV_ACCESS_CODE</code>, you can open a recovery session with it. It grants full management access but <strong>cannot</strong> change role configuration, and every use is recorded in the activity log.</p>
+      <form id="codeForm" class="row" autocomplete="off">
+        <input id="accessCode" type="password" name="code" placeholder="Developer access code" autocomplete="off" spellcheck="false" maxlength="512" aria-label="Developer access code">
+        <button class="btn" type="submit" id="codeSubmit">Unlock</button>
+      </form>
+      <p class="status" id="codeStatus" role="status"></p>
+    </div>
+
+    <div class="sect">
+      <h3>Locked out completely?</h3>
+      <p>On the bot host, run <code>node scripts/recover-developer-role.js --status</code> and then <code>node scripts/recover-developer-role.js &lt;SERVER_ID&gt; &lt;ROLE_ID&gt; --confirm</code> with a role you hold. This is the only recovery path that does not need Discord sign-in.</p>
+    </div>
+  </div>
+</dialog>
+
+<script src="/js/login.js" defer></script>
+</body>
+</html>

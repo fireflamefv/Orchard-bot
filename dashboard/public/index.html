@@ -400,7 +400,7 @@
     </section>
 
     <section class="page" id="page-cooldowns" hidden>
-      <div class="ts-note"><span><strong>Administrator sign-in required.</strong> Sign in under Settings → Management sign-in. Cooldowns start when a ticket is opened, and do not replace the one-open-ticket rule.</span></div>
+      <div class="ts-note"><span><strong>Management access required.</strong> Sign in with Discord — the Developer Role or a Management Role is required. Cooldowns start when a ticket is opened, and do not replace the one-open-ticket rule.</span></div>
       <div class="card"><div class="card-head"><h2>Ticket cooldowns</h2></div><div class="form-body">
         <div class="field"><label for="cdGuild">Server ID (optional for one server)</label><input id="cdGuild" class="mono" placeholder="Server ID"><button type="button" class="btn btn-ghost btn-sm" id="cdReload">Load server</button></div>
         <div id="cdMessage" class="field-hint" aria-live="polite"></div>
@@ -553,7 +553,7 @@
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
     <section class="page" id="page-autoresponder" hidden>
-      <div class="ts-note"><span><strong>Administrator sign-in required.</strong> Auto responses can post anywhere the bot has permission, except excluded channels. Bot and webhook messages are ignored; mentions never ping.</span></div>
+      <div class="ts-note"><span><strong>Management access required.</strong> Auto responses can post anywhere the bot has permission, except excluded channels. Bot and webhook messages are ignored; mentions never ping.</span></div>
       <div class="card"><div class="card-head"><div><h2>Autoresponder</h2><p class="card-sub">Rules are evaluated in order. The first eligible matching rule wins. Save settings to activate changes.</p></div></div><div class="form-body">
         <div class="field"><label for="arGuild">Server ID (optional for one server)</label><input id="arGuild" class="mono" placeholder="Server ID"><button type="button" id="arLoad" class="btn btn-ghost btn-sm">Load server / refresh Discord lists</button></div>
         <p id="arMessage" class="field-hint" aria-live="polite"></p><div id="arControls" hidden>
@@ -573,7 +573,7 @@
     </section>
 
     <section class="page" id="page-embed-builder" hidden>
-      <div class="ts-note"><span><strong>Management sign-in required.</strong> Only individual management accounts can manage templates or send embeds. Sends do not trigger mentions.</span></div>
+      <div class="ts-note"><span><strong>Management access required.</strong> Only an authorized Discord manager (Developer Role or Management Role) can manage templates or send embeds. Sends do not trigger mentions.</span></div>
       <div class="card"><div class="card-head"><div><h2>Embed builder</h2><p class="card-sub">Create a Discord embed, preview it, save a server-specific template, or send it to a text channel.</p></div></div><div class="form-body">
         <div class="grid-2"><div class="field"><label for="ebGuild">Server ID (optional for one server)</label><input id="ebGuild" class="mono" placeholder="Server ID"><button id="ebLoadServer" class="btn btn-ghost btn-sm" type="button">Load server / refresh channels</button></div><div class="field"><label for="ebTemplate">Saved template</label><select id="ebTemplate"><option value="">New embed</option></select><div class="eb-actions"><button id="ebLoadTemplate" class="btn btn-ghost btn-sm" type="button">Load template</button><button id="ebNew" class="btn btn-ghost btn-sm" type="button">New</button></div></div></div>
         <p id="ebMessage" class="field-hint" aria-live="polite"></p>
@@ -597,7 +597,7 @@
     </section>
 
     <section class="page" id="page-ticket-heatmap" hidden>
-      <div class="ts-note"><span><strong>Management sign-in required.</strong> The map counts recorded ticket openings and closures, not messages. A ticket opened and closed on the same day contributes two events.</span></div>
+      <div class="ts-note"><span><strong>Discord sign-in required.</strong> The map counts recorded ticket openings and closures, not messages. A ticket opened and closed on the same day contributes two events.</span></div>
       <div class="card"><div class="card-head"><div><h2>Ticket activity heatmap</h2><p class="card-sub">Uses the dashboard date filter and timezone. Select a day or period to inspect its tickets.</p></div></div><div class="form-body">
         <div class="grid-2"><div class="field"><label for="hmGuild">Server ID (optional for one server)</label><input id="hmGuild" class="mono" placeholder="Server ID"><button id="hmReload" class="btn btn-ghost btn-sm" type="button">Load server / refresh</button></div><div class="field"><label for="hmView">View</label><select id="hmView"><option value="daily">Daily calendar</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div></div>
         <p id="hmMessage" class="field-hint" aria-live="polite"></p><p id="hmCoverage" class="field-hint"></p>
@@ -608,7 +608,7 @@
     </section>
 
     <section class="page" id="page-staff-comparisons" hidden>
-      <div class="ts-note"><span><strong>Management sign-in required.</strong> Comparison counts use timestamped recorded evidence, not complete historical activity. Ticket volume alone does not measure quality.</span></div>
+      <div class="ts-note"><span><strong>Discord sign-in required.</strong> Comparison counts use timestamped recorded evidence, not complete historical activity. Ticket volume alone does not measure quality.</span></div>
       <div class="card"><div class="card-head"><h2>Staff comparisons</h2></div><div class="form-body">
         <div class="field"><label for="cmpGuild">Server ID (optional for one server)</label><input id="cmpGuild" class="mono" placeholder="Server ID"><button id="cmpLoad" class="btn btn-ghost btn-sm" type="button">Load server</button></div>
         <p class="field-hint" id="cmpMessage" aria-live="polite"></p>
@@ -619,7 +619,7 @@
       <div class="card" id="cmpResults" hidden><div class="card-head"><div><h2>Recorded comparison</h2><p class="card-sub" id="cmpRange"></p></div></div><div class="form-body"><div class="table-wrap"><table class="table"><thead><tr><th>Staff</th><th>Participated</th><th>Handled</th><th>Closed</th><th>Solo</th><th>Messages</th><th>Avg first response</th><th>Avg handling</th><th>Recorded evidence</th></tr></thead><tbody id="cmpRows"></tbody></table></div><div id="cmpNotes" class="field-hint"></div><h3>Recorded evidence over time</h3><p class="field-hint">Weekly evidence counts combine first responses, closures, staff additions and timestamped staff messages. These are not quality rankings; No data is not zero.</p><div class="chart-wrap tall"><canvas id="cmpChart" role="img" aria-label="Recorded evidence over time"></canvas></div><div class="table-wrap"><table class="table"><thead id="cmpTrendHead"></thead><tbody id="cmpTrend"></tbody></table></div></div></div>
     </section>
     <section class="page" id="page-weekly-reports" hidden>
-      <div class="ts-note"><span><strong>Management sign-in required.</strong> Administrators configure reports; managers can send a report manually. Reports contain no management notes.</span></div>
+      <div class="ts-note"><span><strong>Management access required.</strong> Authorized managers configure reports and can send one manually. Reports contain no management notes.</span></div>
       <div class="card"><div class="card-head"><h2>Weekly staff reports</h2></div><div class="form-body">
         <div class="field"><label for="wrGuild">Server ID (optional for one server)</label><input id="wrGuild" class="mono" placeholder="Server ID"><button id="wrLoad" type="button" class="btn btn-ghost btn-sm">Load server</button></div>
         <p id="wrMessage" class="field-hint" aria-live="polite"></p>
@@ -635,7 +635,7 @@
     </section>
 
     <section class="page" id="page-staff-profiles" hidden>
-      <div class="ts-note"><span><strong>Management sign-in required.</strong> Profiles and notes are scoped to the selected server. Sign in under Settings → Management sign-in.</span></div>
+      <div class="ts-note"><span><strong>Management access required.</strong> Profiles and notes are scoped to your server and require the Developer Role or a Management Role.</span></div>
       <div class="card"><div class="card-head"><div><h2>Staff profiles</h2><p class="card-sub">Recorded ticket activity, not a measure of staff quality.</p></div></div><div class="form-body">
         <div class="field"><label for="spGuild">Server ID (optional for one server)</label><input id="spGuild" class="mono" placeholder="Server ID"><button class="btn btn-ghost btn-sm" type="button" id="spLoad">Load server</button></div>
         <p id="spMessage" class="field-hint" aria-live="polite"></p>
@@ -645,7 +645,7 @@
         <div class="card"><div class="card-head"><h2>Overview</h2></div><div class="form-body" id="spOverview"></div></div>
         <div class="card"><div class="card-head"><h2>Ticket statistics</h2></div><div class="form-body" id="spStats"></div></div>
         <div class="card"><div class="card-head"><div><h2>Performance history</h2><p class="card-sub">Ticket-creation cohorts, not dates of staff actions. Counts reflect information currently recorded on those tickets.</p></div></div><div class="form-body" id="spHistory"></div></div>
-        <div class="card"><div class="card-head"><div><h2>Management notes</h2><p class="card-sub">Private to individual management accounts. Notes are not included in standard exports.</p></div></div><div class="form-body">
+        <div class="card"><div class="card-head"><div><h2>Management notes</h2><p class="card-sub">Private to authorized management. Every edit is attributed to the signed-in Discord user. Notes are never included in exports.</p></div></div><div class="form-body">
           <form id="spNoteForm"><div class="field"><label for="spCategory">Category (optional)</label><input id="spCategory" maxlength="40"></div><div class="field"><label for="spText">Note</label><textarea id="spText" maxlength="2000" required rows="4"></textarea></div><button class="btn btn-primary" id="spNoteSave" type="submit">Add note</button> <button class="btn btn-ghost" id="spCancelEdit" type="button" hidden>Cancel edit</button></form>
           <div id="spNotes"></div><h3>Management activity log</h3><div id="spAudit"></div>
         </div></div>
@@ -665,21 +665,21 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><h2>Management sign-in</h2></div>
+          <div class="card-head"><h2>Management access</h2></div>
           <div class="form-body">
-            <p class="field-hint">Individual credentials are separate from the shared dashboard token. Existing pages retain their current access settings.</p>
-            <p id="managementStatus" aria-live="polite">Checking sign-in…</p>
-            <form id="managementLoginForm">
-              <div class="field"><label for="managementUsername">Username</label><input id="managementUsername" autocomplete="username" maxlength="40" required></div>
-              <div class="field"><label for="managementPassword">Password</label><input id="managementPassword" type="password" autocomplete="current-password" required></div>
-              <button class="btn btn-primary" type="submit">Sign in</button>
-            </form>
-            <button class="btn" type="button" id="managementLogout" hidden>Sign out of management</button>
+            <p class="field-hint">Access is granted by your Discord account: you must be a member of this server and currently hold the Developer Role or a Management Role. Membership and roles are re-checked on every request, so removing a role signs that person out immediately.</p>
+            <p id="managementStatus" aria-live="polite">Verifying your Discord session…</p>
+            <button class="btn" type="button" id="managementLogout" hidden>Sign out of Discord</button>
           </div>
         </div>
         <div class="card" id="managementRolesCard" hidden>
           <div class="card-head"><h2>Management Roles</h2></div>
-          <div class="form-body"><p id="managementRolesDeveloper" class="field-hint"></p><div class="field"><label for="managementRolesSelect">Management Roles</label><select id="managementRolesSelect" multiple size="8"></select><p class="field-hint">Choose multiple roles. The Developer Role is managed separately with /setupdevrole.</p></div><p id="managementRolesStatus" class="field-hint" aria-live="polite"></p><button type="button" class="btn btn-primary" id="managementRolesSave">Save Management Roles</button></div>
+          <div class="form-body">
+            <p id="managementRolesDeveloper" class="field-hint"></p>
+            <div class="field"><label for="managementRolesSelect">Management Roles</label><select id="managementRolesSelect" multiple size="8" aria-describedby="managementRolesHint"></select><p class="field-hint" id="managementRolesHint">Hold Ctrl (Windows/Linux) or Cmd (macOS) to select several roles. Holders get full management access. The Developer Role itself is managed separately with /setupdevrole in Discord.</p></div>
+            <p id="managementRolesStatus" class="field-hint" aria-live="polite"></p>
+            <div class="row-actions"><button type="button" class="btn btn-primary" id="managementRolesSave">Save Management Roles</button><button type="button" class="btn" id="managementRolesReload">Reload</button></div>
+          </div>
         </div>
         <div class="card">
           <div class="card-head"><h2>System information</h2></div>
