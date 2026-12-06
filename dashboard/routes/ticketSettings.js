@@ -12,6 +12,7 @@ const { resolveGuildId } = require('../lib/panelResync');
 const analytics = require('../lib/analytics');
 const { discordOptions } = require('../lib/discordOptions');
 const { cleanPhraseList, countReasons } = require('../../src/blacklist');
+const { requireManagement } = require('../lib/managementAuth');
 
 const SNOWFLAKE_RE = /^\d{5,25}$/;
 const CATEGORY_KEYS = ['support', 'report', 'billing', 'miscellaneous', 'bug_report'];
@@ -61,9 +62,10 @@ async function reasonStatsFor(guildId) {
 
 module.exports = function ticketSettingsRouter(ctx = {}) {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const [cfg, options, reasonStats] = await Promise.all([
@@ -75,7 +77,7 @@ module.exports = function ticketSettingsRouter(ctx = {}) {
   }));
 
   router.put('/', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const body = req.body;

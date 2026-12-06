@@ -35,6 +35,8 @@ const analytics = require("../dashboard/lib/analytics");
 const ticketSource = require("../dashboard/lib/ticketSource");
 const { migrateActivityData } = require("../dashboard/lib/activity");
 const { archiveTranscript } = require("./transcriptArchive");
+const setupDevRole = require("./setupDevRole");
+const discordManagement = require("./discordManagement");
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error("DISCORD_TOKEN is required. Copy .env.example to .env first.");
@@ -54,6 +56,10 @@ const commands = [
     .setDefaultMemberPermissions(null)
     .addSubcommand(sub => sub.setName("panel").setDescription("Post the application panel"))
     .addSubcommand(sub => sub.setName("list").setDescription("List configured application types")),
+
+  new SlashCommandBuilder()
+    .setName("setupdevrole")
+    .setDescription("Configure the Developer Role that controls dashboard management access"),
 
   new SlashCommandBuilder().setName("close").setDescription("Close the current ticket"),
   new SlashCommandBuilder()
@@ -97,6 +103,14 @@ function isHighStaff(member, config, selectedRoleId = null) {
     : (config?.highStaffRoleId ? [config.highStaffRoleId] : []);
   if (selectedRoleId) roleIds.push(selectedRoleId);
   return roleIds.some(roleId => member?.roles?.cache?.has(roleId));
+}
+/**
+ * True when the interaction's author currently holds the configured Developer Role or any
+ * Management Role, re-checked against Discord for this interaction. Used as an additional
+ * authorization path for management actions; existing staff/high-staff checks still apply.
+ */
+async function hasManagementRole(interaction) {
+  return discordManagement.isManagement(interaction);
 }
 async function requireTicket(interaction, config, allowOwner = true) {
   if (!config) { await interaction.reply({ content: "The ticket system has not been configured yet.", ephemeral: true }); return null; }
@@ -373,6 +387,8 @@ client.on(Events.MessageCreate, async message => {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    // /setupdevrole and its role-select/confirm buttons authorize themselves on every interaction.
+    if (await setupDevRole.handle(interaction)) return;
     const applicationHandled = await handleApplicationInteraction(interaction); if (applicationHandled) return;
 
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket:create") {
@@ -496,7 +512,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!config?.applicationReviewChannelId || !config.mediaApplicationReviewChannelId || !config.mediaApplicationRoleId)
         return interaction.reply({ content: "Finish setup in the Orchard Dashboard first.", ephemeral: true });
       if (subcommand === "panel") {
-        if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the application panel.", ephemeral: true });
+        if (!isHighStaff(interaction.member, config) && !(await hasManagementRole(interaction))) return interaction.reply({ content: "Only members with the configured High Staff Role or a management role can post the application panel.", ephemeral: true });
         const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
         if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured application panel channel could not be found. Update it on the dashboard (Applications page).", ephemeral: true });
         const sentPanel = await panelChannel.send(applicationPanel(config));
@@ -512,7 +528,7 @@ client.on(Events.InteractionCreate, async interaction => {
     const subcommand = interaction.commandName === "ticket" ? interaction.options.getSubcommand() : interaction.commandName;
     const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: "Finish setup in the Orchard Dashboard first.", ephemeral: true });
     if (subcommand === "panel") {
-      if (!isHighStaff(interaction.member, config)) return interaction.reply({ content: "Only members with the configured High Staff Role can post the ticket panel.", ephemeral: true });
+      if (!isHighStaff(interaction.member, config) && !(await hasManagementRole(interaction))) return interaction.reply({ content: "Only members with the configured High Staff Role or a management role can post the ticket panel.", ephemeral: true });
       const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);
       if (!panelChannel?.isTextBased()) return interaction.reply({ content: "The configured ticket panel channel could not be found. Update it on the dashboard (Ticket Settings).", ephemeral: true });
       const sentPanel = await panelChannel.send(await panel(interaction.guildId, config));

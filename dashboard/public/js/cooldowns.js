@@ -8,7 +8,7 @@ async function request(url, options) {
   return data;
 }
 function showError(error) {
-  $('cdMessage').textContent = error.status === 401 || error.status === 403 ? `${error.message}. Sign in with an administrator account under Settings.` : error.message;
+  $('cdMessage').textContent = error.status === 401 || error.status === 403 ? `${error.message}. Sign in with Discord using an account that holds the Developer Role or a Management Role.` : error.message;
 }
 function render(data) {
   const escape = window.Orchard.escapeHtml;

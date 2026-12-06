@@ -27,4 +27,4 @@ fully functional and data-truthful.
    on request.
 
 Non-goals: giveaway/claim features; invented statistics; copying Tickety trade dress or assets
-(visual language only); public exposure without the token gate.
+(visual language only); public or private exposure without the Discord OAuth gate and server-side role checks.

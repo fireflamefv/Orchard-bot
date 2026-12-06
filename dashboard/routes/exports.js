@@ -13,6 +13,7 @@ const paths = require('../lib/paths');
 const { toCsv, stamp } = require('../lib/csv');
 const { asyncHandler, rangeFromQuery, publicEvent } = require('../lib/http');
 const { filterTickets } = require('../lib/historyQuery');
+const { requireManagement } = require('../lib/managementAuth');
 
 const TYPES = ['ticket-stats', 'staff-stats', 'ticket-history', 'activity-logs', 'category-stats'];
 const MAX_ROWS = 50000;
@@ -66,6 +67,7 @@ function filterActivity(events, query, guildId) {
 
 module.exports = function exportsRouter() {
   const router = express.Router();
+  router.use(requireManagement());
 
   router.get('/', asyncHandler(async (req, res) => {
     const type = String(req.query.type || '').trim();

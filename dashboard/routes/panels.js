@@ -5,9 +5,11 @@ const panels = require('../../src/ticketPanels');
 const { resyncPanel, repostPanel, resolveGuildId, listPanelMessages, actOnPanelMessage } = require('../lib/panelResync');
 const { asyncHandler } = require('../lib/http');
 const store = require('../../src/store');
+const { requireManagement } = require('../lib/managementAuth');
 
 module.exports = function panelsRouter(ctx = {}) {
   const router = express.Router();
+  router.use(requireManagement());
 
   async function legacyDescription(guildId) {
     try {
@@ -17,7 +19,7 @@ module.exports = function panelsRouter(ctx = {}) {
   }
 
   router.get('/', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const panel = await panels.getTicketPanel(guildId, await legacyDescription(guildId));
@@ -25,7 +27,7 @@ module.exports = function panelsRouter(ctx = {}) {
   }));
 
   router.put('/', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
@@ -39,7 +41,7 @@ module.exports = function panelsRouter(ctx = {}) {
   }));
 
   router.get('/live', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const panel = await panels.getTicketPanel(guildId, await legacyDescription(guildId));
@@ -48,7 +50,7 @@ module.exports = function panelsRouter(ctx = {}) {
   }));
 
   router.post('/live/action', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const messageId = req.body && req.body.messageId;
@@ -60,7 +62,7 @@ module.exports = function panelsRouter(ctx = {}) {
   }));
 
   router.post('/repost', asyncHandler(async (req, res) => {
-    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client);
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
     if (resolved.error) return res.status(400).json({ error: resolved.error });
     const { guildId } = resolved;
     const panel = await panels.getTicketPanel(guildId, await legacyDescription(guildId));

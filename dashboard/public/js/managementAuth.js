@@ -1,35 +1,49 @@
 (function () {
 'use strict';
+/* Orchard — Discord session panel. The dashboard has no other sign-in: identity, guild and role
+   are decided server-side by /api/management-auth/session, which re-verifies Discord on every call. */
 document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('managementLoginForm');
-  const status = document.getElementById('managementStatus');
-  const logout = document.getElementById('managementLogout');
-  const password = document.getElementById('managementPassword');
-  function render(user, message) {
-    status.textContent = message || (user ? `Signed in as ${user.username} (${user.role}).` : 'Not signed in to management.');
-    form.hidden = Boolean(user); logout.hidden = !user;
-    document.dispatchEvent(new CustomEvent('management-session-changed', { detail: { signedIn: Boolean(user) } }));
+  const $ = id => document.getElementById(id);
+  const status = $('managementStatus');
+  const logout = $('managementLogout');
+  let current = null;
+
+  function render(user, guild, message) {
+    current = user || null;
+    if (status) {
+      const level = user && user.isBreakGlass ? 'Developer access code · role settings locked'
+        : user && user.level === 'developer' ? 'Developer Role' : user ? 'Management Role' : null;
+      status.textContent = message || (user
+        ? `Signed in as ${user.username}${level ? ` · ${level}` : ''}${guild && guild.name ? ` · ${guild.name}` : ''}.`
+        : 'Not signed in with Discord.');
+    }
+    if (logout) logout.hidden = !user;
+    document.dispatchEvent(new CustomEvent('management-session-changed', {
+      detail: { signedIn: Boolean(user), user: user || null, guild: guild || null },
+    }));
   }
-  async function request(url, options) {
-    const r = await fetch(url, options); const data = await r.json();
-    if (!r.ok) throw new Error(data.error || 'Request failed');
-    return data;
-  }
-  request('/api/management-auth/session').then(data => render(data.user)).catch(() => render(null));
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = form.querySelector('button'); button.disabled = true;
+
+  async function load() {
     try {
-      const data = await request('/api/management-auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: document.getElementById('managementUsername').value, password: password.value }) });
-      render(data.user);
-    } catch (error) { render(null, error.message); }
-    finally { password.value = ''; button.disabled = false; }
-  });
-  logout.addEventListener('click', async () => {
+      const response = await fetch('/api/management-auth/session', { headers: { Accept: 'application/json' } });
+      if (response.status === 401) { window.location.replace('/login'); return; }
+      if (!response.ok) { render(null, null, 'Could not verify your Discord session. Reload the page.'); return; }
+      const data = await response.json();
+      render(data.user, data.guild);
+    } catch {
+      render(null, null, 'Could not reach the server. Reload the page.');
+    }
+  }
+
+  if (logout) logout.addEventListener('click', async () => {
     logout.disabled = true;
-    try { await request('/api/management-auth/logout', { method: 'POST' }); render(null); }
-    catch (error) { status.textContent = error.message; }
-    finally { logout.disabled = false; }
+    try {
+      await fetch('/api/management-auth/logout', { method: 'POST', headers: { Origin: window.location.origin } });
+    } catch { /* cookie is cleared server-side when reachable; the redirect still signs out locally */ }
+    window.location.replace('/login');
   });
+
+  window.OrchardSession = { get user() { return current; }, reload: load };
+  load();
 });
 })();

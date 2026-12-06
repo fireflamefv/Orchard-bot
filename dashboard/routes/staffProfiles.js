@@ -14,7 +14,7 @@ module.exports = function staffProfilesRouter(ctx = {}) {
   router.use(requireManagement());
   router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   function guild(req, res) {
-    const result = resolveGuildId((req.body && req.body.guildId) || req.query.guildId, ctx.client);
+    const result = resolveGuildId((req.body && req.body.guildId) || req.query.guildId, ctx.client, req.managementGuildId);
     if (result.error) { res.status(400).json({ error: result.error }); return null; }
     const cache = ctx.client?.guilds?.cache;
     if (!cache || typeof cache.has !== 'function' || !cache.has(result.guildId)) { res.status(403).json({ error: 'Guild is not available to this bot.' }); return null; }

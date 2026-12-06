@@ -1,6 +1,6 @@
 # Orchard Bot: Phase 1 architecture and security review
 
-This document records the integration points and limitations identified during the Phase 1 review. It is not a statement that the requested upgrade has been implemented.
+This document records the integration points and limitations identified during the Phase 1 review. It is preserved as a historical record: its access-model section describes the state **before** the Discord OAuth migration. The current behaviour is documented in `README.md` and `REDEPLOYMENT.md` — Discord OAuth is now the only dashboard authorization, with no shared token and no loopback bypass.
 
 ## Runtime and existing features
 
@@ -33,4 +33,4 @@ This document records the integration points and limitations identified during t
 
 ## Verification status
 
-The existing `npm test` suite passed before implementation, including local and shared-token dashboard checks and the previous blacklist integration tests. This is only a baseline: it does not test individual account authorization, private notes or the future upgrade features. Phase 1 adds individual management sign-in, host-side account provisioning and server-side authorization middleware. The expanded integration suite tests the account boundary; no private notes or other later-phase features exist yet. Existing dashboard endpoints retain their earlier shared-token/local access model.
+The pre-upgrade `npm test` suite passed before implementation; that baseline did not cover management authorization, private notes or the later features. The access model described above was subsequently replaced: individual accounts, the shared token and the loopback bypass were removed in favour of Discord OAuth with per-request membership and role checks. See `README.md` for the current model and `FINAL-DELIVERY.md` for the verification status of the delivered work.
