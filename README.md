@@ -161,7 +161,7 @@ A guild with no Developer Role grants nobody dashboard access. That is deliberat
 
 **Sign-in page**
 
-`/login` is a single Discord sign-in card: one **Sign in with Discord** button, an optional server field for multi-server hosts, and an info button that opens sign-in help. The help panel explains the role requirement and, when the host set `DASHBOARD_DEV_ACCESS_CODE`, offers a **developer access code** field.
+`/login` is a single Discord sign-in card: one **Sign in with Discord** button, an optional server field for multi-server hosts, and an info button that opens sign-in help. The help panel shows live diagnostics from `GET /api/management-auth/health` (HTTPS detected, whether a developer access code is configured, server count) — no secrets and no guild IDs — and a failed sign-in redirect names the cause (`reason=https|guild|state|access|throttle|discord`). The help panel explains the role requirement and, when the host set `DASHBOARD_DEV_ACCESS_CODE`, offers a **developer access code** field.
 
 **Developer access code (optional break-glass)**
 

@@ -61,6 +61,23 @@ The old build shows **"This dashboard is protected by an access token"** with an
 
 If you set `DASHBOARD_DEV_ACCESS_CODE`: open the info button on `/login`, enter the code, and you are in. It cannot change role settings. Remove the variable and restart once normal Discord sign-in works.
 
+### 3.2 Sign-in does nothing, or the access code is refused
+
+Open this in the browser (no sign-in needed, it contains no secrets):
+
+```
+https://orchardbot.apps.bot-hosting.cloud/api/management-auth/health
+```
+
+| Field | Meaning | Fix |
+| --- | --- | --- |
+| `httpsDetected: false` | The app sees plain HTTP, so it refuses to start sign-in. | Set `DASHBOARD_TRUST_PROXY` to the proxy (`loopback` only if the proxy is on the same host/container) and make sure it sends `X-Forwarded-Proto: https`. |
+| `breakGlassConfigured: false` | `DASHBOARD_DEV_ACCESS_CODE` is not in the running process. | Add it to the host environment and restart. Values in surrounding quotes are accepted. |
+| `guilds: 0` | The bot has not finished connecting. | Wait for the bot to log in, then retry. |
+| `expectedOrigin` / `redirectUri` | What the app expects. | The registered Discord redirect must match `redirectUri` exactly. |
+
+After a failed browser sign-in the URL also names the cause: `reason=https`, `guild`, `state`, `access`, `throttle`, `discord`. The login page prints that explanation, and the info panel shows the live `HTTPS detected` / `code configured` status.
+
 ## 4. Live verification checklist (mocked tests do not cover these)
 
 Mark each as you go. Use two Discord accounts: **A** = owner/developer, **B** = ordinary member with no management role.

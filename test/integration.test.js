@@ -220,6 +220,10 @@ async function seed() {
     assert.match(loginHtml, /Open sign-in help/);
     assert.doesNotMatch(loginHtml, /ACCESS TOKEN|Access token|accessToken/, 'no shared-token field');
     assert.doesNotMatch(loginHtml, /name="username"|name="password"/, 'no local account form');
+    assert.match(loginHtml, /\/icons\/orchard-192\.png/, 'the real Orchard logo is used, not a placeholder');
+    const logo = await rawGet('/icons/orchard-192.png');
+    assert.equal(logo.status, 200, 'the logo asset is served');
+    assert.match(String(logo.headers['content-type'] || ''), /image\/png/);
     assert.equal((await rawGet('/index.html')).status, 302);
   });
 
@@ -1083,6 +1087,10 @@ async function seed() {
   await step('HTTPS redirect URI over plain HTTP fails closed', async () => {
     assert.equal((await rawPub('/api/management-auth/start?guildId=' + GUILD_ID, {}, 3740)).status, 403);
     assert.ok([401, 403].includes((await rawPub('/api/status', {}, 3740)).status), 'fail closed without TLS');
+    // A browser navigation reports the precise cause, so the login page can explain it.
+    const refused = await rawPub(`/api/management-auth/start?guildId=${GUILD_ID}`, { headers: { accept: 'text/html' } }, 3740);
+    assert.equal(refused.status, 302);
+    assert.match(refused.headers.get('location'), /^\/login\?error=403&reason=https$/, 'the reason survives the redirect');
     // Clicking "Sign in with Discord" from the page goes through the same refusal.
     const page = await rawPub('/', {}, 3740);
     assert.equal(page.status, 302);
