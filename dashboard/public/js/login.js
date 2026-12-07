@@ -13,8 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const codeStatus = $('codeStatus');
   const signinForm = $('signinForm');
   const signinButton = $('signinButton');
-  const picker = $('serverPicker');
-  const guildInput = $('guildId');
 
   // ── Why the last sign-in failed ─────────────────────────────────────────────
   // The server sends both a status and a precise reason; "403" alone cannot distinguish an
@@ -55,7 +53,6 @@ document.addEventListener('DOMContentLoaded', () => {
         line.textContent = [
           `HTTPS detected: ${health.httpsDetected ? 'yes' : 'no'}`,
           `developer access code: ${health.breakGlassConfigured ? 'configured' : 'not configured'}`,
-          `servers: ${health.guilds}`,
         ].join(' · ');
       }
       if (showBanner && health.httpsDetected === false && banner && !code) {
@@ -96,24 +93,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // top-level navigation to our own /start endpoint is never blocked. The form remains as a
     // no-JavaScript fallback.
     event.preventDefault();
-    const params = new URLSearchParams();
-    if (guildInput && guildInput.value.trim()) params.set('guildId', guildInput.value.trim());
     if (signinButton) signinButton.textContent = 'Redirecting to Discord…';
-    if (picker) picker.open = false;
-    const query = params.toString();
-    window.location.assign('/api/management-auth/start' + (query ? '?' + query : ''));
+    window.location.assign('/api/management-auth/start');
   });
   // Restore the button when the page comes back from the bfcache (e.g. the Back button).
   window.addEventListener('pageshow', event => {
     if (event.persisted && signinButton) signinButton.innerHTML = signinMarkup;
   });
-  // Keep the server field available when the URL already carries a guild hint.
-  const hint = new URLSearchParams(window.location.search).get('guildId');
-  if (hint && /^\d{5,25}$/.test(hint) && picker && guildInput) {
-    picker.open = true;
-    guildInput.value = hint;
-  }
-
   // ── Developer access code (only valid when the host sets one) ───────────────
   function setStatus(text, kind) {
     if (!codeStatus) return;
@@ -132,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch('/api/management-auth/break-glass', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ code: value, ...(guildInput && guildInput.value.trim() ? { guildId: guildInput.value.trim() } : {}) }),
+        body: JSON.stringify({ code: value }),
       });
       let body = null;
       try { body = await response.json(); } catch { /* empty */ }

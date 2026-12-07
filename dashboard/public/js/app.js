@@ -228,6 +228,71 @@ function renderNav() {
 }
 function setActiveNav(id) { $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === id)); }
 
+/* ───────── Sidebar drawer ───────── */
+const narrowSidebar = window.matchMedia('(max-width: 1024px)');
+
+function sidebarOpen() { return !document.body.classList.contains('sidebar-closed'); }
+
+/** One code path for every open/close: hamburger, X, backdrop, outside click, nav, Escape. */
+function setSidebar(open, options) {
+  const sidebar = $('#sidebar');
+  if (!sidebar) return;
+  const isOpen = Boolean(open);
+  if (isOpen === sidebarOpen()) {
+    document.body.classList.toggle('sidebar-lock', isOpen && narrowSidebar.matches);
+    syncSidebarA11y(isOpen);
+    return;
+  }
+  document.body.classList.toggle('sidebar-closed', !isOpen);
+  sidebar.classList.toggle('open', isOpen); // legacy hook kept for older code paths
+  document.body.classList.toggle('sidebar-lock', isOpen && narrowSidebar.matches);
+  syncSidebarA11y(isOpen);
+  if (!isOpen && sidebar.contains(document.activeElement)) {
+    const ham = $('#hamburger');
+    if (ham) ham.focus();
+  } else if (isOpen && options && options.focus && narrowSidebar.matches) {
+    const close = $('#sidebarClose');
+    if (close) close.focus();
+  }
+}
+function syncSidebarA11y(isOpen) {
+  const sidebar = $('#sidebar');
+  const ham = $('#hamburger');
+  if (sidebar) {
+    sidebar.setAttribute('aria-hidden', String(!isOpen));
+    try { sidebar.inert = !isOpen; } catch { /* not supported: visibility already blocks focus */ }
+  }
+  if (ham) ham.setAttribute('aria-expanded', String(isOpen));
+}
+function syncSidebarForViewport() {
+  // Desktop keeps the docked sidebar; narrow screens start with the drawer closed.
+  setSidebar(!narrowSidebar.matches);
+}
+
+/** Wire the drawer immediately after parsing so the first paint already has the right state. */
+function initSidebar() {
+  const sidebarEl = $('#sidebar');
+  if (!sidebarEl) return;
+  syncSidebarForViewport();
+  $('#hamburger')?.addEventListener('click', () => setSidebar(!sidebarOpen(), { focus: true }));
+  $('#sidebarClose')?.addEventListener('click', () => { setSidebar(false); $('#hamburger')?.focus(); });
+  $('#sidebarBackdrop')?.addEventListener('click', () => setSidebar(false));
+  // Outside click: anything outside the sidebar closes it (and never does while interacting inside).
+  document.addEventListener('pointerdown', ev => {
+    if (!sidebarOpen()) return;
+    const target = ev.target;
+    if (!target || sidebarEl.contains(target)) return;
+    if (target.closest && target.closest('#hamburger')) return; // the toggle handles its own click
+    setSidebar(false);
+  }, true);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && sidebarOpen()) setSidebar(false);
+  });
+  if (typeof narrowSidebar.addEventListener === 'function') narrowSidebar.addEventListener('change', syncSidebarForViewport);
+  // Re-enable animations after the initial state has been applied (no slide on first paint).
+  requestAnimationFrame(() => document.documentElement.classList.add('sidebar-ready'));
+}
+
 function showPage(id) {
   state.currentPage = id;
   $$('.page').forEach(p => { p.hidden = p.id !== `page-${id}`; });
@@ -238,7 +303,7 @@ function showPage(id) {
   const crumb = $('#breadcrumb'); if (crumb) crumb.textContent = label;
   $('#rangeBar').hidden = !RANGE_PAGES.has(id);
   setActiveNav(id);
-  $('#sidebar').classList.remove('open');
+  if (narrowSidebar.matches) setSidebar(false);
   refreshCurrentPage();
 }
 
@@ -329,7 +394,6 @@ async function boot() {
   // Nav events (sidebar + overview quick cards)
   $('#nav').addEventListener('click', ev => { const btn = ev.target.closest('[data-nav]'); if (btn) showPage(btn.dataset.nav); });
   document.querySelectorAll('.config-card[data-nav]').forEach(el => el.addEventListener('click', () => showPage(el.dataset.nav)));
-  $('#hamburger').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 
   // Range bar events
   $('#rangeButtons').addEventListener('click', ev => {
@@ -375,6 +439,7 @@ function syncSegmentedTheme(theme) {
 function closeStaffDrawer() { const d = $('#staffDrawer'); if (d) { d.hidden = true; d.setAttribute('aria-hidden', 'true'); } }
 function closeTicketModal() { const d = $('#ticketModal'); if (d) { d.hidden = true; d.setAttribute('aria-hidden', 'true'); } }
 
+initSidebar();
 document.addEventListener('DOMContentLoaded', boot);
 
 // Expose helpers for page modules

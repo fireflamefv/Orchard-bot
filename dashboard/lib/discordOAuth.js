@@ -67,11 +67,25 @@ function resolveOAuthConfig({ env = process.env, redirectUri } = {}) {
   // Last resort for platforms whose proxy cannot send X-Forwarded-Proto: the operator asserts
   // every request already arrived over HTTPS. It trusts no header; it is a static decision.
   const assumeHttps = ['1', 'true', 'yes'].includes(String(env.DASHBOARD_ASSUME_HTTPS || '').trim().toLowerCase());
+  // Optional sign-in notification webhook. A typo must not lock anyone out of the dashboard, so an
+  // unusable value is reported to the operator and ignored rather than failing startup.
+  const rawWebhook = String(env.DASHBOARD_LOGIN_WEBHOOK_URL || '').trim();
+  let loginWebhookUrl = null;
+  if (rawWebhook) {
+    try {
+      const hook = new URL(rawWebhook);
+      if (hook.protocol === 'https:' && /(^|\.)discord(app)?\.com$/i.test(hook.hostname) && /^\/api\/webhooks\/\d{5,25}\/[\w-]+$/.test(hook.pathname)) {
+        loginWebhookUrl = hook.href;
+      }
+    } catch { /* invalid URL: handled below */ }
+  }
   return {
     clientId, clientSecret, redirectUri: parsed.href,
     secureCookies: parsed.protocol === 'https:',
     devAccessCode: devAccessCode || null,
     assumeHttps,
+    loginWebhookUrl,
+    loginWebhookRejected: Boolean(rawWebhook) && !loginWebhookUrl,
   };
 }
 
@@ -116,6 +130,8 @@ function createDiscordOAuth({
   devAccessCode = null,
   assumeHttps = false,
   trustProxy = false,
+  loginWebhookUrl = null,
+  loginWebhookFetch = globalThis.fetch,
   now = () => Date.now(),
 }) {
   if (!roleStore || typeof roleStore.get !== 'function' || typeof roleStore.level !== 'function') {
@@ -181,6 +197,48 @@ function createDiscordOAuth({
     return crypto.timingSafeEqual(digest(supplied), expected);
   }
   const DUMMY_CODE = crypto.randomBytes(32).toString('hex');
+
+  /**
+   * Tell the configured channel that somebody signed in. Deliberately best-effort: a webhook
+   * failure must never block or break sign-in, and nothing secret is ever included.
+   */
+  function avatarFor(user) {
+    if (user.avatar) {
+      const ext = String(user.avatar).startsWith('a_') ? 'gif' : 'png';
+      return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
+    }
+    let index = 0;
+    try { index = Number(BigInt(user.id) % 6n); } catch { index = 0; }
+    return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
+  }
+  function notifyLogin({ user, guildName, level, via }) {
+    if (!loginWebhookUrl) return;
+    const displayName = (user && (user.global_name || user.display_name || user.username)) || 'Unknown';
+    const username = (user && user.username) || displayName;
+    const payload = {
+      username: 'Orchard Dashboard',
+      allowed_mentions: { parse: [] },
+      embeds: [{
+        title: via === 'code' ? 'Dashboard sign-in (access code)' : 'Dashboard sign-in',
+        color: 0xA435FF,
+        description: `**${username}**${displayName !== username ? ` (${displayName})` : ''}`,
+        thumbnail: user && user.id ? { url: avatarFor(user) } : undefined,
+        fields: [
+          { name: 'Role', value: level === 'developer' ? 'Developer' : level === 'manager' ? 'Management' : 'Developer access code', inline: true },
+          ...(guildName ? [{ name: 'Server', value: String(guildName).slice(0, 100), inline: true }] : []),
+        ],
+        timestamp: new Date(now()).toISOString(),
+        footer: { text: 'Orchard dashboard' },
+      }],
+    };
+    // Fire and forget: sign-in must not depend on Discord accepting the webhook.
+    Promise.resolve()
+      .then(() => loginWebhookFetch(loginWebhookUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload), signal: AbortSignal.timeout(5000),
+      }))
+      .catch(() => { /* best effort */ });
+  }
 
   /**
    * Verify — right now — that the user is still a member of the guild and still holds an
@@ -323,7 +381,8 @@ function createDiscordOAuth({
       if (!profileResponse.ok) throw new Error('Discord identity lookup failed.');
       const user = await profileResponse.json();
       if (!roleStore.validId(user?.id) || typeof user.username !== 'string' || !user.username || user.username.length > 100) throw new Error('Discord returned an unusable identity.');
-      if (!await memberFor(saved.guildId, user.id)) return respondError(req, res, 403, 'You do not have management access to that server.', 'access');
+      const auth = await memberFor(saved.guildId, user.id);
+      if (!auth) return respondError(req, res, 403, 'You do not have management access to that server.', 'access');
       purge(sessions);
       if (sessions.size >= MAX_SESSIONS) return respondError(req, res, 503, 'Sign-in is temporarily unavailable.', 'busy');
       const previous = readCookie(req, SESSION_COOKIE);
@@ -331,6 +390,7 @@ function createDiscordOAuth({
       const key = crypto.randomBytes(32).toString('hex');
       sessions.set(key, { userId: user.id, username: user.username, guildId: saved.guildId, expires: now() + SESSION_TTL_MS });
       res.cookie(SESSION_COOKIE, key, { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: SESSION_TTL_MS });
+      notifyLogin({ user, guildName: client?.guilds?.cache?.get?.(saved.guildId)?.name, level: auth.level, via: 'discord' });
       return res.redirect('/');
     } catch (err) {
       console.error('[oauth] sign-in failed:', err.message);
@@ -370,6 +430,11 @@ function createDiscordOAuth({
     const key = crypto.randomBytes(32).toString('hex');
     sessions.set(key, { kind: 'breakGlass', guildId, expires: now() + SESSION_TTL_MS });
     res.cookie(SESSION_COOKIE, key, { httpOnly: true, sameSite: 'lax', secure, path: '/', maxAge: SESSION_TTL_MS });
+    notifyLogin({
+      user: { username: 'Developer access code', id: null },
+      guildName: client?.guilds?.cache?.get?.(guildId)?.name,
+      level: 'code', via: 'code',
+    });
     try {
       await require('./activity').logActivity('break_glass_signin', {
         guildId, actorId: 'break-glass', actorName: 'Developer access code',
@@ -437,6 +502,7 @@ function createFromEnvironment({ client, env = process.env, fetchImpl, roleStore
   const oauth = createDiscordOAuth({
     client, clientId: config.clientId, clientSecret: config.clientSecret, redirectUri: config.redirectUri,
     fetchImpl, roleStore, devAccessCode: config.devAccessCode, assumeHttps: config.assumeHttps, trustProxy: proxyTrust,
+    loginWebhookUrl: config.loginWebhookUrl,
   });
   return { oauth, proxyTrust, config };
 }
