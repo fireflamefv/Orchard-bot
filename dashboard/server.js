@@ -80,6 +80,12 @@ async function startDashboard({ client, port, oauthFetch } = {}) {
     return { started: false, error: reason };
   }
   activeOAuth = oauth;
+  if (oauthConfig.assumeHttps) {
+    const bind = String(process.env.DASHBOARD_BIND || '127.0.0.1').trim();
+    console.warn(['127.0.0.1', '::1', 'localhost'].includes(bind)
+      ? '[dashboard] DASHBOARD_ASSUME_HTTPS is set: every request is treated as HTTPS regardless of headers.'
+      : `[dashboard] DASHBOARD_ASSUME_HTTPS is set while binding to ${bind}: make sure this port is reachable only through the HTTPS proxy, or cookies and sign-in can travel over plain HTTP.`);
+  }
   if (oauthConfig.devAccessCode) {
     console.warn('[dashboard] DASHBOARD_DEV_ACCESS_CODE is set: the developer access code can open a dashboard session (it cannot change role settings). Unset it once Discord sign-in works.');
   }

@@ -64,10 +64,14 @@ function resolveOAuthConfig({ env = process.env, redirectUri } = {}) {
   if (devAccessCode && devAccessCode.length < 32) {
     throw new OAuthConfigurationError('DASHBOARD_DEV_ACCESS_CODE must be at least 32 characters (or unset). A short code would be a weak shared password for the whole dashboard.');
   }
+  // Last resort for platforms whose proxy cannot send X-Forwarded-Proto: the operator asserts
+  // every request already arrived over HTTPS. It trusts no header; it is a static decision.
+  const assumeHttps = ['1', 'true', 'yes'].includes(String(env.DASHBOARD_ASSUME_HTTPS || '').trim().toLowerCase());
   return {
     clientId, clientSecret, redirectUri: parsed.href,
     secureCookies: parsed.protocol === 'https:',
     devAccessCode: devAccessCode || null,
+    assumeHttps,
   };
 }
 
@@ -78,16 +82,21 @@ function resolveOAuthConfig({ env = process.env, redirectUri } = {}) {
  */
 function resolveProxyTrust(env = process.env) {
   const raw = String(env.DASHBOARD_TRUST_PROXY || '').trim();
-  if (!raw || raw.toLowerCase() === 'false') return false;
-  if (raw.toLowerCase() === 'loopback') return 'loopback';
-  if (raw.toLowerCase() === 'true') {
-    throw new OAuthConfigurationError('DASHBOARD_TRUST_PROXY=true would trust spoofable X-Forwarded-* headers from anyone. Use "loopback" or a comma-separated list of reverse-proxy IPs/CIDRs.');
+  const lower = raw.toLowerCase();
+  if (!raw || lower === 'false') return false;
+  if (lower === 'true') {
+    throw new OAuthConfigurationError('DASHBOARD_TRUST_PROXY=true would trust spoofable X-Forwarded-* headers from anyone. Use "loopback", "private", or a comma-separated list of reverse-proxy IPs/CIDRs.');
   }
-  const entries = raw.split(',').map(s => s.trim()).filter(Boolean);
+  // Named ranges understood by Express/proxy-addr. "private" covers container platforms where the
+  // TLS proxy reaches the app over a private bridge network rather than loopback.
+  const NAMES = new Set(['loopback', 'linklocal', 'uniquelocal']);
+  if (lower === 'private') return ['loopback', 'uniquelocal'];
+  if (NAMES.has(lower)) return lower;
+  const entries = raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   const IPV4 = /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/;
   const IPV6 = /^[0-9a-f:]+(\/\d{1,3})?$/i;
-  if (!entries.length || entries.some(e => !IPV4.test(e) && !IPV6.test(e))) {
-    throw new OAuthConfigurationError('DASHBOARD_TRUST_PROXY must be "loopback" or a comma-separated list of reverse-proxy IPs/CIDRs.');
+  if (!entries.length || entries.some(e => !NAMES.has(e) && !IPV4.test(e) && !IPV6.test(e))) {
+    throw new OAuthConfigurationError('DASHBOARD_TRUST_PROXY must be false, "loopback", "private", "linklocal", "uniquelocal", or a comma-separated list of reverse-proxy IPs/CIDRs.');
   }
   return entries;
 }
@@ -104,6 +113,8 @@ function createDiscordOAuth({
   // the only way in. When set it grants a management session only for dashboard reads/writes that
   // do not change role configuration, is rate-limited, and is audited.
   devAccessCode = null,
+  assumeHttps = false,
+  trustProxy = false,
   now = () => Date.now(),
 }) {
   if (!roleStore || typeof roleStore.get !== 'function' || typeof roleStore.level !== 'function') {
@@ -141,7 +152,7 @@ function createDiscordOAuth({
     const expected = secure ? 'https:' : 'http:';
     return origin.protocol === expected;
   }
-  function requestSecure(req) { return !secure || req.secure === true; }
+  function requestSecure(req) { return assumeHttps || !secure || req.secure === true; }
   /**
    * Browser navigations get a friendly redirect back to /login; programmatic clients keep the
    * plain status code. Security decisions never depend on this hint.
@@ -379,6 +390,11 @@ function createDiscordOAuth({
     res.json({
       ok: true,
       httpsDetected: requestSecure(req),
+      assumeHttps,
+      peer: req.socket?.remoteAddress || null,
+      clientIp: req.ip || null,
+      forwardedProto: req.get('x-forwarded-proto') || null,
+      trustProxy,
       expectedOrigin: redirect.origin,
       redirectUri: redirect.href,
       breakGlassConfigured: Boolean(devAccessCode),
@@ -419,7 +435,7 @@ function createFromEnvironment({ client, env = process.env, fetchImpl, roleStore
   const proxyTrust = resolveProxyTrust(env);
   const oauth = createDiscordOAuth({
     client, clientId: config.clientId, clientSecret: config.clientSecret, redirectUri: config.redirectUri,
-    fetchImpl, roleStore, devAccessCode: config.devAccessCode,
+    fetchImpl, roleStore, devAccessCode: config.devAccessCode, assumeHttps: config.assumeHttps, trustProxy: proxyTrust,
   });
   return { oauth, proxyTrust, config };
 }
