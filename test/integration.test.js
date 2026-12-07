@@ -221,6 +221,10 @@ async function seed() {
     assert.doesNotMatch(loginHtml, /ACCESS TOKEN|Access token|accessToken/, 'no shared-token field');
     assert.doesNotMatch(loginHtml, /name="username"|name="password"/, 'no local account form');
     assert.match(loginHtml, /\/icons\/orchard-192\.png/, 'the real Orchard logo is used, not a placeholder');
+    // The sign-in flow ends on discord.com. form-action applies to redirect targets too, so a
+    // 'self'-only policy silently blocks the whole sign-in — the browser never leaves the page.
+    assert.match(String(loginPage.headers['content-security-policy'] || ''), /form-action 'self' https:\/\/discord\.com/);
+    assert.match(loginHtml, /action="\/api\/management-auth\/start"/, 'no-JavaScript fallback stays in place');
     const logo = await rawGet('/icons/orchard-192.png');
     assert.equal(logo.status, 200, 'the logo asset is served');
     assert.match(String(logo.headers['content-type'] || ''), /image\/png/);

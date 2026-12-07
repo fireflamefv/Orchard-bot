@@ -35,7 +35,10 @@ function securityHeaders(req, res, next) {
     "img-src 'self' data: https:",   // Discord CDN avatars require https:
     "connect-src 'self'",
     "font-src 'self' data:",
-    "form-action 'self'",
+    // The sign-in form posts to /api/management-auth/start, which 302s to discord.com.
+    // form-action applies to the final destination (including redirects), so discord.com must be
+    // listed or the browser silently refuses to start sign-in.
+    "form-action 'self' https://discord.com",
     "frame-ancestors 'none'",
     "base-uri 'none'",
   ].join('; '));
