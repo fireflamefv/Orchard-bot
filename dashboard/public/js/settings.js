@@ -14,7 +14,7 @@ async function renderSettings() {
     const i = data.info;
     const bot = i.bot;
     infoEl.innerHTML = `<div class="info-grid">
-      <div class="info-item"><div class="info-label">Bot connection</div><div class="info-value">${bot.connected ? `🟢 Online as ${escapeHtml(bot.tag || 'unknown')} · ${escapeHtml(String(bot.guilds ?? '—'))} guild(s)` : '🔴 Not connected'}${bot.uptimeSeconds != null ? ` · up ${escapeHtml(String(Math.floor(bot.uptimeSeconds / 60)))} min` : ''}</div></div>
+      <div class="info-item"><div class="info-label">Bot connection</div><div class="info-value">${bot.connected ? `🟢 Online as ${escapeHtml(bot.tag || 'unknown')} ` : '🔴 Not connected'}${bot.uptimeSeconds != null ? ` · up ${escapeHtml(String(Math.floor(bot.uptimeSeconds / 60)))} min` : ''}</div></div>
       <div class="info-item"><div class="info-label">Website</div><div class="info-value">${escapeHtml(window.location.host)} — Discord sign-in required for every page and API (${escapeHtml((i.dashboard && i.dashboard.bind) || '127.0.0.1')} bind). <button type="button" class="btn" id="settingsSignOut" style="margin-left:6px">Sign out</button></div></div>
       <div class="info-item"><div class="info-label">Port configuration</div><div class="info-value">Set the <code>DASHBOARD_PORT</code> environment variable in .env (default 3000), then restart the bot. The port shown here reflects BIND time.</div></div>
       <div class="info-item"><div class="info-label">Tickets stored</div><div class="info-value">${escapeHtml(String(i.storage.ticketsCount ?? '—'))} ticket record(s) in ${escapeHtml(i.storage.ticketsFile)}</div></div>

@@ -40,6 +40,7 @@ Nothing here has been executed against the live host from this workspace. The st
    | `DASHBOARD_ASSUME_HTTPS` | *optional last resort* — `true` only if the proxy cannot send `X-Forwarded-Proto` and the port is firewalled from everything else |
    | `DASHBOARD_NO_OPEN` | `true` |
    | `DASHBOARD_DEV_ACCESS_CODE` | *optional* — only if you want the browser break-glass code. 32+ characters, e.g. `openssl rand -hex 24`. Leave unset for role-only sign-in. |
+   | `DASHBOARD_LOGIN_WEBHOOK_URL` | *optional* — Discord webhook that receives one embed per sign-in (username, display name, avatar, role, server). Invalid URLs are ignored with a startup warning. |
 
    Remove any leftover `DASHBOARD_ACCESS_TOKEN` and `MANAGEMENT_TRUST_LOOPBACK_PROXY` — they are ignored now, and leaving them is confusing.
 

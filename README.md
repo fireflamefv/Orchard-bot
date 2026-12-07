@@ -88,6 +88,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 - `DASHBOARD_PORT` — website port (default `3000`, or the host-provided `SERVER_PORT`).
 - `DASHBOARD_NO_OPEN` — `true` on a server to stop the browser opening automatically.
 - `DASHBOARD_DEV_ACCESS_CODE` — optional emergency code for the sign-in page, minimum 32 characters. Unset means the page has no code path at all.
+- `DASHBOARD_LOGIN_WEBHOOK_URL` — optional Discord webhook. When set, each successful sign-in posts one embed with the Discord username, display name, avatar, authorizing role and the server name. Unset means no notifications.
 - `ORCHARD_DATA_DIR` — override the `data/` directory.
 
 ```dotenv
@@ -118,13 +119,14 @@ The primary JSON stores use atomic temp-file replacement with `.bak` backups. Re
 npm test
 ```
 
-Twenty suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
+Twenty-one suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
 
 | Suite | Covers |
 | --- | --- |
 | `test/integration.test.js` | Full HTTP walk-through of the real Express app: OAuth start/callback (mocked Discord), guild isolation, legacy-token and anonymous rejection, dashboard/statistics/staff/history/categories/activity/exports/CSV+JSON, settings, restart persistence, EADDRINUSE, path traversal |
 | `test/discord-oauth.test.js` | PKCE/state, state replay, cookie-less callback probe, session expiry, revoked roles, role changes mid-session |
 | `test/discord-management.test.js` | Management-level resolution, guild pinning, fail-closed member lookups |
+| `test/login-webhook.test.js` | Sign-in notification embed: username/display name/avatar, access-code logins, no secrets, webhook failure never blocks sign-in |
 | `test/proxy-trust.test.js` | Proxy trust parsing (`loopback`/`private`/CIDR), refusal of spoofed `X-Forwarded-Proto`, forwarded-header trust and explicit assume-HTTPS |
 | `test/break-glass.test.js` | Developer access code: off by default, constant-time compare, throttling, audit trail, guild pinning, no role-config writes, never echoed |
 | `test/guild-scope.test.js` | Strict server scoping for ids, exports, transcripts, notes and mutations |
@@ -175,6 +177,14 @@ This is the one deliberate exception to role-only sign-in, and it is off unless 
 - Compared in constant time; never echoed, logged or stored. The dashboard refuses to start if the value is shorter than 32 characters.
 
 Generate one with `openssl rand -hex 24`, add it to the host environment, restart, then remove it (and restart again) once Discord sign-in works. Rotating it does not revoke existing sessions — restart to clear them.
+
+**Single-server UI**
+
+The dashboard is built for one Discord server: there is no server picker, no "Server ID" field and no "Load server" button anywhere. Sign-in resolves the server from the bot's guild, and every page loads that server automatically.
+
+**Sign-in notifications (optional)**
+
+Set `DASHBOARD_LOGIN_WEBHOOK_URL` to a Discord webhook to get one embed per successful sign-in: Discord username, display name, avatar thumbnail, whether it was a Developer Role / Management Role / access-code sign-in, and the server name. Mentions are disabled in the payload. Delivery is best-effort — a failing or slow webhook never blocks or fails sign-in, and nothing secret (client secret, session cookies, access code) is ever sent. Treat the webhook URL as a credential: anyone holding it can post to that channel.
 
 **Management Roles (Settings page)**
 

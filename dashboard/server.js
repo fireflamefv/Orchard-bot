@@ -83,6 +83,9 @@ async function startDashboard({ client, port, oauthFetch } = {}) {
     return { started: false, error: reason };
   }
   activeOAuth = oauth;
+  if (oauthConfig.loginWebhookRejected) {
+    console.warn('[dashboard] DASHBOARD_LOGIN_WEBHOOK_URL is not a Discord webhook URL (https://discord.com/api/webhooks/<id>/<token>); sign-in notifications are disabled.');
+  }
   if (oauthConfig.assumeHttps) {
     const bind = String(process.env.DASHBOARD_BIND || '127.0.0.1').trim();
     console.warn(['127.0.0.1', '::1', 'localhost'].includes(bind)
