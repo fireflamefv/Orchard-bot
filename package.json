@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node test/integration.test.js && node test/cooldown-bot.test.js && node test/performance.test.js && node test/heatmap.test.js && node test/embed-builder.test.js && node test/autoresponder.test.js && node test/management-roles.test.js && node test/management-roles-api.test.js && node test/management-roles-concurrency.test.js && node test/setup-dev-role-hardening.test.js && node test/discord-oauth.test.js && node test/proxy-trust.test.js && node test/discord-management.test.js && node test/break-glass.test.js && node test/login-webhook.test.js && node test/interaction-authorization.test.js && node test/guild-scope.test.js && node test/staged-guild-routes.test.js && node test/staged-discord-dashboard.test.js && node test/scoped-settings.test.js && node test/recovery.test.js",
+    "test": "node test/integration.test.js && node test/cooldown-bot.test.js && node test/performance.test.js && node test/heatmap.test.js && node test/embed-builder.test.js && node test/autoresponder.test.js && node test/autoresponder-ui.test.js && node test/sidebar.test.js && node test/management-roles.test.js && node test/management-roles-api.test.js && node test/management-roles-concurrency.test.js && node test/setup-dev-role-hardening.test.js && node test/discord-oauth.test.js && node test/proxy-trust.test.js && node test/discord-management.test.js && node test/break-glass.test.js && node test/login-webhook.test.js && node test/interaction-authorization.test.js && node test/guild-scope.test.js && node test/staged-guild-routes.test.js && node test/staged-discord-dashboard.test.js && node test/scoped-settings.test.js && node test/recovery.test.js",
     "preview": "node scripts/preview-dashboard.js"
   },
   "engines": {
@@ -18,5 +18,8 @@
     "discord.js": "^14.25.1",
     "dotenv": "^16.6.1",
     "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
   }
 }

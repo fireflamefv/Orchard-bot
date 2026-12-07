@@ -66,6 +66,8 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 - Exports: ticket stats, staff stats, ticket history, activity logs and category stats as **CSV or JSON**, filtered by the selected date range. Downloads are real files.
 - Settings: dark (default) or light theme, refresh interval, default date filter, IANA timezone — saved to `data/dashboard-settings.json` and restored on boot. Port info and bot connection status are shown on the same page.
 
+**Sidebar**: the navigation is a slide-in drawer at every width. The ☰ button in the top bar toggles it, the ✕ at the top of the sidebar closes it, clicking anywhere outside the sidebar closes it (clicks inside, including navigation, do not), and <kbd>Esc</kbd> closes it. It is docked open on desktop and starts closed on screens 1024px and narrower, where it overlays the content with a dimmed backdrop and locks page scrolling while open. The slide uses a 300 ms eased transform and is disabled for `prefers-reduced-motion`. Focus moves back to the ☰ button when the drawer closes, and the hidden sidebar is marked `inert`/`aria-hidden` so it cannot be tabbed into.
+
 **Date filters**: Today, Yesterday, Last 7/30/90 days, This year, All time, and Custom (max 5 years) — supported analytics pages and exports use this filter. Staff comparisons use their own dates and weekly reports use their configured seven-day reporting period.
 
 **Access modes**
@@ -119,7 +121,7 @@ The primary JSON stores use atomic temp-file replacement with `.bak` backups. Re
 npm test
 ```
 
-Twenty-one suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
+Twenty-three suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
 
 | Suite | Covers |
 | --- | --- |
@@ -135,6 +137,8 @@ Twenty-one suites run in sequence. All of them use a **mocked Discord client/API
 | `test/interaction-authorization.test.js` | Application review buttons: staff flow preserved, Management Role authorization, revocation between render and click, cross-guild button reuse |
 | `test/scoped-settings.test.js`, `test/staged-*.test.js` | Scoped settings stores and staged dashboard routes |
 | `test/cooldown-bot.test.js` | Ticket selection, modals, bypass, clear, one-open-ticket rule, cooldowns, autoresponder (mocked Discord) |
+| `test/sidebar.test.js` | Sidebar drawer in a DOM (jsdom): X button, hamburger, outside click, inside click, Escape, backdrop, scroll lock, desktop/mobile switching |
+| `test/autoresponder-ui.test.js` | Autoresponder editor in a DOM (jsdom): modal flow, counters, scopes, embed/component/reaction builders, saving, stale-revision conflict |
 | `test/recovery.test.js` | Host-console recovery: Discord verification, managed/unknown role refusal, audit attribution, no bypass |
 
 **Not covered by the suite:** anything that needs a real Discord connection — the actual OAuth round-trip with Discord, live role/membership changes, `/setupdevrole` in a real server, real ticket creation and real button interactions. Run the live checklist in [REDEPLOYMENT.md](REDEPLOYMENT.md) after deploying.
@@ -228,11 +232,13 @@ Notes and their private audit trail are stored by server in `data/management-not
 
 ### Autoresponder
 
-Sign in with Discord (Developer Role or a Management Role), then open **System → Autoresponder**. The module is disabled initially. It applies to all accessible server channels by default; select excluded channels or paste their IDs. Excluding a parent channel also excludes its threads. Each rule can add its own excluded channel IDs and ignored or required role IDs. Rules with role restrictions are skipped when the member's roles are unavailable. Choose **Add rule**, enter a trigger and response, click **Apply rule to list**, then **Save settings**. Changes and enablement do not take effect until saved; the revision check rejects stale edits from another session. Settings saves are attributed in the management-only audit.
+Sign in with Discord (Developer Role or a Management Role), then open **System → Autoresponder**. The page is laid out like Dyno's module editor: a header with the response count and an enable switch, **Add Response**, a card per response, and a full-screen editor. The editor has a trigger with a live character count, four response-type buttons (Message, Embed, Components V2, Reaction), the response builder for the selected type, Allowed/Ignored Channels and Allowed/Ignored Roles pickers, a wildcard toggle, the variable reference and an **Advanced** section for the cooldown. Nothing is live until **Save changes**; the revision check rejects stale edits from another session, and saves are attributed in the management-only audit.
+
+The module-wide excluded channels live under **Module settings and audit**. Excluding a parent channel also excludes its threads. Per-response scope: **Allowed Channels** (nothing selected means everywhere), **Ignored Channels**, **Allowed Roles** (any of) and **Ignored Roles**. Rules with role restrictions are skipped when the member's roles are unavailable.
 
 Rules are ordered. The first enabled rule whose trigger and restrictions match is selected; later rules do not fire if the selected rule is cooling down or the bot cannot send. Matching is case-insensitive: without wildcard the trimmed message must equal the trigger, while wildcard matches it anywhere. `{*}` matches any non-empty message; put it last if it is a fallback. Unlike Dyno's documented ignored-rule edge case, a rule excluded by channel or role is skipped so a later eligible rule may match. Bots, webhooks, DMs and empty messages are ignored.
 
-Responses support plain text, embeds, up to three emoji reactions, and a **single Components V2 text-display** component. Embeds can be created with a title/description/color or copied as a snapshot from a saved Embed Builder template; later template changes do not update an existing rule automatically. Components V2 support is limited to text display, not Dyno's full component editor, buttons, media or containers. Emoji availability and Discord delivery are checked by Discord; reaction failures can occur after earlier reactions have already been added.
+Responses support plain text (2,000 characters), full embeds, up to three emoji reactions (with an emoji picker), and **Components V2** messages built from text displays, sections, media galleries, separators, link buttons and containers. The component builder shows the Discord counters (40 components / 4,000 characters / 20 gallery images) and a live preview; containers may hold text, separators, galleries and link buttons, but cannot be nested. Embeds can be written in the editor (colour picker, title and title URL, description, collapsible author, image/thumbnail, footer, up to 25 fields) with a live preview, or copied as a snapshot from a saved Embed Builder template — later template changes do not update an existing rule automatically. The dashboard keeps at most 10 responses (Dyno's editor limit); the storage layer still accepts up to 100 for existing data. Emoji availability and Discord delivery are checked by Discord; reaction failures can occur after earlier reactions have already been added.
 
 Text and embed text support `{user}`, `{username}`, `{server}`, `{channel}`, `{avatar}`, `{everyone}`, `{here}`, plus `{@username}`, `{&role}`, `{#channel}`. Named lookups use the bot's current guild cache and unresolved names remain unchanged. These placeholders produce text/links but **never ping**: all responses disable allowed mentions, including everyone, roles and users. Placeholders are not expanded inside embed URL fields. Responses are validated when saved and again after variable expansion; an oversized expanded response is not sent.
 

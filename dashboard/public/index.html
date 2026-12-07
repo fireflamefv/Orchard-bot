@@ -45,6 +45,9 @@
       <div class="brand-text">
         <div class="brand-name">Orchard <span>Dashboard</span></div>
       </div>
+      <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close sidebar" title="Close sidebar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
     </div>
     <nav class="nav" id="nav" aria-label="Sections"></nav>
     <div class="sidebar-foot">
@@ -52,11 +55,12 @@
       <div class="sf-sub"><span id="hostText">127.0.0.1:3000</span></div>
     </div>
   </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
   <!-- ══════════════ MAIN ══════════════ -->
   <main class="main">
     <header class="topbar">
-      <button class="icon-btn hamburger" id="hamburger" aria-label="Toggle sidebar">
+      <button class="icon-btn hamburger" id="hamburger" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
       <div class="crumbs"><span class="crumb-root">Orchard Dashboard</span><span class="crumb-sep">›</span><span class="crumb-current" id="breadcrumb">Overview</span></div>
@@ -553,24 +557,257 @@
 
     <!-- ══════════ PAGE: SETTINGS ══════════ -->
     <section class="page" id="page-autoresponder" hidden>
-      <div class="ts-note"><span><strong>Management access required.</strong> Auto responses can post anywhere the bot has permission, except excluded channels. Bot and webhook messages are ignored; mentions never ping.</span></div>
-      <div class="card"><div class="card-head"><div><h2>Autoresponder</h2><p class="card-sub">Rules are evaluated in order. The first eligible matching rule wins. Save settings to activate changes.</p></div></div><div class="form-body">
-        <div class="field"><input type="hidden" id="arGuild" value=""><button type="button" id="arLoad" class="btn btn-ghost btn-sm">Refresh Discord lists</button></div>
-        <p id="arMessage" class="field-hint" aria-live="polite"></p><div id="arControls" hidden>
-        <div class="field"><label><input type="checkbox" id="arEnabled"> Enable autoresponder</label></div>
-        <div class="field"><label for="arExcluded">Excluded channel IDs (all rules)</label><input id="arExcluded" class="mono" placeholder="IDs separated by commas"><p class="field-hint">Runs in all other accessible server channels. Excluding a parent also excludes its threads. Select below or paste IDs if lists are unavailable.</p><div id="arChannels" class="check-list"></div></div>
-        <h3>Ordered rules</h3><div id="arList"></div><button type="button" id="arNew" class="btn btn-ghost btn-sm">Add rule</button>
-        <div id="arEditor" class="eb-field" hidden><h3 id="arEditorTitle">Rule</h3><div class="grid-2"><div class="field"><label for="arTrigger">Trigger</label><input id="arTrigger" maxlength="200" placeholder="hello or {*} for any message"></div><div class="field"><label for="arType">Response type</label><select id="arType"><option value="text">Text message</option><option value="embed">Embed</option><option value="reaction">Reactions</option><option value="components">Components V2 text display</option></select></div></div>
-        <div class="eb-actions"><label><input type="checkbox" id="arRuleEnabled" checked> Rule enabled</label><label><input type="checkbox" id="arWildcard"> Wildcard (trigger anywhere in message)</label></div>
-        <div id="arTextArea" class="field"><label for="arText">Response text</label><textarea id="arText" rows="5" maxlength="4000"></textarea><p class="field-hint">Variables: {user}, {username}, {server}, {channel}, {avatar}, {everyone}, {here}, {@username}, {&role}, {#channel}. Named lookups use Discord’s current cache. Mentions display but never ping.</p></div>
-        <div id="arEmbedArea" hidden><div class="field"><label for="arTemplate">Load an embed template (optional)</label><select id="arTemplate"><option value="">Choose a saved template</option></select><button id="arUseTemplate" type="button" class="btn btn-ghost btn-sm">Use template</button></div><div class="field"><label for="arEmbedTitle">Embed title</label><input id="arEmbedTitle" maxlength="256"></div><div class="field"><label for="arEmbedDescription">Embed description</label><textarea id="arEmbedDescription" maxlength="4096" rows="4"></textarea></div><div class="field"><label for="arEmbedColor">Embed color</label><input id="arEmbedColor" maxlength="7" placeholder="#a435ff"></div><p class="field-hint">Using a template also retains its fields, images, author and footer. Change those in Embed Builder and reload the template.</p></div>
-        <div id="arReactionArea" class="field" hidden><label for="arReactions">Reactions (one emoji per line, up to 3)</label><textarea id="arReactions" rows="3" placeholder="👋"></textarea></div>
-        <div class="grid-2"><div class="field"><label for="arRuleChannels">Additional excluded channel IDs</label><input id="arRuleChannels" class="mono" placeholder="Comma-separated IDs"></div><div class="field"><label for="arCooldown">Per-user cooldown (seconds)</label><input id="arCooldown" type="number" min="0" max="86400" value="10"><p class="field-hint">In-memory and resets after a restart. A one-second minimum prevents concurrent duplicates.</p></div></div>
-        <div class="grid-2"><div class="field"><label for="arIgnoredRoles">Ignored role IDs</label><input id="arIgnoredRoles" class="mono" placeholder="Comma-separated IDs"></div><div class="field"><label for="arRequiredRoles">Required role IDs (any)</label><input id="arRequiredRoles" class="mono" placeholder="Comma-separated IDs"></div></div>
-        <div class="eb-actions"><button type="button" id="arApply" class="btn btn-primary btn-sm">Apply rule to list</button><button type="button" id="arCancel" class="btn btn-ghost btn-sm">Cancel</button></div></div>
-        <div class="eb-actions"><button type="button" id="arSave" class="btn btn-primary">Save settings</button></div><h3>Recent settings audit</h3><div id="arAudit"></div></div>
-      </div></div>
+      <div class="ar-head">
+        <div class="ar-head-main">
+          <div class="ar-crumb"><span class="crumb-root">Modules</span><span class="crumb-sep">/</span>
+            <h2>Auto Responder <span class="ar-count" id="arCount">(0/10)</span></h2>
+            <span class="tip" tabindex="0" data-tip="Auto responses reply when a member's message matches a trigger. Responses are evaluated top to bottom and the first eligible one wins. Nothing is live until you save.">?</span>
+          </div>
+          <p class="card-sub" id="arMessage" aria-live="polite">Loading…</p>
+        </div>
+        <div class="ar-head-actions">
+          <span class="ar-state" id="arStateLabel">Disabled</span>
+          <label class="switch" title="Enable or disable the whole module">
+            <input type="checkbox" id="arEnabled" aria-label="Enable autoresponder">
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="ar-toolbar">
+        <button type="button" id="arNew" class="btn btn-primary">Add Response</button>
+        <button type="button" id="arSave" class="btn btn-primary" disabled>Save changes</button>
+        <span class="ar-dirty" id="arDirty" hidden>Unsaved changes</span>
+        <button type="button" id="arLoad" class="btn btn-ghost btn-sm">Reload from server</button>
+      </div>
+
+      <div id="arList" class="ar-list"></div>
+
+      <details class="ar-advanced">
+        <summary>Module settings and audit</summary>
+        <div class="form-body">
+          <div class="field">
+            <label for="arExcluded">Excluded channel IDs (module-wide)</label>
+            <input id="arExcluded" class="mono" placeholder="IDs separated by commas">
+            <p class="field-hint">The bot ignores these channels for every response. Excluding a parent channel also excludes its threads.</p>
+            <div id="arChannels" class="check-list"></div>
+          </div>
+          <h3>Recent settings audit</h3>
+          <div id="arAudit"></div>
+        </div>
+      </details>
+
+      <input type="hidden" id="arGuild" value="">
     </section>
+
+    <div class="modal" id="arModal" hidden>
+      <div class="modal-backdrop" data-ar-close="1"></div>
+      <div class="modal-panel ar-modal" role="dialog" aria-modal="true" aria-labelledby="arModalTitle">
+        <div class="drawer-head">
+          <h2 id="arModalTitle">Add Response</h2>
+          <button type="button" class="icon-btn" data-ar-close="1" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="ar-error" id="arModalError" hidden></p>
+
+          <div class="field">
+            <label for="arTrigger">Trigger <span class="ar-len" id="arTriggerLen">0 Characters</span></label>
+            <input id="arTrigger" maxlength="200" autocomplete="off" placeholder="The message text that starts this response">
+          </div>
+
+          <div class="ar-types" role="radiogroup" aria-label="Response type">
+            <button type="button" class="ar-type" role="radio" aria-checked="true" data-type="text">
+              <span class="ar-type-dot"></span><span class="ar-type-label">Message<br>Response</span>
+              <span class="tip" tabindex="0" data-tip="Send a plain message. Supports Markdown and the variables below, up to 2,000 characters.">?</span>
+            </button>
+            <button type="button" class="ar-type" role="radio" aria-checked="false" data-type="embed">
+              <span class="ar-type-dot"></span><span class="ar-type-label">Embed<br>Response</span>
+              <span class="tip" tabindex="0" data-tip="Send a rich embed with a colour, title, description, author, images, footer and fields.">?</span>
+            </button>
+            <button type="button" class="ar-type" role="radio" aria-checked="false" data-type="components">
+              <span class="ar-type-dot"></span><span class="ar-type-label">Components<br>V2 Response <em class="ar-new">NEW</em></span>
+              <span class="tip" tabindex="0" data-tip="Build a Discord Components V2 message from text, sections, media galleries, separators, link buttons and containers.">?</span>
+            </button>
+            <button type="button" class="ar-type" role="radio" aria-checked="false" data-type="reaction">
+              <span class="ar-type-dot"></span><span class="ar-type-label">Reaction<br>Response</span>
+              <span class="tip" tabindex="0" data-tip="React to the triggering message with up to three emoji instead of posting a reply.">?</span>
+            </button>
+          </div>
+
+          <div class="ar-block" id="arTextArea">
+            <div class="field">
+              <label for="arText">Response <span class="ar-len" id="arTextLen">0 Characters</span></label>
+              <textarea id="arText" rows="6" maxlength="2000" placeholder="What the bot says back"></textarea>
+            </div>
+          </div>
+
+          <div class="ar-block" id="arEmbedArea" hidden>
+            <p class="ar-note">All fields are optional.</p>
+            <div class="ar-color-row">
+              <span class="ar-label">Color</span>
+              <button type="button" class="btn btn-primary btn-sm" id="arColorBtn">Choose Color</button>
+              <input type="color" id="arColorPick" value="#a435ff" aria-label="Pick embed colour">
+              <span class="ar-swatch" id="arColorSwatch"></span>
+              <input id="arColor" class="mono ar-color-hex" maxlength="7" placeholder="#a435ff" aria-label="Embed colour hex">
+            </div>
+            <div class="grid-2">
+              <div class="field"><label for="arEmbedTitle">Title</label><input id="arEmbedTitle" maxlength="256"></div>
+              <div class="field"><label for="arEmbedUrl">Title URL</label><input id="arEmbedUrl" maxlength="2048" placeholder="https://…"></div>
+            </div>
+            <div class="field"><label for="arEmbedDescription">Description</label><textarea id="arEmbedDescription" rows="5" maxlength="4096"></textarea></div>
+
+            <details class="ar-sect" id="arAuthorSect">
+              <summary>Author</summary>
+              <div class="ar-sect-body">
+                <div class="field"><label for="arAuthor">Author name</label><input id="arAuthor" maxlength="256"></div>
+                <div class="grid-2">
+                  <div class="field"><label for="arAuthorUrl">Author URL</label><input id="arAuthorUrl" maxlength="2048" placeholder="https://…"></div>
+                  <div class="field"><label for="arAuthorIcon">Author icon URL</label><input id="arAuthorIcon" maxlength="2048" placeholder="https://…"></div>
+                </div>
+              </div>
+            </details>
+            <details class="ar-sect" id="arImageSect">
+              <summary>Image/Thumb</summary>
+              <div class="ar-sect-body">
+                <div class="grid-2">
+                  <div class="field"><label for="arEmbedImage">Image URL</label><input id="arEmbedImage" maxlength="2048" placeholder="https://…"></div>
+                  <div class="field"><label for="arEmbedThumb">Thumbnail URL</label><input id="arEmbedThumb" maxlength="2048" placeholder="https://…"></div>
+                </div>
+              </div>
+            </details>
+            <details class="ar-sect" id="arFooterSect">
+              <summary>Footer</summary>
+              <div class="ar-sect-body">
+                <div class="grid-2">
+                  <div class="field"><label for="arFooter">Footer text</label><input id="arFooter" maxlength="2048"></div>
+                  <div class="field"><label for="arFooterIcon">Footer icon URL</label><input id="arFooterIcon" maxlength="2048" placeholder="https://…"></div>
+                </div>
+              </div>
+            </details>
+            <details class="ar-sect" id="arFieldsSect">
+              <summary>Fields</summary>
+              <div class="ar-sect-body">
+                <p class="field-hint">Up to 25 fields. Each needs a name and a value.</p>
+                <div id="arFieldList"></div>
+                <button type="button" class="btn btn-ghost btn-sm" id="arFieldAdd">Add field</button>
+              </div>
+            </details>
+
+            <div class="ar-template-row">
+              <label for="arTemplate">Load a saved embed template</label>
+              <select id="arTemplate"><option value="">Choose a saved template</option></select>
+              <button type="button" class="btn btn-ghost btn-sm" id="arUseTemplate">Use template</button>
+            </div>
+            <div class="ar-actions-row">
+              <button type="button" class="btn btn-primary btn-sm" id="arEmbedSave">Save</button>
+              <span class="ar-len" id="arEmbedStatus" aria-live="polite"></span>
+            </div>
+            <h4 class="ar-h4">Preview</h4>
+            <div class="ar-dc" id="arEmbedPreview"></div>
+          </div>
+
+          <div class="ar-block" id="arComponentsArea" hidden>
+            <div class="ar-counters">
+              <span>Components: <b id="arCompCount">0/40</b></span>
+              <span>Text: <b id="arCompText">0/4000</b></span>
+              <span>Images: <b id="arCompImages">0/20</b></span>
+            </div>
+            <div class="ar-add-row" id="arCompAdd">
+              <span class="ar-label">Add component:</span>
+              <button type="button" class="btn btn-ghost btn-sm" data-add-node="text">Text</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-add-node="section">Section</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-add-node="media">Media Gallery</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-add-node="separator">Separator</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-add-node="links">Link Buttons</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-add-node="container">Container</button>
+            </div>
+            <div id="arCompList" class="ar-comp-list"></div>
+            <div class="ar-actions-row">
+              <button type="button" class="btn btn-primary btn-sm" id="arCompSave">Save</button>
+              <span class="ar-len" id="arCompStatus" aria-live="polite"></span>
+            </div>
+            <h4 class="ar-h4">Preview</h4>
+            <div class="ar-dc" id="arCompPreview"></div>
+          </div>
+
+          <div class="ar-block" id="arReactionArea" hidden>
+            <div class="ar-reaction-head">
+              <span class="ar-label">Reactions <span class="ar-len" id="arReactionLen">0/3</span></span>
+            </div>
+            <div class="ar-chips" id="arReactionChips"></div>
+            <div class="ar-emoji-wrap">
+              <button type="button" class="btn btn-ghost btn-sm" id="arEmojiToggle" aria-expanded="false">+ Pick an emoji</button>
+              <div class="ar-emoji-panel" id="arEmojiPanel" hidden>
+                <input id="arEmojiSearch" class="ar-emoji-search" placeholder="Search" autocomplete="off" aria-label="Search emoji">
+                <div class="ar-emoji-grid" id="arEmojiGrid"></div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="arReactionInput">Or paste an emoji or custom emoji (&lt;:name:id&gt;)</label>
+              <input id="arReactionInput" maxlength="100" placeholder="👋">
+            </div>
+          </div>
+
+          <div class="grid-2 ar-scope">
+            <div class="field">
+              <label>Allowed Channels
+                <span class="tip" tabindex="0" data-tip="Only these channels (and their threads) trigger the response. Nothing selected means every channel.">?</span>
+              </label>
+              <div class="ar-multi" id="arAllowedChannels" data-multi="channels"></div>
+            </div>
+            <div class="field">
+              <label>Ignored Channels
+                <span class="tip" tabindex="0" data-tip="The response never fires in these channels or their threads.">?</span>
+              </label>
+              <div class="ar-multi" id="arIgnoredChannels" data-multi="channels"></div>
+            </div>
+            <div class="field">
+              <label>Allowed Roles
+                <span class="tip" tabindex="0" data-tip="Only members holding at least one of these roles trigger the response. Nothing selected means everyone.">?</span>
+              </label>
+              <div class="ar-multi" id="arAllowedRoles" data-multi="roles"></div>
+            </div>
+            <div class="field">
+              <label>Ignored Roles
+                <span class="tip" tabindex="0" data-tip="Members holding any of these roles never trigger the response.">?</span>
+              </label>
+              <div class="ar-multi" id="arIgnoredRoles" data-multi="roles"></div>
+            </div>
+          </div>
+
+          <label class="ar-check">
+            <input type="checkbox" id="arWildcard">
+            <span><b>Wildcard</b>
+              <span class="tip" tabindex="0" data-tip="Match the trigger anywhere in the message instead of requiring the whole message to equal it.">?</span>
+            </span>
+          </label>
+
+          <details class="ar-sect" id="arAdvancedSect">
+            <summary>Advanced</summary>
+            <div class="ar-sect-body grid-2">
+              <div class="field">
+                <label for="arCooldown">Per-user cooldown (seconds)</label>
+                <input id="arCooldown" type="number" min="0" max="86400" value="10">
+                <p class="field-hint">Held in memory and reset on restart. One second is the effective minimum.</p>
+              </div>
+              <div class="field">
+                <label class="ar-check"><input type="checkbox" id="arRuleEnabled" checked> <span>Response enabled</span></label>
+              </div>
+            </div>
+          </details>
+
+          <div class="ar-vars">
+            <h4 class="ar-h4">Variables</h4>
+            <div class="ar-var-grid" id="arVarList"></div>
+          </div>
+
+          <div class="ar-modal-actions">
+            <button type="button" class="btn btn-ghost" data-ar-close="1">Cancel</button>
+            <button type="button" class="btn btn-primary" id="arModalSave">Add Response</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <section class="page" id="page-embed-builder" hidden>
       <div class="ts-note"><span><strong>Management access required.</strong> Only an authorized Discord manager (Developer Role or Management Role) can manage templates or send embeds. Sends do not trigger mentions.</span></div>

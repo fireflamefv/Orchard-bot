@@ -22,7 +22,38 @@ const message={guildId:'guild-a',channelId:channel.id,content:'hello',author:{id
  const embed=r({type:'embed',embed:{title:'Welcome {username}',description:'Hi {user}',fields:[]}});cur=ar.read('guild-a');await ar.save('guild-a',{enabled:true,ignoredChannels:[],rules:[embed]},cur.revision,actor);assert.equal((await ar.handle(message,70000)).status,'sent');assert.equal(sent.at(-1).embeds[0].title,'Welcome Example');
  const components=r({type:'components',text:'Hi {username}'});cur=ar.read('guild-a');await ar.save('guild-a',{enabled:true,ignoredChannels:[],rules:[components]},cur.revision,actor);assert.equal((await ar.handle(message,80000)).status,'sent');assert.equal(sent.at(-1).components[0].type,10);assert.equal(sent.at(-1).flags,32768);
  perms=false;assert.equal((await ar.handle(message,90000)).status,'permissions');perms=true;
+ // allowedChannels: a rule only fires in the listed channels, threads following their parent
+ const scoped=r({trigger:'scoped',allowedChannels:[channel.id]});
+ cur=ar.read('guild-a');await ar.save('guild-a',{enabled:true,ignoredChannels:[],rules:[scoped]},cur.revision,actor);
+ assert.equal((await ar.handle({...message,content:'scoped'},95000)).status,'sent');
+ assert.equal((await ar.handle({...message,content:'scoped',channelId:'800000000000000105',channel:{...channel,parentId:'800000000000000999'}},95010)).status,'no-match');
+ assert.equal((await ar.handle({...message,content:'scoped',channelId:'800000000000000106',channel:{...channel,parentId:channel.id}},106000)).status,'sent');
+ assert.ok(ar.validate({enabled:true,ignoredChannels:[],rules:[r({allowedChannels:['nope']})]}).errors.length,'invalid allowed channel IDs rejected');
+ // Components V2 trees: text, separator, link buttons, container with media gallery
+ const tree={id:crypto.randomUUID(),enabled:true,trigger:'tree',wildcard:false,type:'components',text:'',embed:null,reactions:[],allowedChannels:[],ignoredChannels:[],ignoredRoles:[],requiredRoles:[],cooldownSeconds:0,components:[
+  {kind:'text',content:'Hi {username}'},
+  {kind:'separator',divider:true},
+  {kind:'links',links:[{label:'Docs',url:'https://example.com'}]},
+  {kind:'container',accent:'#a435ff',children:[{kind:'text',content:'inside'},{kind:'media',urls:['https://example.com/a.png']}]},
+ ]};
+ cur=ar.read('guild-a');await ar.save('guild-a',{enabled:true,ignoredChannels:[],rules:[tree]},cur.revision,actor);
+ assert.equal((await ar.handle({...message,content:'tree'},96000)).status,'sent');
+ const treeSent=sent.at(-1);
+ assert.equal(treeSent.flags,32768);assert.deepEqual(treeSent.components.map(c=>c.type),[10,14,1,17]);
+ assert.equal(treeSent.components[0].content,'Hi Example');assert.equal(treeSent.components[1].divider,true);
+ assert.equal(treeSent.components[2].components[0].url,'https://example.com');
+ assert.equal(treeSent.components[3].accent_color,0xa435ff);
+ assert.deepEqual(treeSent.components[3].components.map(c=>c.type),[10,12]);
+ assert.equal(treeSent.components[3].components[1].items[0].media.url,'https://example.com/a.png');
+ assert.equal(ar.componentTotals(tree.components).count,6);
+ const badComponents=over=>ar.validate({enabled:true,ignoredChannels:[],rules:[{...tree,...over}]}).errors.length;
+ assert.ok(badComponents({components:[{kind:'container',children:[{kind:'container',children:[{kind:'text',content:'x'}]}]}]}),'nested containers rejected');
+ assert.ok(badComponents({components:[{kind:'links',links:[]}]}),'empty link buttons rejected');
+ assert.ok(badComponents({components:[{kind:'text',content:'x'.repeat(4001)}]}),'oversized component text rejected');
+ assert.ok(badComponents({components:[{kind:'media',urls:['file:///etc/passwd']}]}),'non-HTTP media rejected');
+ assert.ok(badComponents({components:Array.from({length:21},()=>({kind:'separator',divider:true}))}),'too many components rejected');
+ assert.ok(badComponents({components:[{kind:'sep'}]}),'unknown component kind rejected');
  const child=require('node:child_process').execFileSync(process.execPath,['-e',"if(require('./src/autoresponder').read('guild-a').config.rules[0].type!=='components')process.exit(1)"],{cwd:path.resolve(__dirname,'..'),env:process.env});assert.ok(child);
  assert.equal(fs.statSync(path.join(process.env.ORCHARD_DATA_DIR,'autoresponder.json')).mode&0o777,0o600);fs.writeFileSync(path.join(process.env.ORCHARD_DATA_DIR,'autoresponder.json'),'{broken');assert.throws(()=>ar.read('guild-a'),/invalid/);
- console.log('Autoresponder matching, restrictions, cooldown, persistence and mocked Discord tests passed.');
+ console.log('Autoresponder matching, channel scoping, Components V2 trees, cooldown, persistence and mocked Discord tests passed.');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(process.env.ORCHARD_DATA_DIR,{recursive:true,force:true}));
