@@ -225,6 +225,10 @@ async function seed() {
     // 'self'-only policy silently blocks the whole sign-in — the browser never leaves the page.
     assert.match(String(loginPage.headers['content-security-policy'] || ''), /form-action 'self' https:\/\/discord\.com/);
     assert.match(loginHtml, /action="\/api\/management-auth\/start"/, 'no-JavaScript fallback stays in place');
+    const loginJs = await rawGet('/js/login.js?v=3');
+    assert.equal(loginJs.status, 200);
+    assert.match(String(loginJs.headers['cache-control'] || ''), /no-store/, 'the sign-in script is never cached');
+    assert.match(loginJs.body.toString('utf8'), /location\.assign/, 'the build navigates instead of posting the form');
     const logo = await rawGet('/icons/orchard-192.png');
     assert.equal(logo.status, 200, 'the logo asset is served');
     assert.match(String(logo.headers['content-type'] || ''), /image\/png/);

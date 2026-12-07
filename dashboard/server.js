@@ -151,6 +151,12 @@ async function startDashboard({ client, port, oauthFetch } = {}) {
     res.setHeader('Cache-Control', 'no-store');
     return res.sendFile(path.join(publicDir, 'discord-login.html'));
   });
+  // The sign-in script carries behaviour fixes operators depend on; never let a proxy serve a
+  // stale copy of it (the page itself is already no-store).
+  app.get('/js/login.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(publicDir, 'js', 'login.js'));
+  });
   app.use(express.static(publicDir, { index: false, fallthrough: false, maxAge: 0 }));
   app.use((err, req, res, next) => {
     const status = Number.isInteger(err.statusCode) ? err.statusCode : (Number.isInteger(err.status) ? err.status : null);
