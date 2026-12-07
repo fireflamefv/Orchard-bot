@@ -92,7 +92,8 @@ function resolveProxyTrust(env = process.env) {
   const NAMES = new Set(['loopback', 'linklocal', 'uniquelocal']);
   if (lower === 'private') return ['loopback', 'uniquelocal'];
   if (NAMES.has(lower)) return lower;
-  const entries = raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const tokens = raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const entries = tokens.flatMap(t => t === 'private' ? ['loopback', 'uniquelocal'] : [t]);
   const IPV4 = /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/;
   const IPV6 = /^[0-9a-f:]+(\/\d{1,3})?$/i;
   if (!entries.length || entries.some(e => !NAMES.has(e) && !IPV4.test(e) && !IPV6.test(e))) {

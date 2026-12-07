@@ -49,6 +49,7 @@ const start = (base, headers = {}) => fetch(`${base}/api/management-auth/start?g
   assert.equal(parse('linklocal'), 'linklocal');
   assert.deepEqual(parse('10.0.0.0/8, 172.16.0.0/12'), ['10.0.0.0/8', '172.16.0.0/12']);
   assert.deepEqual(parse('loopback, 192.168.0.0/16'), ['loopback', '192.168.0.0/16']);
+  assert.deepEqual(parse('private, 167.235.13.16'), ['loopback', 'uniquelocal', '167.235.13.16'], 'private expands inside a list');
   assert.throws(() => parse('true'), OAuthConfigurationError, 'a blanket trust is still refused');
   assert.throws(() => parse('nonsense'), OAuthConfigurationError);
 

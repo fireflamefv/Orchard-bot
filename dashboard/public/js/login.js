@@ -90,12 +90,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Discord sign-in: show a busy state, drop an empty server field ──────────
   const signinMarkup = signinButton ? signinButton.innerHTML : '';
-  signinForm?.addEventListener('submit', () => {
-    // An empty server field must not be submitted at all (multi-server hosts need a choice).
-    if (guildInput && !guildInput.value.trim()) guildInput.removeAttribute('name');
-    // Do not disable the submitter: some browsers abort the navigation when it is disabled mid-submit.
+  signinForm?.addEventListener('submit', event => {
+    // Navigate explicitly instead of submitting the form: `form-action` (CSP) also checks the
+    // redirect target, and some proxies/browsers treat that as a form post to discord.com. A
+    // top-level navigation to our own /start endpoint is never blocked. The form remains as a
+    // no-JavaScript fallback.
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (guildInput && guildInput.value.trim()) params.set('guildId', guildInput.value.trim());
     if (signinButton) signinButton.textContent = 'Redirecting to Discord…';
     if (picker) picker.open = false;
+    const query = params.toString();
+    window.location.assign('/api/management-auth/start' + (query ? '?' + query : ''));
   });
   // Restore the button when the page comes back from the bfcache (e.g. the Back button).
   window.addEventListener('pageshow', event => {

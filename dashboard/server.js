@@ -35,7 +35,10 @@ function securityHeaders(req, res, next) {
     "img-src 'self' data: https:",   // Discord CDN avatars require https:
     "connect-src 'self'",
     "font-src 'self' data:",
-    "form-action 'self'",
+    // The sign-in form posts to /api/management-auth/start, which 302s to discord.com.
+    // form-action applies to the final destination (including redirects), so discord.com must be
+    // listed or the browser silently refuses to start sign-in.
+    "form-action 'self' https://discord.com",
     "frame-ancestors 'none'",
     "base-uri 'none'",
   ].join('; '));
@@ -147,6 +150,12 @@ async function startDashboard({ client, port, oauthFetch } = {}) {
     if (oauth.hasSession(req)) return res.redirect('/');
     res.setHeader('Cache-Control', 'no-store');
     return res.sendFile(path.join(publicDir, 'discord-login.html'));
+  });
+  // The sign-in script carries behaviour fixes operators depend on; never let a proxy serve a
+  // stale copy of it (the page itself is already no-store).
+  app.get('/js/login.js', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(path.join(publicDir, 'js', 'login.js'));
   });
   app.use(express.static(publicDir, { index: false, fallthrough: false, maxAge: 0 }));
   app.use((err, req, res, next) => {
