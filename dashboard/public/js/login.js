@@ -138,7 +138,9 @@ document.addEventListener('DOMContentLoaded', () => {
       setStatus(
         response.status === 429 ? 'Too many attempts. Try again later.'
           : response.status === 503 ? (body && body.error) || 'The developer access code is not configured on this host.'
-            : response.status === 403 ? 'Access code refused. Check the code on the bot host, or ask a Developer Role holder for the role.'
+            : response.status === 403 ? (body && body.error && body.error !== 'Invalid access code.'
+              ? body.error
+              : 'Access code refused. Check the code on the bot host, or ask a Developer Role holder for the role.')
               : (body && body.error) || 'Could not verify the access code.',
         'bad',
       );
