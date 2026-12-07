@@ -36,7 +36,8 @@ Nothing here has been executed against the live host from this workspace. The st
    | `DISCORD_CLIENT_SECRET` | the OAuth2 client secret — **already stored as a host secret; do not paste it into chat, logs or files** |
    | `DASHBOARD_PUBLIC_URL` | `https://orchardbot.apps.bot-hosting.cloud` |
    | `DASHBOARD_BIND` | `0.0.0.0` (the host exposes a single port) |
-   | `DASHBOARD_TRUST_PROXY` | `loopback` if the host's HTTPS proxy runs on the same container, otherwise the proxy's IP/CIDR list; `false` if the app itself is reached directly over HTTPS |
+   | `DASHBOARD_TRUST_PROXY` | `private` for a container/bridge proxy (covers loopback + RFC1918), `loopback` only if the proxy is the same process host, or the proxy's IP/CIDR list; `false` if reached directly over HTTPS |
+   | `DASHBOARD_ASSUME_HTTPS` | *optional last resort* — `true` only if the proxy cannot send `X-Forwarded-Proto` and the port is firewalled from everything else |
    | `DASHBOARD_NO_OPEN` | `true` |
    | `DASHBOARD_DEV_ACCESS_CODE` | *optional* — only if you want the browser break-glass code. 32+ characters, e.g. `openssl rand -hex 24`. Leave unset for role-only sign-in. |
 
@@ -71,7 +72,7 @@ https://orchardbot.apps.bot-hosting.cloud/api/management-auth/health
 
 | Field | Meaning | Fix |
 | --- | --- | --- |
-| `httpsDetected: false` | The app sees plain HTTP, so it refuses to start sign-in. | Set `DASHBOARD_TRUST_PROXY` to the proxy (`loopback` only if the proxy is on the same host/container) and make sure it sends `X-Forwarded-Proto: https`. |
+| `httpsDetected: false` | The app sees plain HTTP, so it refuses to start sign-in. | Read `peer` + `forwardedProto` from the same endpoint. If the header is `https` but the peer is not trusted, set `DASHBOARD_TRUST_PROXY=private` (or the peer's CIDR). If the header is `null`, the proxy is not sending it — fix the proxy, or use `DASHBOARD_ASSUME_HTTPS=true` with the port firewalled. |
 | `breakGlassConfigured: false` | `DASHBOARD_DEV_ACCESS_CODE` is not in the running process. | Add it to the host environment and restart. Values in surrounding quotes are accepted. |
 | `guilds: 0` | The bot has not finished connecting. | Wait for the bot to log in, then retry. |
 | `expectedOrigin` / `redirectUri` | What the app expects. | The registered Discord redirect must match `redirectUri` exactly. |

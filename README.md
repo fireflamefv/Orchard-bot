@@ -83,7 +83,8 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 - `DASHBOARD_PUBLIC_URL` — public base URL, e.g. `https://orchardbot.apps.bot-hosting.cloud`. The redirect URI is `DASHBOARD_PUBLIC_URL + /api/management-auth/callback`.
 - `DISCORD_OAUTH_REDIRECT_URI` — alternative to `DASHBOARD_PUBLIC_URL`; must be the exact registered callback URL.
 - `DASHBOARD_BIND` — bind address (default `127.0.0.1`, e.g. `0.0.0.0` on shared hosting).
-- `DASHBOARD_TRUST_PROXY` — `false` (default) or `loopback`, or a comma-separated list of reverse-proxy IPs/CIDRs. `true` is refused because it would trust spoofable headers.
+- `DASHBOARD_TRUST_PROXY` — `false` (default), `loopback`, `private` (loopback + RFC1918/ULA, for TLS proxies on a container bridge network), `linklocal`, `uniquelocal`, or a comma-separated list of proxy IPs/CIDRs. `true` is refused because it would trust spoofable headers.
+- `DASHBOARD_ASSUME_HTTPS` — `true` only when the host proxy cannot send `X-Forwarded-Proto` and the port is unreachable without it. Treats every request as HTTPS without trusting any header; the dashboard warns when combined with a public bind.
 - `DASHBOARD_PORT` — website port (default `3000`, or the host-provided `SERVER_PORT`).
 - `DASHBOARD_NO_OPEN` — `true` on a server to stop the browser opening automatically.
 - `DASHBOARD_DEV_ACCESS_CODE` — optional emergency code for the sign-in page, minimum 32 characters. Unset means the page has no code path at all.
@@ -117,13 +118,14 @@ The primary JSON stores use atomic temp-file replacement with `.bak` backups. Re
 npm test
 ```
 
-Nineteen suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
+Twenty suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
 
 | Suite | Covers |
 | --- | --- |
 | `test/integration.test.js` | Full HTTP walk-through of the real Express app: OAuth start/callback (mocked Discord), guild isolation, legacy-token and anonymous rejection, dashboard/statistics/staff/history/categories/activity/exports/CSV+JSON, settings, restart persistence, EADDRINUSE, path traversal |
 | `test/discord-oauth.test.js` | PKCE/state, state replay, cookie-less callback probe, session expiry, revoked roles, role changes mid-session |
 | `test/discord-management.test.js` | Management-level resolution, guild pinning, fail-closed member lookups |
+| `test/proxy-trust.test.js` | Proxy trust parsing (`loopback`/`private`/CIDR), refusal of spoofed `X-Forwarded-Proto`, forwarded-header trust and explicit assume-HTTPS |
 | `test/break-glass.test.js` | Developer access code: off by default, constant-time compare, throttling, audit trail, guild pinning, no role-config writes, never echoed |
 | `test/guild-scope.test.js` | Strict server scoping for ids, exports, transcripts, notes and mutations |
 | `test/management-roles.test.js`, `-api`, `-concurrency` | Developer-only writes, revision conflicts (`409`), preserved multi-select, stale-tab overwrite refusal |
@@ -192,7 +194,7 @@ Without `--confirm` nothing changes. Managed (integration) roles are refused, an
 **Host settings**
 
 - Terminate TLS at the hosting proxy; the app only speaks HTTP.
-- Set `DASHBOARD_TRUST_PROXY=loopback` when the proxy is on the same host, or list its IPs/CIDRs. Do **not** set `true`.
+- Set `DASHBOARD_TRUST_PROXY=loopback` when the proxy process is on the same host, `private` when it reaches the app over a container/private bridge (the usual shared-hosting case), or list its IPs/CIDRs. Do **not** set `true`. `GET /api/management-auth/health` reports `peer`, `clientIp`, `forwardedProto` and `trustProxy` so you can pick the right value.
 - Keep the backend port reachable only from that proxy (firewall/security group) so nobody can bypass TLS or forge forwarded headers.
 - The proxy must preserve `Host` and set `X-Forwarded-Proto: https`. The app validates the browser `Origin` on state-changing requests.
 
