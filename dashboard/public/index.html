@@ -36,7 +36,7 @@
 </head>
 <body>
 <div class="app">
-  <!-- ══════════════ SIDEBAR ══════════════ -->
+  <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-logo" aria-hidden="true">
@@ -57,7 +57,7 @@
   </aside>
   <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
-  <!-- ══════════════ MAIN ══════════════ -->
+  <!-- Main -->
   <main class="main">
     <header class="topbar">
       <button class="icon-btn hamburger" id="hamburger" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
@@ -89,7 +89,7 @@
       <div class="range-active" id="rangeActiveLabel">Last 30 days</div>
     </div>
 
-    <!-- ══════════ PAGE: OVERVIEW ══════════ -->
+    <!-- Page: Overview -->
     <section class="page" id="page-dashboard">
       <div class="stat-tiles" id="dashTiles" aria-label="Ticket totals"></div>
 
@@ -122,7 +122,7 @@
       </div>
     </section>
 
-    <!-- ══════════ PAGE: ANALYTICS ══════════ -->
+    <!-- Page: Analytics -->
     <section class="page" id="page-analytics" hidden>
       <div class="tabs" id="anTabs" role="tablist" aria-label="Analytics views">
         <button class="tab active" role="tab" id="tab-aoverview" data-tab="aoverview" aria-selected="true" aria-controls="pane-aoverview">Overview</button>
@@ -166,7 +166,7 @@
       </div>
     </section>
 
-    <!-- ══════════ STAFF DETAIL DRAWER ══════════ -->
+    <!-- Staff detail drawer -->
     <div class="drawer" id="staffDrawer" hidden aria-hidden="true">
       <div class="drawer-backdrop" data-close-drawer></div>
       <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Staff details">
@@ -175,7 +175,7 @@
       </div>
     </div>
 
-    <!-- ══════════ PAGE: TICKET MANAGEMENT ══════════ -->
+    <!-- Page: Ticket Management -->
     <section class="page" id="page-history" hidden>
       <div class="stat-tiles ops-tiles" id="histTiles" aria-label="Queue snapshot"></div>
       <div class="card">
@@ -229,14 +229,14 @@
       </div>
     </div>
 
-    <!-- ══════════ PAGE: CATEGORIES ══════════ -->
+    <!-- Page: Categories -->
     <section class="page" id="page-categories" hidden>
       <div class="card chart-card"><div class="card-head"><h2>Tickets per category (selected range)</h2><span class="chip chip-purple" id="catPopularChip">—</span></div><div class="chart-wrap"><canvas id="categoriesChart" role="img" aria-label="Bar chart of total tickets per category"></canvas></div></div>
       <div id="categoryCards" class="category-grid"></div>
       <div class="card"><div class="card-head"><h2>Configured channel categories</h2></div><div class="table-wrap"><table class="table" id="categoryConfigTable"><thead><tr><th>Guild</th><th>Support</th><th>Report</th><th>Billing</th><th>Misc</th><th>Bug report</th><th>Panel channel</th><th>Transcript channel</th></tr></thead><tbody></tbody></table></div></div>
     </section>
 
-    <!-- ══════════ PAGE: ACTIVITY LOGS ══════════ -->
+    <!-- Page: Activity Logs -->
     <section class="page" id="page-logs" hidden>
       <div class="card filters-card">
         <div class="filters-grid">
@@ -253,7 +253,7 @@
       </div>
     </section>
 
-    <!-- ══════════ PAGE: EXPORTS ══════════ -->
+    <!-- Page: Exports -->
     <section class="page" id="page-exports" hidden>
       <div class="card">
         <div class="card-head"><h2>Export data</h2></div>
@@ -262,7 +262,7 @@
       </div>
     </section>
 
-    <!-- ══════════ PAGE: TICKET PANEL ══════════ -->
+    <!-- Page: Ticket Panel -->
     <section class="page" id="page-panel" hidden>
       <div class="panel-layout">
         <div class="panel-editor">
@@ -334,11 +334,11 @@
       </div>
     </section>
 
-    <!-- ══════════ PAGE: TICKET SETTINGS ══════════ -->
+    <!-- Page: Ticket Settings -->
     <section class="page" id="page-ticket-settings" hidden>
       <div class="ts-note">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span><strong>Everything from the old Discord Control Panel’s ticket section lives here now.</strong> Changes are saved to the same config the bot reads and take effect immediately. Panel content lives on the <button class="card-link" data-nav-link="panel" type="button">Ticket Panel page</button>. Blacklist changes apply immediately.</span>
+        <span><strong>One place for the bot’s ticket configuration.</strong> Changes are saved to the same config the bot reads and take effect immediately. Panel content lives on the <button class="card-link" data-nav-link="panel" type="button">Ticket Panel page</button>. Blacklist changes apply immediately.</span>
       </div>
       <div class="ts-actions" style="margin-bottom:14px">
         <span class="ts-discord-pill" id="tsDiscordStatus">Loading saved settings…</span>
@@ -404,7 +404,7 @@
     </section>
 
     <section class="page" id="page-cooldowns" hidden>
-      <div class="ts-note"><span><strong>Management access required.</strong> Sign in with Discord — the Developer Role or a Management Role is required. Cooldowns start when a ticket is opened, and do not replace the one-open-ticket rule.</span></div>
+      <div class="ts-note"><span><strong>A cooldown starts when a ticket is opened.</strong> It does not replace the one-open-ticket rule.</span></div>
       <div class="card"><div class="card-head"><h2>Ticket cooldowns</h2></div><div class="form-body">
         <div class="field"><input type="hidden" id="cdGuild" value=""><button type="button" class="btn btn-ghost btn-sm" id="cdReload">Refresh</button></div>
         <div id="cdMessage" class="field-hint" aria-live="polite"></div>
@@ -425,7 +425,7 @@
     <section class="page" id="page-applications" hidden>
       <div class="ts-note">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span><strong>Everything from the old Discord Control Panel’s applications section lives here now.</strong> Changes are saved to the same config the bot reads and take effect immediately. Post the picker panel below (or with <code>/application panel</code>), and review applications in the review channels — reviewers need <strong>Manage Channels</strong> or the ticket staff role.</span>
+        <span><strong>Application settings the bot reads.</strong> Changes are saved to the same config the bot reads and take effect immediately. Post the picker panel below (or with <code>/application panel</code>), and review applications in the review channels — reviewers need <strong>Manage Channels</strong> or the ticket staff role.</span>
       </div>
       <div class="ts-actions" style="margin-bottom:14px">
         <span class="ts-discord-pill" id="appDiscordStatus">Loading saved settings…</span>
@@ -555,7 +555,7 @@
       </div>
     </div>
 
-    <!-- ══════════ PAGE: SETTINGS ══════════ -->
+    <!-- Page: Settings -->
     <section class="page" id="page-autoresponder" hidden>
       <div class="ar-head">
         <div class="ar-head-main">
@@ -810,7 +810,7 @@
     </div>
 
     <section class="page" id="page-embed-builder" hidden>
-      <div class="ts-note"><span><strong>Management access required.</strong> Only an authorized Discord manager (Developer Role or Management Role) can manage templates or send embeds. Sends do not trigger mentions.</span></div>
+      <div class="ts-note"><span><strong>Templates are saved per server.</strong> Sends never trigger mentions.</span></div>
       <div class="card"><div class="card-head"><div><h2>Embed builder</h2><p class="card-sub">Create a Discord embed, preview it, save a server-specific template, or send it to a text channel.</p></div></div><div class="form-body">
         <div class="grid-2"><div class="field"><input type="hidden" id="ebGuild" value=""><button id="ebLoadServer" class="btn btn-ghost btn-sm" type="button">Refresh channels</button></div><div class="field"><label for="ebTemplate">Saved template</label><select id="ebTemplate"><option value="">New embed</option></select><div class="eb-actions"><button id="ebLoadTemplate" class="btn btn-ghost btn-sm" type="button">Load template</button><button id="ebNew" class="btn btn-ghost btn-sm" type="button">New</button></div></div></div>
         <p id="ebMessage" class="field-hint" aria-live="polite"></p>
@@ -834,7 +834,7 @@
     </section>
 
     <section class="page" id="page-ticket-heatmap" hidden>
-      <div class="ts-note"><span><strong>Discord sign-in required.</strong> The map counts recorded ticket openings and closures, not messages. A ticket opened and closed on the same day contributes two events.</span></div>
+      <div class="ts-note"><span><strong>Recorded events only.</strong> The map counts ticket openings and closures, not messages. A ticket opened and closed on the same day contributes two events.</span></div>
       <div class="card"><div class="card-head"><div><h2>Ticket activity heatmap</h2><p class="card-sub">Uses the dashboard date filter and timezone. Select a day or period to inspect its tickets.</p></div></div><div class="form-body">
         <div class="grid-2"><div class="field"><input type="hidden" id="hmGuild" value=""><button id="hmReload" class="btn btn-ghost btn-sm" type="button">Refresh</button></div><div class="field"><label for="hmView">View</label><select id="hmView"><option value="daily">Daily calendar</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div></div>
         <p id="hmMessage" class="field-hint" aria-live="polite"></p><p id="hmCoverage" class="field-hint"></p>
@@ -845,7 +845,7 @@
     </section>
 
     <section class="page" id="page-staff-comparisons" hidden>
-      <div class="ts-note"><span><strong>Discord sign-in required.</strong> Comparison counts use timestamped recorded evidence, not complete historical activity. Ticket volume alone does not measure quality.</span></div>
+      <div class="ts-note"><span><strong>Recorded evidence only.</strong> Comparison counts use timestamped recorded evidence, not complete historical activity. Ticket volume alone does not measure quality.</span></div>
       <div class="card"><div class="card-head"><h2>Staff comparisons</h2></div><div class="form-body">
         <div class="field"><input type="hidden" id="cmpGuild" value=""><button id="cmpLoad" class="btn btn-ghost btn-sm" type="button">Refresh</button></div>
         <p class="field-hint" id="cmpMessage" aria-live="polite"></p>
@@ -856,7 +856,7 @@
       <div class="card" id="cmpResults" hidden><div class="card-head"><div><h2>Recorded comparison</h2><p class="card-sub" id="cmpRange"></p></div></div><div class="form-body"><div class="table-wrap"><table class="table"><thead><tr><th>Staff</th><th>Participated</th><th>Handled</th><th>Closed</th><th>Solo</th><th>Messages</th><th>Avg first response</th><th>Avg handling</th><th>Recorded evidence</th></tr></thead><tbody id="cmpRows"></tbody></table></div><div id="cmpNotes" class="field-hint"></div><h3>Recorded evidence over time</h3><p class="field-hint">Weekly evidence counts combine first responses, closures, staff additions and timestamped staff messages. These are not quality rankings; No data is not zero.</p><div class="chart-wrap tall"><canvas id="cmpChart" role="img" aria-label="Recorded evidence over time"></canvas></div><div class="table-wrap"><table class="table"><thead id="cmpTrendHead"></thead><tbody id="cmpTrend"></tbody></table></div></div></div>
     </section>
     <section class="page" id="page-weekly-reports" hidden>
-      <div class="ts-note"><span><strong>Management access required.</strong> Authorized managers configure reports and can send one manually. Reports contain no management notes.</span></div>
+      <div class="ts-note"><span><strong>Scheduled or manual.</strong> Authorized managers configure the schedule; reports never include management notes.</span></div>
       <div class="card"><div class="card-head"><h2>Weekly staff reports</h2></div><div class="form-body">
         <div class="field"><input type="hidden" id="wrGuild" value=""><button id="wrLoad" type="button" class="btn btn-ghost btn-sm">Refresh</button></div>
         <p id="wrMessage" class="field-hint" aria-live="polite"></p>
@@ -872,7 +872,7 @@
     </section>
 
     <section class="page" id="page-staff-profiles" hidden>
-      <div class="ts-note"><span><strong>Management access required.</strong> Profiles and notes are scoped to your server and require the Developer Role or a Management Role.</span></div>
+      <div class="ts-note"><span><strong>Scoped to your server.</strong> Profiles and notes require the Developer Role or a Management Role.</span></div>
       <div class="card"><div class="card-head"><div><h2>Staff profiles</h2><p class="card-sub">Recorded ticket activity, not a measure of staff quality.</p></div></div><div class="form-body">
         <div class="field"><input type="hidden" id="spGuild" value=""><button class="btn btn-ghost btn-sm" type="button" id="spLoad">Refresh</button></div>
         <p id="spMessage" class="field-hint" aria-live="polite"></p>

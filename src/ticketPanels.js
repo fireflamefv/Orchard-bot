@@ -81,8 +81,6 @@ function defaultPanel(legacyDescription) {
   return panel;
 }
 
-/* ───────────────────────── Validation ───────────────────────── */
-
 function validateQuestion(q, index, errors) {
   if (!isPlainObject(q)) { errors.push(`Question ${index + 1}: must be an object.`); return null; }
   const id = trim(q.id);
@@ -182,8 +180,6 @@ function validatePanel(input) {
   return { ok: true, errors: [], value: { title, description, color, imageUrl, footer: footer || DEFAULT_FOOTER, types } };
 }
 
-/* ───────────────────────── Persistence ───────────────────────── */
-
 const cache = new Map(); // guildId -> { at, panel }
 const CACHE_TTL_MS = 5000;
 function invalidatePanelCache(guildId) { if (guildId) cache.delete(guildId); else cache.clear(); }
@@ -263,8 +259,6 @@ async function recordPanelMessage(guildId, channelId, messageId) {
     return true;
   } catch (err) { console.error('[ticketPanels] recordPanelMessage failed:', err.message); return false; }
 }
-
-/* ───────────────────────── Discord builders ───────────────────────── */
 
 function colorInt(hex) { return Number.parseInt(String(hex || '#A435FF').replace('#', ''), 16); }
 

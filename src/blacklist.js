@@ -91,4 +91,4 @@ function countReasons(reasonTexts, { limit = 10 } = {}) {
     .slice(0, Math.max(0, limit));
 }
 
-module.exports = { normalizeText, normalizePhrase, cleanPhraseList, findMatchingPhrase, joinFreeTextAnswers, memberHasRole, countReasons };
+module.exports = { cleanPhraseList, findMatchingPhrase, joinFreeTextAnswers, memberHasRole, countReasons, normalizeText };

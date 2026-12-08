@@ -34,10 +34,6 @@ function cloneOut(out) {
   };
 }
 
-function clearOptionsCache(guildId) {
-  if (guildId) optionsCache.delete(guildId); else optionsCache.clear();
-}
-
 /** Best-effort Discord option lists for the dropdowns.
  *  Served from memory (built at startup or on the last explicit refresh). When nothing is cached
  *  yet, it is built now — cache-first (the bot already holds channels/roles from GUILD_CREATE),
@@ -125,4 +121,4 @@ async function warmOptionsCache(client) {
   }
 }
 
-module.exports = { discordOptions, clearOptionsCache, warmOptionsCache };
+module.exports = { discordOptions, warmOptionsCache };

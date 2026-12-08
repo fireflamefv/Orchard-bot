@@ -29,4 +29,4 @@ function archiveTranscript(fileName, html) {
   return { file, fullPath };
 }
 
-module.exports = { archiveTranscript, sanitizeFileName };
+module.exports = { archiveTranscript };

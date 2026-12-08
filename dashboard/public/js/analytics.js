@@ -1,10 +1,7 @@
-/* IIFE — module scope (top-level names never collide across classic scripts). */
 (function () {
 'use strict';
 /* Orchard — Analytics page: Overview / Team / Operations tabs (real data only) */
 const OA = () => window.Orchard;
-
-/* ───────── Tab machinery ───────── */
 const ANALYTICS_TABS = ['aoverview', 'ateam', 'aops'];
 
 function switchAnalyticsTab(name) {
@@ -31,7 +28,7 @@ async function renderAnalytics() {
   renderActiveAnalyticsTab();
 }
 
-/* ───────── Overview tab (KPIs, volume, category distribution, breakdown) ───────── */
+// Overview tab (KPIs, volume, category distribution, breakdown)
 async function renderAnalyticsOverview() {
   const { $, api, rangeQueryString, escapeHtml, fmtNumber, fmtDuration, destroyChart, state, emptyState, toast } = OA();
 
@@ -122,7 +119,7 @@ async function renderAnalyticsOverview() {
   }
 }
 
-/* ───────── Team tab (staff leaderboard + boards, from Staff Statistics) ───────── */
+// Team tab (staff leaderboard + boards, from Staff Statistics)
 async function renderAnalyticsTeam() {
   const { $, api, rangeQueryString, escapeHtml, fmtNumber, fmtDateTime, fmtDuration, avatarHtml, emptyState, toast } = OA();
 
@@ -207,7 +204,7 @@ async function openStaffDrawer(id) {
   `;
 }
 
-/* ───────── Operations tab (queue snapshot + ticket flow) ───────── */
+// Operations tab (queue snapshot + ticket flow)
 const OP_MARKERS = { open: 'accent-violet', waiting: 'accent-red', unclaimed: 'accent-amber', oldest: 'accent-orange', opened: 'accent-violet', closed: 'accent-green', reply: 'accent-violet', close: 'accent-cyan' };
 
 async function renderAnalyticsOperations() {
@@ -274,8 +271,6 @@ async function renderAnalyticsOperations() {
     });
   }
 }
-
-/* ───────── Wire-up ───────── */
 document.addEventListener('DOMContentLoaded', () => {
   const bar = document.getElementById('anTabs');
   if (bar) bar.addEventListener('click', ev => { const btn = ev.target.closest('.tab'); if (btn) switchAnalyticsTab(btn.dataset.tab); });

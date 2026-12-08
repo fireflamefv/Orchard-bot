@@ -163,20 +163,4 @@ async function recordApplicationsSettingsChanged(user, details) {
   try { await activity.logActivity('applications_settings_changed', { actorId: user?.id, actorName: userName(user), details }); } catch (err) { console.error('[analytics] applications log failed:', err.message); }
 }
 
-module.exports = {
-  isStaffMember,
-  clearConfigCache,
-  recordTicketOpened,
-  recordTicketClosed,
-  recordTranscriptGenerated,
-  recordTranscriptFailed,
-  recordCloseRequestSubmitted,
-  recordCloseRequestAccepted,
-  recordCloseRequestDenied,
-  recordMemberDelta,
-  recordTicketMessage,
-  recordPanelCreated,
-  recordTicketSettingsChanged,
-  recordApplicationPanelCreated,
-  recordApplicationsSettingsChanged,
-};
+module.exports = { isStaffMember, clearConfigCache, recordTicketOpened, recordTicketClosed, recordTranscriptGenerated, recordTranscriptFailed, recordCloseRequestSubmitted, recordCloseRequestAccepted, recordCloseRequestDenied, recordMemberDelta, recordTicketMessage, recordPanelCreated, recordApplicationPanelCreated, recordApplicationsSettingsChanged };

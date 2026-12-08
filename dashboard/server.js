@@ -218,6 +218,4 @@ async function stopDashboard() {
   });
 }
 
-function isRunning() { return Boolean(httpServer && httpServer.listening); }
-
-module.exports = { startDashboard, stopDashboard, isRunning };
+module.exports = { startDashboard, stopDashboard };

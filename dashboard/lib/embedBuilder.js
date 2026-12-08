@@ -112,7 +112,7 @@ async function send(client,g,channelId,embed,user) {
   if (!perms || !perms.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.EmbedLinks])) throw fail('Bot needs View Channel, Send Messages and Embed Links in that channel.');
   const auditId=await recordSend(g,user,channelId); let message;
   try { message=await channel.send({embeds:[discordEmbed(checked.value)],allowedMentions:{parse:[]}}); }
-  catch (e) { try { await finishSend(g,auditId,'unconfirmed'); } catch {} throw fail('Discord did not confirm delivery. Check the channel before retrying; the message may have been sent.'); }
+  catch (e) { try { await finishSend(g,auditId,'unconfirmed'); } catch { /* the delivery error below is the one worth reporting */ } throw fail('Discord did not confirm delivery. Check the channel before retrying; the message may have been sent.'); }
   try { await finishSend(g,auditId,'sent',message?.id); } catch (e) { throw fail('Discord accepted the embed but the audit update failed. Check the channel before retrying.',503); }
   return {messageId:message?.id || null,auditId};
 }

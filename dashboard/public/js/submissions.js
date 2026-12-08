@@ -1,4 +1,3 @@
-/* IIFE — module scope (top-level names never collide across classic scripts). */
 (function () {
 'use strict';
 /* Orchard — Submissions: every application members have submitted. Read-only oversight —

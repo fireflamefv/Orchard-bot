@@ -81,4 +81,4 @@ function details(events, from, to, offset = 0, limit = 50) {
   const filtered = events.filter(e => e.day >= from && e.day <= to).sort((a, b) => b.at.localeCompare(a.at) || String(a.ticket.channelId).localeCompare(String(b.ticket.channelId)) || a.kind.localeCompare(b.kind));
   return { total: filtered.length, events: filtered.slice(offset, offset + limit) };
 }
-module.exports = { collect, resolveRange, aggregate, details, checkRange, addDays, MAX_DAYS };
+module.exports = { collect, resolveRange, aggregate, details, checkRange };

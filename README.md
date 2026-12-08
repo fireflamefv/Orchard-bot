@@ -47,13 +47,26 @@ For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwis
 
 ## Hosting
 
-The bot stores its configuration and ticket state in `data/tickets.json`. Use persistent disk storage if deploying to a host such as Railway, Render, or a VPS.
+The bot stores its configuration and ticket state in `data/tickets.json`. Use persistent disk storage if deploying to a host such as Railway, Render, or a VPS. Run one bot process per data directory; backups, locks and the dashboard's in-memory sessions assume a single writer.
+
+## Project layout
+
+- `src/` — the Discord bot. `index.js` wires the client and handles commands and interactions; `ticketPanels.js` owns panel configuration; `applications.js` runs application flows; `transcript.js` renders HTML transcripts and `transcriptArchive.js` stores them; `store.js` is the JSON ticket store; `blacklist.js`, `cooldowns.js` and the role-management modules hold the remaining rules.
+- `dashboard/server.js` — the Express app, started inside the bot process.
+- `dashboard/routes/` — one router per feature area, mounted under `/api`.
+- `dashboard/lib/` — shared server code: Discord OAuth, guild scoping, JSON stores, analytics, report scheduling.
+- `dashboard/public/` — the dashboard itself: `index.html`, `css/style.css` and `js/` page modules. The page modules are classic scripts wrapped in an IIFE so their top-level names never collide; `js/app.js` holds the shared shell and helpers.
+- `test/` — `node:test` suites, run in sequence by `npm test`.
+- `scripts/` — operator tools: Developer Role recovery and a static dashboard preview.
+- `data/` (or `$ORCHARD_DATA_DIR`) — runtime state; never committed.
+
+Deployment and live-verification steps live in [REDEPLOYMENT.md](REDEPLOYMENT.md).
 
 ## Ticket analytics website
 
 `npm start` also launches the analytics website for the ticket system — no database required. It binds to **127.0.0.1** by default and can be exposed publicly (`DASHBOARD_BIND`), but every page and API requires a Discord sign-in by a current member holding the Developer Role or a Management Role. If the port is already in use, the bot keeps running and the website is simply not served.
 
-**Pages**: Home; Analytics, Staff Comparisons, Ticket Activity Heatmap and Weekly Reports; Tickets → Configuration, Ticket Panels, Ticket Management, Staff Tracker and Cooldowns; Staff Management → Staff Profiles; Applications → Configuration, Application Panels and Submissions; System → Embed Builder, Categories, Activity Logs, Exports and Settings.
+**Pages**: Home; Analytics, Staff Comparisons, Ticket Activity Heatmap and Weekly Reports; Tickets → Configuration, Ticket Panels, Ticket Management, Staff Tracker and Cooldowns; Staff Management → Staff Profiles; Applications → Configuration, Application Panels and Submissions; System → Autoresponder, Embed Builder, Categories, Activity Logs, Exports and Settings.
 
 **What it shows**
 

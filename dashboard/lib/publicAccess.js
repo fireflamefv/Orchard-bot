@@ -27,10 +27,4 @@ function publicAccessMode(env = process.env) {
 }
 
 /** Only same-origin absolute paths; blocks open redirects. */
-function sanitizeNextPath(input) {
-  const p = String(input || '/');
-  if (!p.startsWith('/') || p.startsWith('//') || p.length > 512) return '/';
-  return p;
-}
-
-module.exports = { bindHost, isLoopbackHost, publicAccessMode, sanitizeNextPath };
+module.exports = { publicAccessMode };

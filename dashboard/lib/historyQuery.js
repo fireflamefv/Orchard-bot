@@ -101,4 +101,4 @@ function filterTickets(tickets, query, resolveRangeFn) {
   return out;
 }
 
-module.exports = { staffList, ticketSummary, filterTickets };
+module.exports = { ticketSummary, filterTickets };

@@ -1,4 +1,3 @@
-/* IIFE — module scope (top-level names never collide across classic scripts). */
 (function () {
 'use strict';
 /* Orchard — Ticket Panel editor (edit panel embed, ticket options, questions; live Discord-style preview; save → validate → persist → resync) */
@@ -40,7 +39,7 @@ function markClean() {
   if (hint) hint.hidden = true;
 }
 
-/* ───────────────── Validation (mirrors server-side rules for fast feedback) ───────────────── */
+// Validation (mirrors server-side rules for fast feedback)
 function collectErrors(panel) {
   const errors = [];
   if (!panel) return ['Panel is not loaded.'];
@@ -94,8 +93,6 @@ function showErrors(list) {
   ul.innerHTML = list.map(e => `<li>${esc(e)}</li>`).join('');
   box.hidden = false;
 }
-
-/* ───────────────── Model helpers ───────────────── */
 function enabledTypes() {
   return (state.panel?.types || []).filter(t => t.enabled !== false);
 }
@@ -112,8 +109,6 @@ function moveItem(arr, from, to) {
   const [item] = arr.splice(from, 1);
   arr.splice(to, 0, item);
 }
-
-/* ───────────────── Rendering ───────────────── */
 function renderStaticFields() {
   const p = state.panel;
   document.getElementById('panelTitle').value = p.title || '';
@@ -254,8 +249,6 @@ function renderAll() {
   renderTypes();
   renderPreview();
 }
-
-/* ───────────────── Load / save ───────────────── */
 function showLoadError(message) {
   const banner = document.getElementById('panelLoadError');
   const text = document.getElementById('panelLoadErrorText');
@@ -378,7 +371,7 @@ async function repostPanel() {
 }
 
 
-/* ───────────────── Live panels (scan / make active / delete) ───────────────── */
+// Live panels (scan / make active / delete)
 function renderLivePanels(data) {
   const tracked = document.getElementById('livePanelsTracked');
   const list = document.getElementById('livePanelsList');
@@ -442,8 +435,6 @@ async function actOnLivePanel(action, messageId) {
     O8().toast(err.message, 'error');
   }
 }
-
-/* ───────────────── Event wiring ───────────────── */
 function closestTypeCard(target) { return target.closest ? target.closest('[data-type-index]') : null; }
 function typeIndexOf(target) {
   const card = closestTypeCard(target);

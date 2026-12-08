@@ -32,8 +32,4 @@ function requestTickets(req, tickets) { const id = scoped(req); return id ? tick
 function requestEvents(req, events, tickets) { const id = scoped(req); return id ? eventsFor(events, tickets, id) : []; }
 function requestTicket(req, ticket) { const id = scoped(req); return id ? ticketFor(ticket, id) : null; }
 
-module.exports = {
-  ticketsFor, applicationsFor, ticketFor, eventsFor, configsFor,
-  requestTickets, requestEvents, requestTicket, scoped,
-  validGuildId: x => typeof x === 'string' && ID.test(x),
-};
+module.exports = { ticketsFor, eventsFor, configsFor, requestTickets, requestEvents, requestTicket, scoped, applicationsFor, ticketFor };

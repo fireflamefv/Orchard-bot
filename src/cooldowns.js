@@ -116,4 +116,4 @@ function message(result) {
   const parts = [[days, 'day'], [hours, 'hour'], [minutes, 'minute'], [secs, 'second']].filter(([n]) => n).map(([n, label]) => `${n} ${label}${n === 1 ? '' : 's'}`);
   return `You are on a ticket cooldown. Please wait ${parts.join(' ')} before opening this ticket. (Available <t:${Math.ceil(result.until / 1000)}:R>.)`;
 }
-module.exports = { getRecord, saveConfig, clearMember, calculate, check, active, message, validateConfig };
+module.exports = { getRecord, saveConfig, clearMember, check, active, message, validateConfig, calculate };

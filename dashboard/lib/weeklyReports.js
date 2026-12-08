@@ -123,8 +123,8 @@ async function tick(client, now = new Date()) {
       catch (err) { console.error('[weekly-reports] delivery failed:', err.message); await finish(guild, date, 'failed'); }
     }
   } catch (err) { console.error('[weekly-reports] scheduler error:', err.message); }
-  finally { if (fd != null) { try { fs.closeSync(fd); fs.unlinkSync(LOCK); } catch {} } ticking = false; }
+  finally { if (fd != null) { try { fs.closeSync(fd); fs.unlinkSync(LOCK); } catch { /* the lock file may already be gone */ } } ticking = false; }
 }
 function start(client) { if (timer) return; tick(client); timer = setInterval(() => tick(client), 30000); timer.unref(); }
 function stop() { if (timer) clearInterval(timer); timer = null; }
-module.exports = { defaults, validate, get, save, generate, embed, send, tick, start, stop, roster };
+module.exports = { defaults, validate, get, save, generate, embed, send, start, stop, roster, tick };

@@ -146,7 +146,12 @@ const getJson = async (url) => { const r = await fetch(BASE + url); const body =
 const daysAgo = (n, hours = 0) => new Date(Date.now() - n * 86400000 - hours * 3600000).toISOString();
 
 async function seed() {
-  const t1Created = new Date(Date.now() - 7200000).toISOString();
+  // "Two hours ago" must still be today, otherwise this suite fails in the first hours after
+  // midnight. Clamp the timestamp into the current UTC day.
+  const nowMs = Date.now();
+  const startOfUtcDay = new Date(nowMs);
+  startOfUtcDay.setUTCHours(0, 0, 0, 0);
+  const t1Created = new Date(Math.min(nowMs - 1000, Math.max(startOfUtcDay.getTime() + 60000, nowMs - 7200000))).toISOString();
   const mk = (channelId, extra) => store.saveTicket({
     channelId, guildId: GUILD_ID, ownerId: '800000000000000099', ownerName: 'Owner X', ownerAvatar: null,
     number: 0, type: 'support', panelName: 'Support Panel', status: 'open',

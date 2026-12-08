@@ -507,13 +507,4 @@ function createFromEnvironment({ client, env = process.env, fetchImpl, roleStore
   return { oauth, proxyTrust, config };
 }
 
-module.exports = {
-  createDiscordOAuth,
-  createFromEnvironment,
-  resolveOAuthConfig,
-  resolveProxyTrust,
-  OAuthConfigurationError,
-  SESSION_COOKIE,
-  STATE_COOKIE,
-  CALLBACK_PATH,
-};
+module.exports = { createFromEnvironment, OAuthConfigurationError, createDiscordOAuth, resolveOAuthConfig, resolveProxyTrust };

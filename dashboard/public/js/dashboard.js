@@ -1,4 +1,3 @@
-/* IIFE — module scope (top-level names never collide across classic scripts). */
 (function () {
 'use strict';
 /* Orchard — Overview page: real tiles, quick config, recent tickets, 7-day activity, category distribution */

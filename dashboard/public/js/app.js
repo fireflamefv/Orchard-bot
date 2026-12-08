@@ -64,7 +64,7 @@ const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'expo
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
 
-/* ───────── Mapped settings fields (Discord-backed channel/role/category pickers) ───────── */
+// Mapped settings fields (Discord-backed channel/role/category pickers)
 function fillSelect(select, items, currentId, emptyLabel) {
   const opts = [`<option value="">${escapeHtml(emptyLabel || '— Not set —')}</option>`];
   let found = false;
@@ -219,16 +219,12 @@ function rangeQueryString(extra) {
   }
   return p.toString();
 }
-
-/* ───────── Navigation ───────── */
 function renderNav() {
   $('#nav').innerHTML = NAV.map(section => `<div class="nav-section">${section.group ? `<div class="nav-group">${escapeHtml(section.group)}</div>` : ''}${
     section.items.map(item => `<button class="nav-item" data-nav="${item.id}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${escapeHtml(item.label)}</span></button>`).join('')
   }</div>`).join('');
 }
 function setActiveNav(id) { $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === id)); }
-
-/* ───────── Sidebar drawer ───────── */
 const narrowSidebar = window.matchMedia('(max-width: 1024px)');
 
 function sidebarOpen() { return !document.body.classList.contains('sidebar-closed'); }
@@ -306,8 +302,6 @@ function showPage(id) {
   if (narrowSidebar.matches) setSidebar(false);
   refreshCurrentPage();
 }
-
-/* ───────── Range bar ───────── */
 function renderRangeButtons() {
   $('#rangeButtons').innerHTML = RANGE_OPTIONS.map(o => `<button class="range-btn" data-range="${o.id}">${escapeHtml(o.label)}</button>`).join('');
 }
@@ -327,8 +321,6 @@ function setRange(preset, from, to) {
   syncRangeUI();
   refreshCurrentPage();
 }
-
-/* ───────── Refresh loop ───────── */
 function refreshCurrentPage() {
   const renderers = {
     dashboard: window.renderDashboard, analytics: window.renderAnalytics,
@@ -350,8 +342,6 @@ function restartRefreshTimer() {
   state.refreshTimer = setInterval(() => { if (!document.hidden) refreshCurrentPage(); }, state.refreshMs);
   $('#refreshLabel').textContent = `${Math.round(state.refreshMs / 1000)}s`;
 }
-
-/* ───────── Boot ───────── */
 async function boot() {
   renderNav();
   renderRangeButtons();
