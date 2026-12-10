@@ -6,7 +6,8 @@
  *  roles, the panel embed text, and posting the picker panel. */
 const express = require('express');
 const store = require('../../src/store');
-const { applicationPanel, getApplications, getApplicationForm, decideApplication } = require('../../src/applications');
+const { applicationPanel, applicationPanelDefaults, getApplications, getApplicationForm, decideApplication } = require('../../src/applications');
+const applicationPanels = require('../../src/applicationPanels');
 const { asyncHandler } = require('../lib/http');
 const { resolveGuildId } = require('../lib/panelResync');
 const { discordOptions } = require('../lib/discordOptions');
@@ -60,6 +61,50 @@ function cleanPanelText(value, label, errors) {
   const v = String(value ?? '').trim();
   if (v.length > PANEL_TEXT_MAX) { errors.push(`${label} must be ${PANEL_TEXT_MAX} characters or fewer.`); return null; }
   return v;
+}
+
+/** The panel as the dashboard shows it: effective values, the built-in defaults and the saved overrides. */
+function panelState(guildId, cfg) {
+  const config = cfg && typeof cfg === 'object' ? cfg : {};
+  const defaults = applicationPanelDefaults(config);
+  const panel = applicationPanels.resolvePanel(config.applicationPanel, defaults);
+  const payload = applicationPanels.buildPanelPayload(panel);
+  const row = payload.components[0] ? payload.components[0].toJSON() : null;
+  return {
+    guildId,
+    panel,
+    defaults,
+    stored: config.applicationPanel && typeof config.applicationPanel === 'object' ? config.applicationPanel : null,
+    embed: payload.embeds[0] ? payload.embeds[0].toJSON() : null,
+    select: row && row.components && row.components[0] ? row.components[0] : null,
+    lastPosted: config.applicationPanelMessageId
+      ? { channelId: config.applicationPanelChannelId || null, messageId: config.applicationPanelMessageId, at: config.applicationPanelPostedAt || null }
+      : null,
+  };
+}
+
+/**
+ * Push saved edits to the panel message that is already in Discord. Mirrors the ticket panel's
+ * "Save & update Discord": nothing is reposted, and a deleted or unreachable message is reported
+ * rather than treated as an error.
+ */
+async function syncPostedPanel(client, guildId, cfg) {
+  const messageId = cfg && cfg.applicationPanelMessageId;
+  const channelId = cfg && cfg.applicationPanelChannelId;
+  if (!client || typeof client.isReady !== 'function' || !client.isReady()) return { status: 'no-discord' };
+  if (!messageId || !channelId) return { status: 'not-posted' };
+  const guild = typeof client.guilds?.fetch === 'function' ? await client.guilds.fetch(guildId).catch(() => null) : null;
+  const channel = guild && typeof guild.channels?.fetch === 'function' ? await guild.channels.fetch(channelId).catch(() => null) : null;
+  if (!channel) return { status: 'no-channel' };
+  const message = typeof channel.messages?.fetch === 'function' ? await channel.messages.fetch(messageId).catch(() => null) : null;
+  if (!message || typeof message.edit !== 'function') return { status: 'no-message' };
+  try {
+    await message.edit(applicationPanel(cfg));
+    return { status: 'updated', channelId, messageId };
+  } catch (err) {
+    console.error('[applications] updating posted panel failed:', err.message);
+    return { status: 'error', error: err.message };
+  }
 }
 
 function publicConfig(cfg) {
@@ -149,6 +194,39 @@ module.exports = function applicationsRouter(ctx = {}) {
     try { analytics.clearConfigCache(guildId); } catch { /* cache is best-effort */ }
     try { await analytics.recordApplicationsSettingsChanged(null, 'Applications updated via dashboard'); } catch { /* best effort */ }
     res.json({ ok: true, guildId, config: publicConfig(merged) });
+  }));
+
+  router.get('/panel', asyncHandler(async (req, res) => {
+    const resolved = resolveGuildId(req.query.guildId, ctx.client, req.managementGuildId);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const { guildId } = resolved;
+    let cfg = null;
+    try { cfg = await store.getGuild(guildId); } catch (err) { console.error('[applications] panel read failed:', err.message); }
+    res.json(panelState(guildId, cfg));
+  }));
+
+  router.put('/panel', asyncHandler(async (req, res) => {
+    const resolved = resolveGuildId(req.body && req.body.guildId != null ? req.body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const { guildId } = resolved;
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const candidate = body.panel && typeof body.panel === 'object' && !Array.isArray(body.panel) ? body.panel : body;
+    let existing = {};
+    try { existing = (await store.getGuild(guildId)) || {}; } catch (err) { console.error('[applications] panel read before save failed:', err.message); }
+    const result = applicationPanels.validatePanel(candidate, applicationPanelDefaults(existing));
+    if (!result.ok) return res.status(422).json({ error: 'Panel failed validation.', errors: result.errors });
+
+    const merged = { ...existing, applicationPanel: result.value };
+    try {
+      await store.setGuild(guildId, merged);
+    } catch (err) {
+      console.error('[applications] panel save failed:', err);
+      return res.status(500).json({ error: 'Could not save the application panel.' });
+    }
+    try { analytics.clearConfigCache(guildId); } catch { /* cache is best-effort */ }
+    try { await analytics.recordApplicationsSettingsChanged(req.managementUser || null, 'Application panel embed updated via dashboard'); } catch { /* best effort */ }
+    const sync = await syncPostedPanel(ctx.client, guildId, merged);
+    res.json({ ok: true, ...panelState(guildId, merged), sync });
   }));
 
   router.post('/panel', asyncHandler(async (req, res) => {

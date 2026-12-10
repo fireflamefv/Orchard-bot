@@ -9,7 +9,7 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 - Ticket blacklist role: members with the configured role cannot open tickets (DM: “You are blacklisted from opening a ticket.”)
 - Application blacklist role: members with the configured role cannot start or submit applications (DM: “You are blacklisted from submitting an application.”)
 - “Top ticket reasons” statistics on the ticket configuration page (reasons are recorded for new tickets; older tickets are reported as not recorded)
-- Applications managed on the web: panel channel, review channels, accepted roles, panel text, panel posting, and a Submissions queue (pending/accepted/denied/cancelled) with answer review and Accept / Deny decisions (with an optional reason)
+- Applications managed on the web: panel channel, review channels, accepted roles, an editable application panel embed (title, text, colour, banner, footer and dropdown options), panel posting, and a Submissions queue (pending/accepted/denied/cancelled) with answer review and Accept / Deny decisions (with an optional reason)
 - Application forms with staff Accept / Deny review buttons
 - One active ticket per member
 - Private ticket channels visible only to the opener and designated staff
@@ -139,7 +139,7 @@ The primary JSON stores use atomic temp-file replacement with `.bak` backups. Re
 npm test
 ```
 
-Twenty-eight suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
+Thirty suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
 
 | Suite | Covers |
 | --- | --- |
@@ -163,6 +163,8 @@ Twenty-eight suites run in sequence. All of them use a **mocked Discord client/A
 | `test/afk.test.js` | AFK state machine (mocked Discord): prefix once, 32-character limit, reason updates, no double prefix, grace period, own-message return, mention notices, leave cleanup, manual clear, restart persistence |
 | `test/staff-features-api.test.js` | Real routers over a mocked Discord client: AFK list/own status/manual clear/pruning/scoping, global search groups and filters, staff timeline categories, ranges and pagination |
 | `test/staff-features-ui.test.js` | Search overlay and Staff AFK page in a DOM (jsdom): shortcut, debounce, grouped results, arrow keys/Enter, Escape/backdrop, clear, manual clear |
+| `test/application-panel-editor.test.js` | Application panel embed: unchanged defaults, saved overrides, Discord limits, validation errors, persistence in the guild config and the posted message being edited in place |
+| `test/application-panel-editor-ui.test.js` | Application panel editor in a DOM (jsdom): form loading, live preview, save payload, revert, reset to defaults, validation block and the posting guard |
 
 **Not covered by the suite:** anything that needs a real Discord connection — the actual OAuth round-trip with Discord, live role/membership changes, `/setupdevrole` in a real server, real ticket creation and real button interactions. Run the live checklist in [REDEPLOYMENT.md](REDEPLOYMENT.md) after deploying.
 
@@ -242,6 +244,16 @@ Sign in with Discord (Developer Role or a Management Role), then open **Tickets 
 The global rule uses the member's latest recorded ticket opening of any type; each type-specific rule uses the latest recorded opening of that type. When both apply, the longer remaining wait wins. Enabling or changing a duration also applies it to previously recorded tickets, and ticket records without a usable opening timestamp cannot be counted. A configured bypass role bypasses cooldowns, but not the existing one-open-ticket restriction or ticket blacklist. Checks occur at panel selection and again under the existing creation lock at form submission. The member sees an ephemeral message with the remaining time. The dashboard's active list is based on ticket timestamps and does not look up each member's current roles, so a member who currently has a bypass role may still appear in that list.
 
 Use **Clear** next to a member or enter a Discord user ID to clear all of that member's current cooldowns for the selected server. Clearing does not close an open ticket, and a later ticket starts a new cooldown. Changes and clears are recorded in the activity log with the management account identity. Cooldown settings and clear markers are stored per server in `data/ticket-cooldowns.json` with atomic writes and a backup; opening timestamps remain in `tickets.json`. Both files are needed for recovery. If the cooldown file is corrupt or missing while a backup exists, cooldown operations fail closed rather than silently resetting settings. An operator should inspect and restore the correct data deliberately; an older backup may undo recent changes or clears. No new dependency or Discord intent is required.
+
+### Application panels
+
+**Applications → Application Panels** edits the picker embed members see before they start an application: title, description (Discord markdown), accent colour, banner image URL and footer, plus the label, description and emoji of each application in the dropdown. The page shows a live Discord-style preview, a character counter for the description, **Revert** (back to the last saved version) and **Reset to defaults**.
+
+**Save & update Discord** writes the edit to the guild config (`data/tickets.json`, key `applicationPanel`) and rewrites the panel message that is already posted in the panel channel — nothing is reposted. If that message was deleted, the channel is missing, or the bot is offline, the save still succeeds and the page says exactly what happened; post a fresh panel when you are ready. Posting stays manual (**Post application panel** or `/application panel`), so pressing it twice leaves two panels.
+
+Untouched fields keep their defaults: a server that never opens the editor renders exactly the panel it had before. The Support Staff and Media panel text on **Applications → Configuration** builds the default description; once you save a description here, that text no longer changes the panel — **Reset to defaults** rebuilds it from the current configuration. The editor changes only what the menu shows; application names inside the DM flow, the questions and the review messages are unaffected.
+
+`GET`/`PUT /api/applications/panel` require the usual management session and are scoped to the signed-in server. Values are validated server-side (title 256, description 4,096, footer 2,048, banner an http(s) URL of at most 512 characters, option label and description 100, emoji 64). Saving is recorded in the activity log as an application settings change.
 
 ### Staff profiles and private management notes
 

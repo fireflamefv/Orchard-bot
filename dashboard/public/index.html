@@ -473,14 +473,14 @@
           <div class="card-head"><div><h2>🛡️ Support Staff application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
           <div class="form-body">
             <div class="field ts-field"><label for="appReviewChannel">Review channel</label><select id="appReviewChannel" data-app-review></select><input type="text" id="appReviewChannelInput" class="mono" data-app-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint ts-current" id="appReviewChannelCurrent">Currently: Not set</p><p class="field-hint">Completed staff applications land here with Accept / Deny buttons.</p></div>
-            <div class="field"><label for="appStaffText">Panel text (embed)</label><textarea id="appStaffText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to join the Orchard staff team?…"></textarea><p class="field-hint"><span id="appStaffTextCounter" class="mono">0 / 3500</span> · shown in the picker panel. Leave empty to use the built-in default.</p></div>
+            <div class="field"><label for="appStaffText">Panel text (embed)</label><textarea id="appStaffText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to join the Orchard staff team?…"></textarea><p class="field-hint"><span id="appStaffTextCounter" class="mono">0 / 3500</span> · builds the picker panel description until you edit it on <button class="card-link" data-nav-link="app-panels" type="button">Application Panels</button>. Leave empty to use the built-in default.</p></div>
           </div>
         </div>
         <div class="card">
           <div class="card-head"><div><h2>📹 Media Rank application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
           <div class="form-body">
             <div class="field ts-field"><label for="appMediaReviewChannel">Review channel</label><select id="appMediaReviewChannel" data-app-media-review></select><input type="text" id="appMediaReviewChannelInput" class="mono" data-app-media-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint ts-current" id="appMediaReviewChannelCurrent">Currently: Not set</p><p class="field-hint">Completed media applications land here with Accept / Deny buttons.</p></div>
-            <div class="field"><label for="appMediaText">Panel text (embed)</label><textarea id="appMediaText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to apply for the Orchard Media rank?…"></textarea><p class="field-hint"><span id="appMediaTextCounter" class="mono">0 / 3500</span> · shown in the picker panel. Leave empty to use the built-in default.</p></div>
+            <div class="field"><label for="appMediaText">Panel text (embed)</label><textarea id="appMediaText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to apply for the Orchard Media rank?…"></textarea><p class="field-hint"><span id="appMediaTextCounter" class="mono">0 / 3500</span> · builds the picker panel description until you edit it on <button class="card-link" data-nav-link="app-panels" type="button">Application Panels</button>. Leave empty to use the built-in default.</p></div>
           </div>
         </div>
       </div>
@@ -494,28 +494,64 @@
     <section class="page" id="page-app-panels" hidden>
       <div class="ts-note">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span><strong>Application Panels</strong> — preview and post the “Select an application” picker embed. The channel it posts to and the panel text are configured on <button class="card-link" data-nav-link="applications" type="button">Applications → Configuration</button>.</span>
+        <span><strong>Application Panels</strong> — edit the “Select an application” embed and save to update the message already posted in Discord. The panel channel is configured on <button class="card-link" data-nav-link="applications" type="button">Applications → Configuration</button>.</span>
       </div>
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-head"><div><h2>Picker preview</h2><p class="card-sub">Approximates how Discord renders the application panel</p></div><span class="chip chip-purple" id="appPanelsStatus">Not posted yet</span></div>
-          <div class="form-body">
-            <div class="discord-box">
-              <div class="discord-embed" id="appPickerPreview"><p class="muted-xs">Loading preview…</p></div>
-              <div class="discord-menu"><span>Select an application</span><span class="d-select-caret">▾</span></div>
+      <div class="panel-layout">
+        <div class="panel-editor">
+          <div class="card">
+            <div class="card-head">
+              <div><h2>Panel embed</h2><p class="card-sub">The title, text, accent colour, banner and footer members see</p></div>
+              <div class="panel-head-actions">
+                <span class="dirty-dot" id="appPanelDirtyHint" hidden>● Unsaved changes</span>
+                <button class="btn btn-ghost btn-sm" id="appPanelRevertBtn" type="button">Revert</button>
+                <button class="btn btn-primary" id="appPanelSaveBtn" type="button">Save &amp; update Discord</button>
+              </div>
             </div>
-            <p class="preview-caption" style="margin-top:14px">Options in the dropdown</p>
-            <div class="picker-chips" id="appPickerChoices"><p class="field-hint" style="margin:0">Loading…</p></div>
+            <div class="form-body">
+              <div class="field"><label for="appPanelTitle">Embed title</label><input type="text" id="appPanelTitle" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Orchard Applications"><p class="field-hint">Leave empty to fall back to “Orchard Applications”.</p></div>
+              <div class="field"><label for="appPanelDescription">Embed description</label><textarea id="appPanelDescription" rows="12" maxlength="4096" spellcheck="false" placeholder="Shown inside the panel embed. Discord markdown like **bold** works."></textarea><div class="char-counter"><span id="appPanelDescCounter">0</span> / 4096</div><p class="field-hint">The Support Staff and Media panel text on Applications → Configuration builds this description until you edit it here.</p></div>
+              <div class="field"><label for="appPanelColorText">Accent colour</label>
+                <div class="field-row">
+                  <input type="color" class="color-swatch" id="appPanelColorPicker" value="#a435ff" aria-label="Pick accent colour">
+                  <input type="text" id="appPanelColorText" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#A435FF" class="mono">
+                </div>
+              </div>
+              <div class="field"><label for="appPanelImageUrl">Banner image URL <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelImageUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/banner.png"><p class="field-hint">A public image URL — Discord fetches it when the panel renders. Leave empty for no image.</p></div>
+              <div class="field"><label for="appPanelFooter">Footer text <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelFooter" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="Orchard Applications"><p class="field-hint">Leave empty to remove the footer.</p></div>
+              <div class="panel-errors" id="appPanelErrors" hidden><strong>Fix these before saving:</strong><ul id="appPanelErrorList"></ul></div>
+              <p class="field-hint">Last Discord update: <span id="appPanelSyncInfo">not saved this session</span></p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div><h2>Dropdown options</h2><p class="card-sub">What each choice says in the “Select an application” menu</p></div>
+              <button class="btn btn-ghost btn-sm" id="appPanelResetBtn" type="button">Reset to defaults</button>
+            </div>
+            <div class="form-body"><div class="panel-types" id="appPanelOptions"><p class="field-hint" style="margin:0">Loading…</p></div></div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-head"><div><h2>Post the panel</h2><p class="card-sub">Sends the picker embed into the configured application panel channel</p></div></div>
-          <div class="form-body">
-            <p class="field-hint" id="appPanelsMeta" style="margin-top:0">Loading…</p>
-            <p class="field-hint">Posting is not idempotent — each press sends a new copy of the panel. Review channels and roles must be configured first.</p>
-            <div class="ts-actions"><button class="btn btn-primary" id="appPanelsPostBtn" type="button">Post application panel</button></div>
-            <div class="ts-actions"><button class="btn btn-ghost" id="appPanelsDeleteBtn" type="button">Delete posted panel</button><button class="btn btn-ghost btn-sm" id="appPanelsReloadBtn" type="button">↻ Refresh</button></div>
-            <p class="field-hint">You can also post with <code>/application panel</code> in Discord — both posts are tracked here.</p>
+
+        <div class="panel-preview-col">
+          <div class="card">
+            <div class="card-head"><div><h2>Live preview</h2><p class="card-sub">Approximates how Discord renders the application panel</p></div><span class="chip chip-purple" id="appPanelsStatus">Not posted yet</span></div>
+            <div class="form-body">
+              <div class="discord-box">
+                <div class="discord-embed" id="appPickerPreview"><p class="muted-xs">Loading preview…</p></div>
+                <div class="discord-menu"><span>Select an application</span><span class="d-select-caret">▾</span></div>
+              </div>
+              <p class="preview-caption" style="margin-top:14px">Options in the dropdown</p>
+              <div class="picker-chips" id="appPickerChoices"><p class="field-hint" style="margin:0">Loading…</p></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Post the panel</h2><p class="card-sub">Sends the picker embed into the configured application panel channel</p></div></div>
+            <div class="form-body">
+              <p class="field-hint" id="appPanelsMeta" style="margin-top:0">Loading…</p>
+              <div class="ts-actions"><button class="btn btn-primary" id="appPanelsPostBtn" type="button">Post application panel</button></div>
+              <div class="ts-actions"><button class="btn btn-ghost" id="appPanelsDeleteBtn" type="button">Delete posted panel</button><button class="btn btn-ghost btn-sm" id="appPanelsReloadBtn" type="button">↻ Refresh</button></div>
+              <p class="field-hint">Saving edits rewrites the panel that is already in Discord. If that message was deleted, save and press <strong>Post application panel</strong> to send a fresh one. Posting twice sends two panels.</p>
+            </div>
           </div>
         </div>
       </div>

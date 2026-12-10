@@ -10,6 +10,7 @@ const {
 const { memberHasRole } = require('./blacklist');
 const discordManagement = require('./discordManagement');
 const analytics = require('../dashboard/lib/analytics');
+const applicationPanels = require('./applicationPanels');
 
 /** Applications are closed to blacklisted members. The reply text is deliberately identical everywhere. */
 const APPLICATION_BLACKLIST_MESSAGE = 'You are blacklisted from submitting an application.';
@@ -95,19 +96,36 @@ function getApplications(config) {
 }
 function getApplicationForm(config, type) { return getApplications(config)[type] || null; }
 
-function applicationPanel(config) {
+/**
+ * The built-in application panel, before any dashboard edits: one purple embed listing the
+ * configured applications and a select menu that starts one.
+ */
+function applicationPanelDefaults(config) {
   const applications = getApplications(config);
-  const options = Object.entries(applications).slice(0, 25).map(([value, form]) => ({
-    label: form.name.slice(0, 100), value, description: (form.description || 'Submit an application.').slice(0, 100), emoji: form.emoji || '📝',
-  }));
   const staffText = applications.staff?.panelDescription || '**Want to join the Orchard staff team?**\n\nSelect Support Staff below and complete the application honestly.';
   const mediaText = applications.media?.panelDescription || '**Want to apply for the Orchard Media rank?**\n\nSelect Media below and complete the application honestly.';
   return {
-    embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle('Orchard Applications').setDescription([
-      staffText, '', mediaText, '', '**Select an application below to get started.**',
-    ].join('\n')).setFooter({ text: 'Orchard Applications' })],
-    components: options.length ? [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('application:create').setPlaceholder('Select an application').addOptions(options))] : [],
+    title: applicationPanels.DEFAULT_TITLE,
+    description: [staffText, '', mediaText, '', '**Select an application below to get started.**'].join('\n'),
+    color: applicationPanels.DEFAULT_COLOR,
+    imageUrl: '',
+    footer: applicationPanels.DEFAULT_FOOTER,
+    options: Object.entries(applications).slice(0, 25).map(([value, form]) => ({
+      value,
+      label: (form.name || 'Application').slice(0, 100),
+      description: (form.description || 'Submit an application.').slice(0, 100),
+      emoji: form.emoji || '📝',
+    })),
   };
+}
+
+/**
+ * The panel embed for Discord. Edits saved on the dashboard (config.applicationPanel) win over the
+ * built-in defaults; a server that never opened the editor gets exactly the previous panel.
+ */
+function applicationPanel(config) {
+  const panel = applicationPanels.resolvePanel(config && config.applicationPanel, applicationPanelDefaults(config));
+  return applicationPanels.buildPanelPayload(panel);
 }
 
 function applicationStartMessage(application, form) {
@@ -556,4 +574,4 @@ async function handleApplicationMessage(message) {
   if (nextIndex < form.questions.length) { try { await sendApplicationQuestion(message.author, updated, form, nextIndex); } catch (error) { console.error('Unable to send next application question:', error); await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {}); } return true; }
   await completeApplication(message, updated, form); return true;
 }
-module.exports = { getApplications, getApplicationForm, applicationPanel, handleApplicationInteraction, handleApplicationMessage, canReviewApplication, mayReviewApplication, decideApplication };
+module.exports = { getApplications, getApplicationForm, applicationPanel, applicationPanelDefaults, handleApplicationInteraction, handleApplicationMessage, canReviewApplication, mayReviewApplication, decideApplication };
