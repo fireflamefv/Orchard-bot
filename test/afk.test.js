@@ -209,6 +209,20 @@ const run = fn => Promise.resolve().then(fn).then(() => { afk._resetCache(); });
     assert.ok(afk.historyFor(GUILD, USER, 10).some(entry => entry.action === 'nickname_restore_skipped'));
   });
 
+  // ── Long nicknames stay inside Discord's 32-character limit ──────────────
+  await run(async () => {
+    USER = nextUser();
+    const longName = 'Commander of the Night Watch';
+    currentMember = member(longName);
+    guild.members.cache.set(USER, currentMember);
+    const result = await afk.setAfk({ client, guildId: GUILD, member: currentMember, reason: 'Away' });
+    assert.equal(result.nicknameApplied, true);
+    assert.equal(currentMember.nickname.length, 32, 'the prefix never produces an invalid nickname');
+    assert.ok(currentMember.nickname.startsWith('AFK | '));
+    await afk.clearAfk({ client, guildId: GUILD, userId: USER, mode: 'manual' });
+    assert.equal(currentMember.nickname, longName, 'the full original nickname comes back');
+  });
+
   // ── Leaving the server cleans up the record ─────────────────────────────
   await run(async () => {
     USER = nextUser();
@@ -261,7 +275,7 @@ const run = fn => Promise.resolve().then(fn).then(() => { afk._resetCache(); });
     assert.ok(overview.history.every(entry => entry.id && entry.at && entry.action));
   });
 
-  console.log('AFK: two states, nickname prefix/restore, reason updates, grace period, mentions, cleanup, manual clear and persistence passed.');
+  console.log('AFK: two states, nickname prefix/restore/limit, reason updates, grace period, mentions, cleanup, manual clear and persistence passed.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

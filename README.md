@@ -160,7 +160,7 @@ Twenty-eight suites run in sequence. All of them use a **mocked Discord client/A
 | `test/sidebar.test.js` | Sidebar drawer in a DOM (jsdom): X button, hamburger, outside click, inside click, Escape, backdrop, scroll lock, desktop/mobile switching |
 | `test/autoresponder-ui.test.js` | Autoresponder editor in a DOM (jsdom): modal flow, counters, scopes, embed/component/reaction builders, saving, stale-revision conflict |
 | `test/recovery.test.js` | Host-console recovery: Discord verification, managed/unknown role refusal, audit attribution, no bypass |
-| `test/afk.test.js` | AFK state machine (mocked Discord): prefix once, reason updates, no double prefix, grace period, own-message return, mention notices, leave cleanup, manual clear, restart persistence |
+| `test/afk.test.js` | AFK state machine (mocked Discord): prefix once, 32-character limit, reason updates, no double prefix, grace period, own-message return, mention notices, leave cleanup, manual clear, restart persistence |
 | `test/staff-features-api.test.js` | Real routers over a mocked Discord client: AFK list/own status/manual clear/pruning/scoping, global search groups and filters, staff timeline categories, ranges and pagination |
 | `test/staff-features-ui.test.js` | Search overlay and Staff AFK page in a DOM (jsdom): shortcut, debounce, grouped results, arrow keys/Enter, Escape/backdrop, clear, manual clear |
 
