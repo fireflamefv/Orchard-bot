@@ -39,6 +39,7 @@ const { archiveTranscript } = require('./transcriptArchive');
 const setupDevRole = require('./setupDevRole');
 const discordManagement = require('./discordManagement');
 const { createTranscript, buildTranscriptUserList, buildDiscordUserFields } = require('./transcript');
+const afk = require('./afk');
 
 if (!process.env.DISCORD_TOKEN) {
   throw new Error('DISCORD_TOKEN is required. Copy .env.example to .env first.');
@@ -62,6 +63,11 @@ const commands = [
   new SlashCommandBuilder()
     .setName('setupdevrole')
     .setDescription('Configure the Developer Role that controls dashboard management access'),
+
+  new SlashCommandBuilder()
+    .setName('afk')
+    .setDescription('Mark yourself as away from keyboard')
+    .addStringOption(option => option.setName('reason').setDescription('Optional reason shown when someone mentions you').setRequired(false)),
 
   new SlashCommandBuilder().setName('close').setDescription('Close the current ticket'),
   new SlashCommandBuilder()
@@ -297,6 +303,11 @@ client.on(Events.MessageCreate, async message => {
   } catch (error) {
     console.error('Message handling error:', error);
   }
+  try {
+    await afk.handleMessage(message);
+  } catch (error) {
+    console.error('[afk] message handling failed:', error.message);
+  }
   // Start independently so a slow Discord response cannot hold up ticket analytics.
   const response = require('./autoresponder').handle(message).catch(error => { console.error('[autoresponder] failed closed:', error.message); });
   // Analytics (additive): count messages in open ticket channels, record first staff response.
@@ -312,6 +323,14 @@ client.on(Events.MessageCreate, async message => {
     console.error('Ticket analytics message error:', error);
   }
   await response;
+});
+
+client.on(Events.GuildMemberRemove, async member => {
+  try {
+    await afk.handleMemberRemove(member);
+  } catch (error) {
+    console.error('[afk] member cleanup failed:', error.message);
+  }
 });
 
 client.on(Events.InteractionCreate, async interaction => {
@@ -431,6 +450,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     if (!interaction.isChatInputCommand()) return;
+    if (interaction.commandName === 'afk') return afk.handleCommand(interaction);
 
     const standaloneCommands = ['close', 'closerequest', 'add', 'remove'];
     if (interaction.commandName !== 'ticket' && interaction.commandName !== 'application' && !standaloneCommands.includes(interaction.commandName)) return;

@@ -33,6 +33,7 @@ const NAV = [
   ] },
   { group: 'Staff Management', items: [
     { id: 'staff-profiles', label: 'Staff Profiles', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.6"/></svg>' },
+    { id: 'staff-afk', label: 'Staff AFK', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M20.5 12.5A8.5 8.5 0 1 1 11.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M15 10.5 18.5 13 22 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4l2.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
   ] },
   { group: 'Applications', items: [
     { id: 'applications', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 9.5h5M9.5 13h5M9.5 16.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
@@ -137,6 +138,15 @@ async function apiPut(path, payload) {
   try { body = await res.json(); } catch { /* empty */ }
   if (res.status === 401) signedOut();
   if (!res.ok) { const err = new Error((body && body.error) || `Save failed (${res.status})`); err.status = res.status; throw err; }
+  return body;
+}
+
+async function apiPost(path, payload) {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload || {}) });
+  let body = null;
+  try { body = await res.json(); } catch { /* empty */ }
+  if (res.status === 401) signedOut();
+  if (!res.ok) { const err = new Error((body && body.error) || `Request failed (${res.status})`); err.status = res.status; throw err; }
   return body;
 }
 
@@ -328,7 +338,7 @@ function refreshCurrentPage() {
     exports: window.renderExports, settings: window.renderSettings,
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
     'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
-    'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles,
+    'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles, 'staff-afk': window.renderAfk,
     'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports, 'ticket-heatmap': window.renderTicketHeatmap, 'embed-builder': window.renderEmbedBuilder, 'autoresponder': window.renderAutoresponder,
   };
   const fn = renderers[state.currentPage];
@@ -433,4 +443,4 @@ initSidebar();
 document.addEventListener('DOMContentLoaded', boot);
 
 // Expose helpers for page modules
-window.Orchard = { $, $$, api, apiPut, escapeHtml, fmtNumber, fmtDateTime, fmtDateOnly, fmtTimeAgo, fmtDuration, avatarHtml, statusChip, unavailable, skeletonRows, emptyState, destroyChart, state, rangeQueryString, toast, setRange, syncSegmentedTheme, applyTheme, restartRefreshTimer, closeStaffDrawer, closeTicketModal, fillSelect, setMappedField, refreshMappedHint };
+window.Orchard = { $, $$, api, apiPut, apiPost, showPage, escapeHtml, fmtNumber, fmtDateTime, fmtDateOnly, fmtTimeAgo, fmtDuration, avatarHtml, statusChip, unavailable, skeletonRows, emptyState, destroyChart, state, rangeQueryString, toast, setRange, syncSegmentedTheme, applyTheme, restartRefreshTimer, closeStaffDrawer, closeTicketModal, fillSelect, setMappedField, refreshMappedHint };

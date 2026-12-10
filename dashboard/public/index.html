@@ -10,6 +10,20 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/orchard-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css">
+<div class="search-overlay" id="searchOverlay" hidden aria-hidden="true">
+  <div class="search-backdrop" data-search-close></div>
+  <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search the dashboard">
+    <div class="search-input-row">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="searchInput" type="text" placeholder="Search tickets, staff, applications, pages…" autocomplete="off" spellcheck="false" aria-label="Search" role="combobox" aria-expanded="false" aria-controls="searchResults" aria-autocomplete="list">
+      <button class="icon-btn" id="searchClear" type="button" aria-label="Clear search" hidden>✕</button>
+      <kbd class="search-kbd">Esc</kbd>
+    </div>
+    <div class="search-results" id="searchResults" role="listbox" aria-label="Search results"></div>
+    <div class="search-foot"><span id="searchHint">Type to search</span><span class="search-foot-keys"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>↵</kbd> to open</span></div>
+  </div>
+</div>
+
 <script src="vendor/chart.umd.js" defer></script>
 <script src="js/app.js" defer></script>
 <script src="js/dashboard.js" defer></script>
@@ -33,6 +47,8 @@
 <script src="js/ticketHeatmap.js" defer></script>
 <script src="js/embedBuilder.js" defer></script>
 <script src="js/autoresponder.js" defer></script>
+<script src="js/afk.js" defer></script>
+<script src="js/search.js" defer></script>
 </head>
 <body>
 <div class="app">
@@ -67,6 +83,9 @@
       <h1 class="page-title sr-only" id="pageTitle">Overview</h1>
       <div class="topbar-spacer"></div>
       <div class="topbar-logo" title="Orchard"><img src="icons/orchard-192.png" alt="Orchard" width="30" height="30"></div>
+      <button class="icon-btn" id="searchOpen" aria-label="Search the dashboard (Ctrl+K)" title="Search (Ctrl+K)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
       <button class="icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle light/dark">
         <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
         <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
@@ -425,7 +444,7 @@
     <section class="page" id="page-applications" hidden>
       <div class="ts-note">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span><strong>Application settings the bot reads.</strong> Changes are saved to the same config the bot reads and take effect immediately. Post the picker panel below (or with <code>/application panel</code>), and review applications in the review channels — reviewers need <strong>Manage Channels</strong> or the ticket staff role.</span>
+        <span><strong>Application settings the bot reads.</strong> Changes are saved to the same config the bot reads and take effect immediately. Post the picker panel below (or with <code>/application panel</code>), and review applications here or in the review channels — the buttons there also need <strong>Manage Channels</strong> or the ticket staff role.</span>
       </div>
       <div class="ts-actions" style="margin-bottom:14px">
         <span class="ts-discord-pill" id="appDiscordStatus">Loading saved settings…</span>
@@ -505,7 +524,7 @@
     <section class="page" id="page-submissions" hidden>
       <div class="stat-tiles ops-tiles" id="subTiles" aria-label="Application snapshot"></div>
       <div class="card">
-        <div class="card-head"><div><h2>Applications <span class="muted" id="subCount"></span></h2><p class="card-sub">Every application members have submitted — review them with Accept / Deny in the review channels</p></div></div>
+        <div class="card-head"><div><h2>Applications <span class="muted" id="subCount"></span></h2><p class="card-sub">Every application members have submitted — accept or deny them here, or from the review channel</p></div></div>
         <div class="tickets-toolbar">
           <div class="tickets-search">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -554,6 +573,23 @@
         <div class="modal-body" id="submissionModalBody"></div>
       </div>
     </div>
+
+    <!-- Page: Staff AFK -->
+    <section class="page" id="page-staff-afk" hidden>
+      <div class="stat-tiles ops-tiles" id="afkTiles" aria-label="AFK snapshot"></div>
+      <div class="card">
+        <div class="card-head">
+          <div><h2>Currently AFK <span class="muted" id="afkCount"></span></h2><p class="card-sub">Members who used <code>/afk</code> and have not spoken since. Their nickname is restored when they return.</p></div>
+          <button class="btn btn-ghost btn-sm" id="afkRefresh" type="button">Refresh</button>
+        </div>
+        <div class="table-wrap"><table class="table" id="afkTable"><thead><tr><th>Staff member</th><th>Status</th><th>Reason</th><th>Since</th><th>Duration</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="field-hint" id="afkMe" aria-live="polite" style="margin-top:12px"></p>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h2>Recent AFK history</h2><p class="card-sub">Latest 200 entries for this server. Clearing someone's AFK status is recorded against your account.</p></div></div>
+        <div id="afkHistory"></div>
+      </div>
+    </section>
 
     <!-- Page: Settings -->
     <section class="page" id="page-autoresponder" hidden>
@@ -882,6 +918,25 @@
         <div class="card"><div class="card-head"><h2>Overview</h2></div><div class="form-body" id="spOverview"></div></div>
         <div class="card"><div class="card-head"><h2>Ticket statistics</h2></div><div class="form-body" id="spStats"></div></div>
         <div class="card"><div class="card-head"><div><h2>Performance history</h2><p class="card-sub">Ticket-creation cohorts, not dates of staff actions. Counts reflect information currently recorded on those tickets.</p></div></div><div class="form-body" id="spHistory"></div></div>
+        <div class="card"><div class="card-head"><div><h2>Activity timeline</h2><p class="card-sub">Recorded ticket, AFK, application and management actions for this staff member. Nothing is estimated.</p></div></div><div class="form-body">
+          <div class="timeline-controls">
+            <div class="segmented" id="spTimelineCategories" role="group" aria-label="Activity type">
+              <button type="button" class="seg-btn active" data-sp-cat="all" aria-pressed="true">All activity<span class="seg-count" data-cat-count="all"></span></button>
+              <button type="button" class="seg-btn" data-sp-cat="tickets" aria-pressed="false">Tickets<span class="seg-count" data-cat-count="tickets"></span></button>
+              <button type="button" class="seg-btn" data-sp-cat="afk" aria-pressed="false">AFK<span class="seg-count" data-cat-count="afk"></span></button>
+              <button type="button" class="seg-btn" data-sp-cat="applications" aria-pressed="false">Applications<span class="seg-count" data-cat-count="applications"></span></button>
+              <button type="button" class="seg-btn" data-sp-cat="management" aria-pressed="false">Management<span class="seg-count" data-cat-count="management"></span></button>
+            </div>
+            <div class="segmented" id="spTimelineRange" role="group" aria-label="Date range">
+              <button type="button" class="seg-btn" data-sp-range="today" aria-pressed="false">Today</button>
+              <button type="button" class="seg-btn" data-sp-range="7d" aria-pressed="false">7 days</button>
+              <button type="button" class="seg-btn active" data-sp-range="30d" aria-pressed="true">30 days</button>
+              <button type="button" class="seg-btn" data-sp-range="all" aria-pressed="false">All time</button>
+            </div>
+          </div>
+          <div id="spTimeline" class="timeline" aria-live="polite"></div>
+          <button class="btn btn-ghost btn-sm" id="spTimelineMore" type="button" hidden>Load more</button>
+        </div></div>
         <div class="card"><div class="card-head"><div><h2>Management notes</h2><p class="card-sub">Private to authorized management. Every edit is attributed to the signed-in Discord user. Notes are never included in exports.</p></div></div><div class="form-body">
           <form id="spNoteForm"><div class="field"><label for="spCategory">Category (optional)</label><input id="spCategory" maxlength="40"></div><div class="field"><label for="spText">Note</label><textarea id="spText" maxlength="2000" required rows="4"></textarea></div><button class="btn btn-primary" id="spNoteSave" type="submit">Add note</button> <button class="btn btn-ghost" id="spCancelEdit" type="button" hidden>Cancel edit</button></form>
           <div id="spNotes"></div><h3>Management activity log</h3><div id="spAudit"></div>

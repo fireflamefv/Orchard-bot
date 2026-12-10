@@ -6,7 +6,7 @@
  *  roles, the panel embed text, and posting the picker panel. */
 const express = require('express');
 const store = require('../../src/store');
-const { applicationPanel, getApplications, getApplicationForm } = require('../../src/applications');
+const { applicationPanel, getApplications, getApplicationForm, decideApplication } = require('../../src/applications');
 const { asyncHandler } = require('../lib/http');
 const { resolveGuildId } = require('../lib/panelResync');
 const { discordOptions } = require('../lib/discordOptions');
@@ -33,6 +33,8 @@ function applicationSummary(app, questionTotal) {
     reviewedAt: app.reviewedAt || null,
     reviewedBy: app.reviewedBy || null,
     reviewReason: app.reviewReason || null,
+    reviewedByName: app.reviewedByName || null,
+    reviewedVia: app.reviewedVia || null,
     answerCount: answers.filter(a => a && typeof a.value === 'string' && a.value.length).length,
     questionTotal: questionTotal == null ? null : questionTotal,
   };
@@ -255,6 +257,55 @@ module.exports = function applicationsRouter(ctx = {}) {
     let questionTotal = null;
     try { const cfg = await store.getGuild(guildId); questionTotal = (getApplicationForm(cfg, app.type)?.questions || []).length; } catch { /* best effort */ }
     res.json({ guildId, application: { ...applicationSummary(app, questionTotal), answers: Array.isArray(app.answers) ? app.answers : [] } });
+  }));
+
+  /**
+   * Accept or deny a pending application from the dashboard.
+   *
+   * Goes through the same decision code as the review-channel buttons, so the Discord role, the
+   * stored record and the applicant's DM are identical whichever way a manager reviews.
+   */
+  router.post('/submissions/:id/decision', asyncHandler(async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const resolved = resolveGuildId(body.guildId != null ? body.guildId : req.query.guildId, ctx.client, req.managementGuildId);
+    if (resolved.error) return res.status(400).json({ error: resolved.error });
+    const { guildId } = resolved;
+
+    const decision = String(body.decision || '').toLowerCase();
+    if (decision !== 'accept' && decision !== 'deny') {
+      return res.status(422).json({ error: 'Decision must be "accept" or "deny".' });
+    }
+
+    let application = null;
+    try { application = await store.getApplication(req.params.id); }
+    catch (err) { console.error('[applications] decision read failed:', err.message); return res.status(500).json({ error: 'Could not read the applications store.' }); }
+
+    const strict = Boolean(req.managementGuildId);
+    if (!application || (application.guildId ? application.guildId !== guildId : strict)) {
+      return res.status(404).json({ error: 'Application not found.' });
+    }
+
+    let config = null;
+    try { config = await store.getGuild(guildId); } catch { /* form name falls back to the type */ }
+    const form = getApplicationForm(config, application.type) || { name: application.type };
+    const reviewer = req.managementUser || {};
+
+    const result = await decideApplication({
+      client: ctx.client,
+      application,
+      form,
+      accepted: decision === 'accept',
+      reason: body.reason,
+      reviewer: { id: reviewer.id, name: reviewer.username },
+      via: 'dashboard',
+    });
+    if (!result.ok) {
+      const status = result.code === 'conflict' ? 409 : result.code === 'not_found' ? 404 : 422;
+      return res.status(status).json({ error: result.error });
+    }
+
+    const questionTotal = Array.isArray(form.questions) ? form.questions.length : null;
+    res.json({ ok: true, application: applicationSummary(result.application, questionTotal) });
   }));
 
   router.post('/panel/delete', asyncHandler(async (req, res) => {

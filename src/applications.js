@@ -9,6 +9,7 @@ const {
 } = require('./store');
 const { memberHasRole } = require('./blacklist');
 const discordManagement = require('./discordManagement');
+const analytics = require('../dashboard/lib/analytics');
 
 /** Applications are closed to blacklisted members. The reply text is deliberately identical everywhere. */
 const APPLICATION_BLACKLIST_MESSAGE = 'You are blacklisted from submitting an application.';
@@ -241,6 +242,130 @@ function getApplicationReviewChannelId(config, type) {
 function getApplicationAcceptanceRoleId(config, type) {
   return type === 'media' ? config?.mediaApplicationRoleId : config?.staffRoleId;
 }
+
+/** Longest reviewer note accepted with a decision; longer text is rejected rather than cut. */
+const MAX_REVIEW_REASON = 500;
+
+function cleanReviewReason(reason) {
+  if (reason == null) return '';
+  const text = String(reason).trim();
+  return text.length > MAX_REVIEW_REASON ? null : text;
+}
+
+async function resolveGuild(client, guildId) {
+  const cached = client?.guilds?.cache?.get?.(guildId);
+  if (cached) return cached;
+  const pending = client?.guilds?.fetch?.(guildId);
+  return pending ? pending.catch(() => null) : null;
+}
+
+async function resolveChannel(guild, channelId) {
+  if (!channelId) return null;
+  const cached = guild?.channels?.cache?.get?.(channelId);
+  if (cached) return cached;
+  const pending = guild?.channels?.fetch?.(channelId);
+  return pending ? pending.catch(() => null) : null;
+}
+
+/** Give the applicant the configured acceptance role. */
+async function grantAcceptanceRole(client, application) {
+  const guild = await resolveGuild(client, application.guildId);
+  const fetchMember = guild?.members?.fetch?.(application.userId);
+  const member = fetchMember ? await fetchMember.catch(() => null) : null;
+  if (!member?.roles?.add) {
+    return { ok: false, code: 'applicant', error: 'I could not find the applicant in this server, so the application was not accepted.' };
+  }
+  const config = await getGuild(application.guildId).catch(() => null);
+  const roleId = getApplicationAcceptanceRoleId(config, application.type);
+  if (!roleId) {
+    return { ok: false, code: 'role', error: 'No acceptance role is configured for this application type. Set one under Applications → Configuration.' };
+  }
+  try {
+    await member.roles.add(roleId, `${application.type === 'media' ? 'Media' : 'Support'} application accepted`);
+  } catch (error) {
+    console.error('[applications] unable to assign the acceptance role:', error.message);
+    return {
+      ok: false,
+      code: 'role_failed',
+      error: 'I could not give the configured acceptance role to the applicant. Make sure the bot has Manage Roles and that its highest role is above the configured role.',
+    };
+  }
+  return { ok: true };
+}
+
+/** Replace the stored review message with the decided version. Best effort: the decision is already saved. */
+async function updateReviewMessage(client, application, updated, form, accepted, reviewerId, reason) {
+  const guild = await resolveGuild(client, application.guildId);
+  const channel = await resolveChannel(guild, application.reviewChannelId);
+  const fetchMessage = channel?.messages?.fetch?.(application.reviewMessageId);
+  const message = fetchMessage ? await fetchMessage.catch(() => null) : null;
+  if (!message?.edit) return;
+  await message.edit(buildDecisionMessage(updated, form, accepted, reviewerId, reason, message.embeds || []))
+    .catch(error => console.warn('[applications] could not update the review message:', error.message));
+}
+
+/** Tell the applicant the outcome in DMs. Never throws: the decision is already stored. */
+async function notifyApplicant(client, application, form, accepted, reviewerId, reason) {
+  const fetchUser = client?.users?.fetch?.(application.userId);
+  const applicant = fetchUser ? await fetchUser.catch(() => null) : null;
+  if (!applicant?.send) return;
+  const description = [
+    `Your **${form.name}** application has been **${accepted ? 'accepted' : 'denied'}** by <@${reviewerId}>.`,
+    reason ? `Reason: **${reason}**` : null,
+    `Application ID: **${application.id}**`,
+  ].filter(Boolean).join('\n\n');
+  const embed = new EmbedBuilder()
+    .setColor(0xA435FF)
+    .setTitle(`Application ${accepted ? 'Accepted' : 'Denied'}`)
+    .setDescription(description)
+    .setTimestamp();
+  await applicant.send({ embeds: [embed] }).catch(error => console.warn('[applications] applicant notification failed:', error.message));
+}
+
+/**
+ * Accept or deny a pending application.
+ *
+ * The review-channel buttons and the dashboard both come through here, so they grant the same
+ * role, store the same record (`reviewedBy`, `reviewedVia`, `reviewReason`) and send the same DM.
+ * The review message is updated here for the dashboard; the Discord paths update the message the
+ * interaction is attached to instead.
+ *
+ * @returns {Promise<{ok: true, application: object} | {ok: false, code: string, error: string}>}
+ */
+async function decideApplication({ client, application, form, accepted, reason = null, reviewer = {}, via = 'discord' }) {
+  if (!application) return { ok: false, code: 'not_found', error: 'That application could not be found.' };
+  if (application.status !== 'pending') {
+    return { ok: false, code: 'conflict', error: `This application has already been ${application.status}.` };
+  }
+  if (!reviewer?.id) return { ok: false, code: 'reviewer', error: 'A reviewer is required.' };
+
+  const note = cleanReviewReason(reason);
+  if (note === null) return { ok: false, code: 'reason', error: `The reason must be ${MAX_REVIEW_REASON} characters or fewer.` };
+
+  if (accepted) {
+    const granted = await grantAcceptanceRole(client, application);
+    if (!granted.ok) return granted;
+  }
+
+  clearApplicationTimeout(application.id);
+  const updated = await updateApplication(application.id, {
+    status: accepted ? 'accepted' : 'denied',
+    reviewedBy: reviewer.id,
+    reviewedByName: reviewer.name || null,
+    reviewedVia: via,
+    reviewedAt: new Date().toISOString(),
+    reviewReason: note || null,
+  });
+  if (!updated) return { ok: false, code: 'save', error: 'The decision could not be saved.' };
+
+  await analytics.recordApplicationReviewed(application, form, accepted, reviewer, via);
+  if (via === 'dashboard') {
+    await updateReviewMessage(client, application, updated, form, accepted, reviewer.id, note || null);
+  }
+  await notifyApplicant(client, application, form, accepted, reviewer.id, note || null);
+  return { ok: true, application: updated };
+}
+
 function buildCancellationConfirmation(applicationId) { return { content: 'Are you sure you want to cancel this application? Your progress will be lost.', components: [new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId(`application:cancel_confirm:${applicationId}`).setLabel('Yes, Cancel Application').setStyle(ButtonStyle.Danger),
   new ButtonBuilder().setCustomId(`application:cancel_keep:${applicationId}`).setLabel('No, Keep Application').setStyle(ButtonStyle.Secondary),
@@ -300,19 +425,24 @@ async function startApplicationDM(interaction, application, form) {
   }
 }
 async function processApplicationDecision(interaction, application, form, accepted, reason) {
-  if (accepted) {
-    const guild = interaction.guild, applicantMember = await guild.members.fetch(application.userId).catch(() => null), config = await getGuild(application.guildId);
-    const acceptanceRoleId = getApplicationAcceptanceRoleId(config, application.type);
-    if (!applicantMember) { await interaction.reply({ content: 'I could not find the applicant in this server, so the application was not accepted.', ephemeral: true }); return true; }
-    if (!acceptanceRoleId) { await interaction.reply({ content: 'No acceptance role is configured for this application type. Please run /application setup again.', ephemeral: true }); return true; }
-    try { await applicantMember.roles.add(acceptanceRoleId, `${application.type === "media" ? "Media" : "Support"} application accepted`); }
-    catch (error) { console.error('Unable to assign the configured application role:', error); await interaction.reply({ content: 'I could not give the configured acceptance role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the configured role.', ephemeral: true }); return true; }
+  const result = await decideApplication({
+    client: interaction.client,
+    application,
+    form,
+    accepted,
+    reason,
+    reviewer: { id: interaction.user.id, name: interaction.user.username },
+    via: 'discord',
+  });
+  if (!result.ok) {
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply({ content: result.error, embeds: [], components: [] });
+    } else {
+      await interaction.reply({ content: result.error, ephemeral: true });
+    }
+    return true;
   }
-  clearApplicationTimeout(application.id);
-  const updated = await updateApplication(application.id, { status: accepted ? 'accepted' : 'denied', reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason || null });
-  await interaction.update(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason, interaction.message?.embeds || []));
-  const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle('Application ' + (accepted ? 'Accepted' : 'Denied')).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join('\n\n')).setTimestamp()] }).catch(() => {});
+  await interaction.update(buildDecisionMessage(result.application, form, accepted, interaction.user.id, reason || null, interaction.message?.embeds || []));
   return true;
 }
 async function processApplicationDecisionModal(interaction, applicationId, accepted) {
@@ -325,20 +455,19 @@ async function processApplicationDecisionModal(interaction, applicationId, accep
   const form = getApplicationForm(config, application.type) || { name: application.type };
   const reason = interaction.fields.getTextInputValue('reason').trim();
   if (!reason) { await interaction.reply({ content: 'Please enter a reason.', ephemeral: true }); return true; }
+
   await interaction.deferUpdate();
-  if (accepted) {
-    const applicantMember = await interaction.guild.members.fetch(application.userId).catch(() => null);
-    const acceptanceRoleId = getApplicationAcceptanceRoleId(config, application.type);
-    if (!applicantMember) { await interaction.editReply({ content: 'I could not find the applicant in this server, so the application was not accepted.', embeds: [], components: [] }); return true; }
-    if (!acceptanceRoleId) { await interaction.editReply({ content: 'No acceptance role is configured for this application type. Please run /application setup again.', embeds: [], components: [] }); return true; }
-    try { await applicantMember.roles.add(acceptanceRoleId, `${application.type === "media" ? "Media" : "Support"} application accepted`); }
-    catch (error) { console.error('Unable to assign the configured application role:', error); await interaction.editReply({ content: 'I could not give the configured acceptance role to the applicant. Please make sure the bot has Manage Roles and that its highest role is above the configured role.', embeds: [], components: [] }); return true; }
-  }
-  clearApplicationTimeout(application.id);
-  const updated = await updateApplication(application.id, { status: accepted ? 'accepted' : 'denied', reviewedBy: interaction.user.id, reviewedAt: new Date().toISOString(), reviewReason: reason });
-  await interaction.editReply(buildDecisionMessage(updated, form, accepted, interaction.user.id, reason, interaction.message?.embeds || []));
-  const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
-  if (applicant) await applicant.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setTitle('Application ' + (accepted ? 'Accepted' : 'Denied')).setDescription([`Your **${form.name}** has been **${accepted ? "accepted" : "denied"}** by <@${interaction.user.id}>.`, reason ? `Reason: **${reason}**` : null, `Application ID: **${application.id}**`].filter(Boolean).join('\n\n')).setTimestamp()] }).catch(() => {});
+  const result = await decideApplication({
+    client: interaction.client,
+    application,
+    form,
+    accepted,
+    reason,
+    reviewer: { id: interaction.user.id, name: interaction.user.username },
+    via: 'discord',
+  });
+  if (!result.ok) { await interaction.editReply({ content: result.error, embeds: [], components: [] }); return true; }
+  await interaction.editReply(buildDecisionMessage(result.application, form, accepted, interaction.user.id, reason, interaction.message?.embeds || []));
   return true;
 }
 async function handleApplicationInteraction(interaction) {
@@ -427,4 +556,4 @@ async function handleApplicationMessage(message) {
   if (nextIndex < form.questions.length) { try { await sendApplicationQuestion(message.author, updated, form, nextIndex); } catch (error) { console.error('Unable to send next application question:', error); await message.reply("I couldn't send the next application question. Please make sure your DMs are enabled and contact staff if the issue continues.").catch(() => {}); } return true; }
   await completeApplication(message, updated, form); return true;
 }
-module.exports = { getApplications, getApplicationForm, applicationPanel, handleApplicationInteraction, handleApplicationMessage, canReviewApplication, mayReviewApplication };
+module.exports = { getApplications, getApplicationForm, applicationPanel, handleApplicationInteraction, handleApplicationMessage, canReviewApplication, mayReviewApplication, decideApplication };

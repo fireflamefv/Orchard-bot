@@ -9,7 +9,7 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 - Ticket blacklist role: members with the configured role cannot open tickets (DM: “You are blacklisted from opening a ticket.”)
 - Application blacklist role: members with the configured role cannot start or submit applications (DM: “You are blacklisted from submitting an application.”)
 - “Top ticket reasons” statistics on the ticket configuration page (reasons are recorded for new tickets; older tickets are reported as not recorded)
-- Applications managed on the web: panel channel, review channels, accepted roles, panel text, panel posting, and a Submissions queue (pending/accepted/denied/cancelled) with answer review
+- Applications managed on the web: panel channel, review channels, accepted roles, panel text, panel posting, and a Submissions queue (pending/accepted/denied/cancelled) with answer review and Accept / Deny decisions (with an optional reason)
 - Application forms with staff Accept / Deny review buttons
 - One active ticket per member
 - Private ticket channels visible only to the opener and designated staff
@@ -17,6 +17,9 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 - Ticket forms gather information before opening a ticket
 - Close confirmation and optional transcript archive channel
 - Slash commands registered automatically at startup
+- Staff AFK: `/afk [reason]` marks a member away, prefixes their nickname with `AFK | `, clears on their next message, and lists active staff on the dashboard with a manual clear
+- Global dashboard search (`Ctrl`/`Cmd` + `K`): tickets, staff, applications and dashboard pages, filtered server-side
+- Staff activity timeline on every staff profile: ticket, AFK, application and management events with filters, date ranges and pagination
 - File-backed persistence with no database service required
 
 ## Setup
@@ -25,7 +28,8 @@ A self-hosted Discord ticket and application bot with private ticket channels, s
 2. Clone the repository, then run `npm install`.
 3. Copy `.env.example` to `.env` and set `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DASHBOARD_PUBLIC_URL` (see “Access modes” for the exact redirect URL to register).
 4. In the Discord Developer Portal, create a bot, enable the **Message Content Intent**, and invite it with the `bot` and `applications.commands` scopes.
-5. Give the bot a role above the roles it must manage, with **Manage Channels**, **View Channels**, **Send Messages**, **Read Message History**, and **Manage Roles** permissions.
+5. Give the bot a role above the roles it must manage, with **Manage Channels**, **View Channels**, **Send Messages**, **Read Message History**, **Manage Roles**, and **Manage Nicknames** permissions (nicknames are only needed for the `AFK | ` prefix; without it AFK still works and the bot explains that the nickname was not changed).
+   The **Server Members** privileged intent is optional: it makes `/afk` cleanup happen the moment a member leaves. Without it, the record is pruned the next time someone opens **Staff Management → Staff AFK**.
 6. Run `npm start`.
 7. Sign in to the dashboard with Discord, run `/setupdevrole` in the server as the owner to designate the Developer Role, then configure the ticket system on **Ticket Settings** and the application review settings on **Applications** — both save to the same config the bot reads and apply immediately.
 8. Configure the Bug Report ticket category on the dashboard under Ticket Settings.
@@ -43,6 +47,7 @@ For rapid command updates during development, set `GUILD_ID` in `.env`. Otherwis
 - `/add` and `/remove` — manage ticket participants (staff)
 - `/application panel` — post another application panel
 - `/application list` — list configured application types
+- `/afk [reason]` — mark yourself AFK (again to change the reason); you are marked back when you next send a message
 - `/setupdevrole` — designate (or replace) the server's Developer Role; owner-only until one exists
 
 ## Hosting
@@ -51,7 +56,7 @@ The bot stores its configuration and ticket state in `data/tickets.json`. Use pe
 
 ## Project layout
 
-- `src/` — the Discord bot. `index.js` wires the client and handles commands and interactions; `ticketPanels.js` owns panel configuration; `applications.js` runs application flows; `transcript.js` renders HTML transcripts and `transcriptArchive.js` stores them; `store.js` is the JSON ticket store; `blacklist.js`, `cooldowns.js` and the role-management modules hold the remaining rules.
+- `src/` — the Discord bot. `index.js` wires the client and handles commands and interactions; `ticketPanels.js` owns panel configuration; `applications.js` runs application flows; `transcript.js` renders HTML transcripts and `transcriptArchive.js` stores them; `store.js` is the JSON ticket store; `blacklist.js`, `cooldowns.js`, `afk.js` and the role-management modules hold the remaining rules.
 - `dashboard/server.js` — the Express app, started inside the bot process.
 - `dashboard/routes/` — one router per feature area, mounted under `/api`.
 - `dashboard/lib/` — shared server code: Discord OAuth, guild scoping, JSON stores, analytics, report scheduling.
@@ -134,7 +139,7 @@ The primary JSON stores use atomic temp-file replacement with `.bak` backups. Re
 npm test
 ```
 
-Twenty-three suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
+Twenty-eight suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
 
 | Suite | Covers |
 | --- | --- |
@@ -148,11 +153,16 @@ Twenty-three suites run in sequence. All of them use a **mocked Discord client/A
 | `test/management-roles.test.js`, `-api`, `-concurrency` | Developer-only writes, revision conflicts (`409`), preserved multi-select, stale-tab overwrite refusal |
 | `test/setup-dev-role-hardening.test.js` | Owner bootstrap, forged `/setupdevrole` interactions, cross-guild reuse, stale revisions, deleted roles |
 | `test/interaction-authorization.test.js` | Application review buttons: staff flow preserved, Management Role authorization, revocation between render and click, cross-guild button reuse |
+| `test/application-decisions.test.js` | Accept / Deny from the dashboard: role grant, stored reviewer and reason, edited review message, applicant DM, 409 on a second decision, cross-guild and missing-role refusals |
+| `test/submission-decision-ui.test.js` | Submissions drawer in a DOM (jsdom): the decision panel, the request it sends, the refreshed state and the read-only state after a decision |
 | `test/scoped-settings.test.js`, `test/staged-*.test.js` | Scoped settings stores and staged dashboard routes |
 | `test/cooldown-bot.test.js` | Ticket selection, modals, bypass, clear, one-open-ticket rule, cooldowns, autoresponder (mocked Discord) |
 | `test/sidebar.test.js` | Sidebar drawer in a DOM (jsdom): X button, hamburger, outside click, inside click, Escape, backdrop, scroll lock, desktop/mobile switching |
 | `test/autoresponder-ui.test.js` | Autoresponder editor in a DOM (jsdom): modal flow, counters, scopes, embed/component/reaction builders, saving, stale-revision conflict |
 | `test/recovery.test.js` | Host-console recovery: Discord verification, managed/unknown role refusal, audit attribution, no bypass |
+| `test/afk.test.js` | AFK state machine (mocked Discord): prefix once, reason updates, no double prefix, grace period, own-message return, mention notices, leave cleanup, manual clear, restart persistence |
+| `test/staff-features-api.test.js` | Real routers over a mocked Discord client: AFK list/own status/manual clear/pruning/scoping, global search groups and filters, staff timeline categories, ranges and pagination |
+| `test/staff-features-ui.test.js` | Search overlay and Staff AFK page in a DOM (jsdom): shortcut, debounce, grouped results, arrow keys/Enter, Escape/backdrop, clear, manual clear |
 
 **Not covered by the suite:** anything that needs a real Discord connection — the actual OAuth round-trip with Discord, live role/membership changes, `/setupdevrole` in a real server, real ticket creation and real button interactions. Run the live checklist in [REDEPLOYMENT.md](REDEPLOYMENT.md) after deploying.
 
@@ -242,6 +252,30 @@ The profile is scoped to one server and presents overview, ticket statistics, pe
 Managers can create, edit and delete notes, select an optional category, and inspect earlier versions of an edited note. Each action and the authenticated Discord identity, target and time are committed atomically with the note data to a private management activity log shown on the profile. The log never includes note text. Standard staff reports and CSV/JSON exports do not include the notes or their private activity log. Limits are 2,000 characters per note, 40 per category, 200 current notes per person, and 100 prior versions per note.
 
 Notes and their private audit trail are stored by server in `data/management-notes.json` with a separate `.bak` and restrictive file permissions where supported. Protect the data directory and backups from untrusted host users. Deleting a note removes it and its versions from the live store but an older filesystem backup may still contain them; handle backup retention and any secure deletion separately. Corrupt or missing note storage with an existing backup fails closed; an operator must inspect backups and restore deliberately, since an old backup could resurrect deleted content. No new dependency or Discord intent is required.
+
+### Staff AFK
+
+Staff mark themselves away with `/afk` and an optional reason (up to 200 characters). There are only two states: AFK or not AFK. While away, the bot prefixes their server nickname with `AFK | ` (once — running `/afk` again only updates the reason), keeping the result inside Discord's 32-character nickname limit, and reminds them of the prefix if they have no custom nickname. If the bot is missing **Manage Nicknames** or sits below the member's highest role, AFK is still recorded and the confirmation says the nickname could not be changed.
+
+AFK ends when the member sends their next message in the server (bots and webhooks are ignored, and there is a five-second grace period so `/afk` itself cannot immediately undo the state). The original nickname is restored only if nobody else changed it in the meantime, and the return is recorded. Mentioning an AFK member adds one line per mention — `@name is currently AFK. Reason: …` — with no pings, no loop for the AFK member's own messages and a per-member, per-channel one-minute cooldown.
+
+**Staff Management → Staff AFK** lists the active staff member, their status, reason, the time since they went AFK and how long ago that was, and offers **Clear** (restores the nickname and records a manual clear attributed to your account). It also shows the recent history for the server and your own status, so a manager who is AFK sees it immediately. Everything is scoped to the server you signed in to, and only a Developer Role or Management Role can open the page or call the API.
+
+Records are stored per server in `data/afk.json` (or `ORCHARD_DATA_DIR`) with the reason, the AFK timestamp, the original nickname and the applied nickname, so a restart — or a reason update — never loses the original name or creates a duplicate record. `GET /api/afk` and `POST /api/afk/:userId/clear` are the only endpoints; both require a dashboard session. Live departures are cleaned up when the optional **Server Members** intent is enabled; otherwise the next dashboard view prunes members who are no longer in the server.
+
+### Global dashboard search
+
+Press `Ctrl` + `K` (`Cmd` + `K` on macOS) or use the search icon in the header. Results are grouped into **Tickets** (number, channel, opener, type, panel, status, staff), **Staff** (username, Discord ID, AFK state), **Applications** (applicant, type, status, ID) and **Dashboard pages** (pages and tools such as Staff AFK or Autoresponder). Each row shows a title, a description, a status chip and its category.
+
+Typing is debounced (180 ms), the previous request is aborted, and results render as soon as they arrive; empty queries, no results, failures and the loading state each have their own message. `↑`/`↓` move, `Enter` opens, `Esc`, the backdrop and the clear button close or reset the overlay. Choosing a ticket opens the ticket drawer on the Tickets → Ticket Management page, a staff member opens their profile, an application opens its submission and a page navigates to it.
+
+Search runs entirely on the server through `GET /api/search?q=` (query capped at 80 characters, six results per group). The index is built from the signed-in server's tickets, applications, staff participants and AFK records after the normal management-session check, so nothing outside that server is ever sent to the browser, and the response never includes note text or other private data.
+
+### Staff activity timeline
+
+Every staff profile carries a vertical timeline under **Staff Management → Staff Profiles**. It records only actions that actually happened in the server: ticket claim, unclaim, assignment, opening, participation, closure, reopening, internal notes, priority and tag changes; going AFK, updating the reason, returning, manual clears and nickname failures; application reviews, accepts and denies; and management profile and note actions. Each entry shows an icon for its type, a description, the time in the dashboard timezone, and a link to the related ticket or application (tickets open the ticket drawer, applications open the submission).
+
+Filters cover **All / Tickets / AFK / Applications / Management** and **Today / 7 days / 30 days / All time**, and 25 entries load at a time with **Load more**. Counts come from the same stores the rest of the dashboard uses — `data/ticket-activity.json` plus the AFK history in `data/afk.json` — so the timeline cannot invent events and is scoped to the signed-in server. The endpoint is `GET /api/staff-profiles/:staffId/timeline` and requires the same management session as the profile itself. Events recorded before this feature existed simply are not there.
 
 ### Autoresponder
 

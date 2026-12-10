@@ -8,6 +8,7 @@ const settings = require('../lib/settings');
 const { requireManagement } = require('../lib/managementAuth');
 const { resolveGuildId } = require('../lib/panelResync');
 const { asyncHandler } = require('../lib/http');
+const staffTimeline = require('../lib/staffTimeline');
 
 module.exports = function staffProfilesRouter(ctx = {}) {
   const router = express.Router();
@@ -56,6 +57,22 @@ module.exports = function staffProfilesRouter(ctx = {}) {
     await profiles.addLiveIdentity(p, ctx.client, id, await store.getGuild(id));
     res.json({ guildId: id, timezone: settings.getSettingsSync(req.managementGuildId).timezone, profile: p });
   }));
+  router.get('/:staffId/timeline', asyncHandler(async (req, res) => {
+    const id = guild(req, res); if (!id) return;
+    const staffId = String(req.params.staffId || '');
+    if (!/^\d{5,25}$/.test(staffId)) { const e = new Error('Invalid staff ID.'); e.statusCode = 400; throw e; }
+    const data = staffTimeline.timeline({
+      guildId: id,
+      staffId,
+      category: req.query.category,
+      range: req.query.range,
+      page: Number.parseInt(req.query.page, 10),
+      pageSize: Number.parseInt(req.query.pageSize, 10),
+      timezone: settings.getSettingsSync(req.managementGuildId).timezone,
+    });
+    res.json({ guildId: id, staffId, ...data });
+  }));
+
   router.get('/:staffId/notes', asyncHandler(async (req, res) => {
     const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     res.json({ notes: notes.list(id, req.params.staffId), audit: notes.auditList(id, req.params.staffId) });
@@ -69,17 +86,29 @@ module.exports = function staffProfilesRouter(ctx = {}) {
     validateBody(req);
     const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     const note = await notes.mutate(id, req.params.staffId, 'create', null, req.body, req.managementUser);
+    await activity.logActivity('staff_profile_note_added', {
+      guildId: id, actorId: req.managementUser?.id || null, actorName: req.managementUser?.username || null,
+      targetId: req.params.staffId, targetName: null, details: 'Management note added', dedupe: false,
+    }).catch(() => { /* the note change already succeeded */ });
     res.status(201).json({ note });
   }));
   router.put('/:staffId/notes/:noteId', asyncHandler(async (req, res) => {
     validateBody(req);
     const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     const note = await notes.mutate(id, req.params.staffId, 'edit', req.params.noteId, req.body, req.managementUser);
+    await activity.logActivity('staff_profile_note_updated', {
+      guildId: id, actorId: req.managementUser?.id || null, actorName: req.managementUser?.username || null,
+      targetId: req.params.staffId, targetName: null, details: 'Management note edited', dedupe: false,
+    }).catch(() => { /* the note change already succeeded */ });
     res.json({ note });
   }));
   router.delete('/:staffId/notes/:noteId', asyncHandler(async (req, res) => {
     const id = guild(req, res); if (!id) return; await requireProfile(id, req.params.staffId, Boolean(req.managementGuildId));
     await notes.mutate(id, req.params.staffId, 'delete', req.params.noteId, null, req.managementUser);
+    await activity.logActivity('staff_profile_note_removed', {
+      guildId: id, actorId: req.managementUser?.id || null, actorName: req.managementUser?.username || null,
+      targetId: req.params.staffId, targetName: null, details: 'Management note deleted', dedupe: false,
+    }).catch(() => { /* the note change already succeeded */ });
     res.json({ ok: true });
   }));
   return router;

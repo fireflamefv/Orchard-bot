@@ -118,6 +118,8 @@ async function startDashboard({ client, port, oauthFetch } = {}) {
   app.use('/api/tickets', require('./routes/tickets')(ctx));
   app.use('/api/staff', require('./routes/staff')(ctx));
   app.use('/api/staff-profiles', require('./routes/staffProfiles')(ctx));
+  app.use('/api/afk', require('./routes/afk')(ctx));
+  app.use('/api/search', require('./routes/search')(ctx));
   app.use('/api/performance', require('./routes/performance')(ctx));
   app.use('/api/heatmap', require('./routes/heatmap')(ctx));
   app.use('/api/embeds', require('./routes/embeds')(ctx));

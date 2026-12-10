@@ -238,5 +238,6 @@ function bindHistoryControls() {
 }
 
 window.renderHistory = renderHistory;
+window.openTicketById = openTicketModal;
 document.addEventListener('DOMContentLoaded', bindHistoryControls);
 })();
