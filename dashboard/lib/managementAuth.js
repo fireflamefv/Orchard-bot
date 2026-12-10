@@ -27,6 +27,4 @@ function requireManagement() {
 }
 
 /** Sessions live in the OAuth verifier; kept so shutdown code has a stable no-op hook. */
-function clearSessions() { /* no process-wide session store here */ }
-
-module.exports = { requireManagement, clearSessions };
+module.exports = { requireManagement };

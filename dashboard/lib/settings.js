@@ -77,4 +77,4 @@ async function saveSettings(input, guildId) {
   return value;
 }
 
-module.exports = { getSettingsSync, saveSettings, validateSettings };
+module.exports = { getSettingsSync, saveSettings };

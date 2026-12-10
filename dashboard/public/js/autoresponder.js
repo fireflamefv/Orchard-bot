@@ -66,8 +66,6 @@ const EMOJI = [
   ['📌', 'pin'], ['📎', 'paperclip'], ['🔗', 'link'], ['🔒', 'lock'], ['🔑', 'key'], ['🛠️', 'tools'],
   ['📢', 'loudspeaker'], ['📝', 'memo'], ['📅', 'calendar'], ['⏰', 'alarm'], ['🌙', 'moon'], ['☀️', 'sun'],
 ];
-
-/* ─────────── Networking ─────────── */
 async function request(url, opts) {
   const r = await fetch(url, opts);
   let body = {};
@@ -81,8 +79,6 @@ function error(e) {
     ? `${e.message} Sign in with Discord using an account that holds the Developer Role or a Management Role.`
     : e.message;
 }
-
-/* ─────────── Page state ─────────── */
 function clear() {
   s.generation += 1; s.guild = ''; s.config = null; s.revision = 0; s.templates = [];
   s.channels = []; s.roles = []; s.dirty = false;
@@ -179,8 +175,6 @@ function render() {
   renderList();
   renderChannelChecks();
 }
-
-/* ─────────── Loading ─────────── */
 async function load(force = false) {
   if (s.loading || (!force && s.config)) return;
   s.loading = true;
@@ -210,8 +204,6 @@ async function load(force = false) {
     s.loading = false;
   }
 }
-
-/* ─────────── Modal plumbing ─────────── */
 function showModalError(message) {
   const box = $('arModalError');
   box.textContent = message;
@@ -277,8 +269,6 @@ function setType(type) {
   if (type === 'embed') renderEmbedPreview();
   if (type === 'components') { renderComponents(); renderCompPreview(); }
 }
-
-/* ─────────── Live counters ─────────── */
 function updateCounters() {
   const trigger = $('arTrigger').value.length;
   $('arTriggerLen').textContent = `${trigger} Character${trigger === 1 ? '' : 's'}`;
@@ -286,8 +276,6 @@ function updateCounters() {
   $('arTextLen').textContent = `${text} Character${text === 1 ? '' : 's'}`;
   $('arReactionLen').textContent = `${s.reactions.length}/3`;
 }
-
-/* ─────────── Multi-select ─────────── */
 const multi = {};
 
 function multiItems(kind) {
@@ -337,8 +325,6 @@ function setMulti(id, values, kind) {
   if (!multi[id] || multi[id].kind !== kind) buildMulti(id, values);
   else { multi[id].selected = [...(values || [])]; paintMulti(id); }
 }
-
-/* ─────────── Embed editor ─────────── */
 function fillEmbedInputs(embed) {
   const e = embed || {};
   $('arEmbedTitle').value = e.title || '';
@@ -424,8 +410,6 @@ function renderEmbedPreview() {
     ? `<div class="ar-dc-embed" style="border-left-color:${color}">${parts.join('')}</div>`
     : '<p class="ar-dc-empty">Add a title, description or other content to preview the embed.</p>');
 }
-
-/* ─────────── Components V2 builder ─────────── */
 function blankNode(kind) {
   if (kind === 'text') return { kind, content: '' };
   if (kind === 'separator') return { kind, divider: true };
@@ -551,8 +535,6 @@ function renderCompPreview() {
     : '<p class="ar-dc-empty">Add a component to preview the message.</p>';
   $('arCompPreview').innerHTML = dcHead() + body;
 }
-
-/* ─────────── Reactions ─────────── */
 function renderReactions() {
   $('arReactionChips').innerHTML = s.reactions.map((emoji, i) =>
     `<span class="ar-chip">${esc(emoji)}<button type="button" data-reaction-remove="${i}" aria-label="Remove ${esc(emoji)}">✕</button></span>`).join('')
@@ -577,8 +559,6 @@ function addReaction(emoji) {
   showModalError('');
   renderReactions();
 }
-
-/* ─────────── Collect + save ─────────── */
 function collect() {
   const errors = [];
   const trigger = $('arTrigger').value.trim();
@@ -704,8 +684,6 @@ async function saveSettings() {
     if (gen === s.generation) btn.disabled = !s.dirty;
   }
 }
-
-/* ─────────── Event wiring ─────────── */
 function insertAtFocus(text) {
   const el = s.lastFocus;
   if (!el) return;

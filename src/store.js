@@ -1,50 +1,51 @@
-const fs = require("node:fs/promises");
-const path = require("node:path");
+'use strict';
+const fs = require('node:fs/promises');
+const path = require('node:path');
 
-const dataDir = process.env.ORCHARD_DATA_DIR ? path.resolve(process.env.ORCHARD_DATA_DIR) : path.join(process.cwd(), "data");
-const dataFile = path.join(dataDir, "tickets.json");
+const dataDir = process.env.ORCHARD_DATA_DIR ? path.resolve(process.env.ORCHARD_DATA_DIR) : path.join(process.cwd(), 'data');
+const dataFile = path.join(dataDir, 'tickets.json');
 let writeQueue = Promise.resolve();
 
 const APPLICATION_QUESTION_TYPES = {
   staff: [
-    "choice", "choice", "choice",
-    "text", "text", "text", "text", "text", "text",
-    "choice", "choice", "choice", "choice",
+    'choice', 'choice', 'choice',
+    'text', 'text', 'text', 'text', 'text', 'text',
+    'choice', 'choice', 'choice', 'choice',
   ],
-  media: ["text", "text", "text", "text", "text", "text"],
+  media: ['text', 'text', 'text', 'text', 'text', 'text'],
 };
 
 const STAFF_CHOICE_OPTIONS = {
   0: [
-    { label: "10-12", value: "10-12" },
-    { label: "13-14", value: "13-14" },
-    { label: "15-16", value: "15-16" },
-    { label: "17-18", value: "17-18" },
-    { label: "19+", value: "19+" },
+    { label: '10-12', value: '10-12' },
+    { label: '13-14', value: '13-14' },
+    { label: '15-16', value: '15-16' },
+    { label: '17-18', value: '17-18' },
+    { label: '19+', value: '19+' },
   ],
-  1: ["Yes", "No"],
-  2: ["Yes", "No"],
-  9: ["Yes", "No"],
-  10: ["Yes", "No"],
-  11: ["Yes", "No"],
-  12: ["Yes", "No"],
+  1: ['Yes', 'No'],
+  2: ['Yes', 'No'],
+  9: ['Yes', 'No'],
+  10: ['Yes', 'No'],
+  11: ['Yes', 'No'],
+  12: ['Yes', 'No'],
 };
 
 function canonicalApplicationType(type) {
-  const value = String(type || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
-  if (value === "staff" || value.includes("support_staff") || value.includes("supportstaff") || value.includes("staff_application") || value === "support") return "staff";
-  if (value === "media" || value.includes("media_rank") || value.includes("media_application")) return "media";
+  const value = String(type || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  if (value === 'staff' || value.includes('support_staff') || value.includes('supportstaff') || value.includes('staff_application') || value === 'support') return 'staff';
+  if (value === 'media' || value.includes('media_rank') || value.includes('media_application')) return 'media';
   return type;
 }
 
 function normalizeApplicationRecord(application) {
-  if (!application || typeof application !== "object") return application;
+  if (!application || typeof application !== 'object') return application;
   const canonicalType = canonicalApplicationType(application.type);
   return canonicalType === application.type ? application : { ...application, type: canonicalType };
 }
 
 function normalizeApplicationConfig(config) {
-  if (!config?.applications || typeof config.applications !== "object") return config;
+  if (!config?.applications || typeof config.applications !== 'object') return config;
 
   const applications = { ...config.applications };
   for (const [applicationType, questionTypes] of Object.entries(APPLICATION_QUESTION_TYPES)) {
@@ -62,8 +63,8 @@ function normalizeApplicationConfig(config) {
           type: expectedType,
         };
 
-        if (expectedType === "choice") {
-          normalizedQuestion.options = STAFF_CHOICE_OPTIONS[index] || ["Yes", "No"];
+        if (expectedType === 'choice') {
+          normalizedQuestion.options = STAFF_CHOICE_OPTIONS[index] || ['Yes', 'No'];
         } else {
           delete normalizedQuestion.options;
         }
@@ -78,17 +79,17 @@ function normalizeApplicationConfig(config) {
 
 async function readData() {
   try {
-    const data = JSON.parse(await fs.readFile(dataFile, "utf8"));
+    const data = JSON.parse(await fs.readFile(dataFile, 'utf8'));
     return data;
   } catch (error) {
-    if (error.code === "ENOENT") return { guilds: {}, tickets: {}, applications: {} };
+    if (error.code === 'ENOENT') return { guilds: {}, tickets: {}, applications: {} };
     // Fall back to the .bak backup if the main file is corrupt (never lose history).
     try {
-      const backup = JSON.parse(await fs.readFile(dataFile + ".bak", "utf8"));
+      const backup = JSON.parse(await fs.readFile(dataFile + '.bak', 'utf8'));
       console.error(`[store] data/tickets.json was corrupt (${error.message}); restored from .bak`);
       return backup;
     } catch {
-      const quarantine = dataFile + ".corrupt-" + Date.now();
+      const quarantine = dataFile + '.corrupt-' + Date.now();
       try { await fs.rename(dataFile, quarantine); } catch { /* best effort */ }
       console.error(`[store] data/tickets.json unreadable; quarantined to ${path.basename(quarantine)}. Starting fresh.`);
       return { guilds: {}, tickets: {}, applications: {} };
@@ -98,7 +99,7 @@ async function readData() {
 
 async function writeFileAtomic(file, contents) {
   const tmp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  try { await fs.copyFile(file, file + ".bak"); } catch { /* file may not exist yet */ }
+  try { await fs.copyFile(file, file + '.bak'); } catch { /* file may not exist yet */ }
   try {
     await fs.writeFile(tmp, contents);
     await fs.rename(tmp, file);
@@ -162,7 +163,7 @@ async function setGuild(guildId, config) {
 async function getOpenTicket(guildId, ownerId) {
   const data = await readData();
   return Object.values(data.tickets).find(
-    ticket => ticket.guildId === guildId && ticket.ownerId === ownerId && ticket.status === "open"
+    ticket => ticket.guildId === guildId && ticket.ownerId === ownerId && ticket.status === 'open'
   ) || null;
 }
 
@@ -192,7 +193,7 @@ async function getTicket(channelId) {
 async function getOpenApplication(guildId, userId) {
   const data = await readData();
   const application = Object.values(data.applications || {}).find(
-    application => application.guildId === guildId && application.userId === userId && application.status === "pending"
+    application => application.guildId === guildId && application.userId === userId && application.status === 'pending'
   ) || null;
   return normalizeApplicationRecord(application);
 }
@@ -202,7 +203,7 @@ async function getOpenApplicationsByUser(userId, dmChannelId = null) {
   return Object.values(data.applications || {})
     .filter(application =>
       application.userId === userId
-        && application.status === "pending"
+        && application.status === 'pending'
         && (!dmChannelId || application.dmChannelId === dmChannelId)
     )
     .map(normalizeApplicationRecord)
@@ -211,7 +212,7 @@ async function getOpenApplicationsByUser(userId, dmChannelId = null) {
 
 async function getPendingApplications() {
   const data = await readData();
-  return Object.values(data.applications || {}).filter(application => application.status === "pending").map(normalizeApplicationRecord);
+  return Object.values(data.applications || {}).filter(application => application.status === 'pending').map(normalizeApplicationRecord);
 }
 
 async function saveApplication(application) {
@@ -247,7 +248,7 @@ async function closeTicket(channelId, closedBy = null, closedByName = null) {
   await updateData(data => {
     if (!data.tickets?.[channelId]) return data;
     result = data.tickets[channelId];
-    result.status = "closed";
+    result.status = 'closed';
     result.closedAt = new Date().toISOString();
     if (closedBy) { result.closedBy = closedBy; if (closedByName) result.closedByName = closedByName; }
     return data;

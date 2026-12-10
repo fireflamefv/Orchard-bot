@@ -1,13 +1,14 @@
-/* IIFE — module scope (top-level names never collide across classic scripts). */
 (function () {
 'use strict';
-/* Orchard — Submissions: every application members have submitted. Read-only oversight —
- * reviews (Accept / Deny) happen in the review channels; this is the web view of the queue. */
+/* Orchard — Submissions: every application members have submitted, with the same
+ * Accept / Deny (and optional reason) the review-channel buttons offer. */
 const O8 = () => window.Orchard;
 
 const state = {
   loaded: false,
   loading: false,
+  deciding: false,
+  openId: null,
   page: 1,
   status: 'all',
   type: 'all',
@@ -35,7 +36,7 @@ function renderTiles(counts) {
   const el = $('subTiles');
   if (!el) return;
   el.innerHTML = [
-    accentTile('Pending review', counts.pending, 'amber', 'Awaiting Accept / Deny in the review channels'),
+    accentTile('Pending review', counts.pending, 'amber', 'Awaiting an Accept or Deny decision'),
     accentTile('Accepted', counts.accepted, 'green', 'Offered the role'),
     accentTile('Denied', counts.denied, 'red', 'Not accepted'),
     accentTile('Cancelled', counts.cancelled, 'accent-strong', 'Started & abandoned or timed out'),
@@ -109,6 +110,7 @@ async function openSubmission(id) {
   const body = $('submissionModalBody');
   const title = $('submissionModalTitle');
   if (!modal || !body) return;
+  state.openId = id;
   modal.hidden = false;
   modal.setAttribute('aria-hidden', 'false');
   title.textContent = id;
@@ -118,8 +120,9 @@ async function openSubmission(id) {
   catch (err) { body.innerHTML = `<div class="empty-state"><h3>Could not load</h3><div>${esc(err.message)}</div></div>`; O8().toast(err.message, 'error'); return; }
   const a = data.application;
   title.textContent = `${typeLabel(a.type)} · ${a.username}`;
+  const viaLabel = a.reviewedVia === 'dashboard' ? 'dashboard' : a.reviewedVia === 'discord' ? 'Discord' : '';
   const reviewed = a.reviewedAt
-    ? `<div class="info-item"><div class="info-label">Reviewed</div><div class="info-value">${esc(O8().fmtDateTime(a.reviewedAt))}${a.reviewedBy ? ` · <span class="mono">${esc(a.reviewedBy)}</span>` : ''}${a.reviewReason ? `<br><span class="muted">Reason: ${esc(a.reviewReason)}</span>` : ''}</div></div>`
+    ? `<div class="info-item"><div class="info-label">Reviewed</div><div class="info-value">${esc(O8().fmtDateTime(a.reviewedAt))}${a.reviewedBy ? ` · <span class="mono" title="${esc(a.reviewedBy)}">${esc(a.reviewedByName || a.reviewedBy)}</span>` : ''}${viaLabel ? ` · via ${esc(viaLabel)}` : ''}${a.reviewReason ? `<br><span class="muted">Reason: ${esc(a.reviewReason)}</span>` : ''}</div></div>`
     : '';
   const timeline = [
     a.createdAt && `Created ${esc(O8().fmtDateTime(a.createdAt))}`,
@@ -145,11 +148,51 @@ async function openSubmission(id) {
     <p class="field-hint" style="margin:12px 0">${timeline}</p>
     <h3 class="drawer-section-title">Answers</h3>
     <div class="submission-answers">${qa}</div>
-    <p class="field-hint" style="margin-top:14px">Reviewing (Accept / Deny) happens in the review channel with the buttons on the application embed. This page is view-only.</p>`;
+    ${a.status === 'pending' ? decisionPanel() : ''}`;
+}
+
+function decisionPanel() {
+  return `
+    <h3 class="drawer-section-title">Decision</h3>
+    <div class="decision-panel">
+      <div class="field">
+        <label for="subDecisionReason">Reason <span class="muted">(optional)</span></label>
+        <textarea id="subDecisionReason" rows="2" maxlength="500" placeholder="Included in the Discord message and the applicant's DM"></textarea>
+      </div>
+      <div class="decision-actions">
+        <button class="btn btn-success" type="button" data-decision="accept">Accept application</button>
+        <button class="btn btn-danger" type="button" data-decision="deny">Deny application</button>
+      </div>
+      <p class="field-hint">Accepting gives the applicant the configured acceptance role. A decision cannot be undone from here.</p>
+    </div>`;
+}
+
+async function decide(id, decision) {
+  if (state.deciding) return;
+  const reasonEl = $('subDecisionReason');
+  const reason = reasonEl ? reasonEl.value.trim() : '';
+  const verb = decision === 'accept' ? 'Accept' : 'Deny';
+  if (!window.confirm(`${verb} this application?${reason ? ' Your reason is included with the decision.' : ''} This cannot be undone.`)) return;
+
+  const buttons = [...document.querySelectorAll('#submissionModal [data-decision]')];
+  state.deciding = true;
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    await O8().apiPost(`/api/applications/submissions/${encodeURIComponent(id)}/decision`, { decision, reason });
+    O8().toast(decision === 'accept' ? 'Application accepted.' : 'Application denied.', 'success');
+    state.deciding = false;
+    await openSubmission(id);
+    loadSubmissions();
+  } catch (err) {
+    O8().toast(err.message, 'error');
+    state.deciding = false;
+    buttons.forEach(b => { b.disabled = false; });
+  }
 }
 
 function closeModal() {
   const modal = $('submissionModal');
+  state.openId = null;
   if (modal) { modal.hidden = true; modal.setAttribute('aria-hidden', 'true'); }
 }
 
@@ -176,6 +219,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const type = $('subType');
   if (type) type.addEventListener('change', () => { state.type = type.value; state.page = 1; loadSubmissions(); });
+  document.addEventListener('click', ev => {
+    const btn = ev.target.closest ? ev.target.closest('#submissionModal [data-decision]') : null;
+    if (btn && state.openId) decide(state.openId, btn.dataset.decision);
+  });
   document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-close-modal]') && ev.target.closest('#submissionModal')) closeModal(); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeModal(); });
 });
@@ -187,4 +234,5 @@ async function renderSubmissions() {
 }
 
 window.renderSubmissions = renderSubmissions;
+window.openSubmissionById = openSubmission;
 })();

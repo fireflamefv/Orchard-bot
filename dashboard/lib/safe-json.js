@@ -80,4 +80,4 @@ function getStore(filePath, defaultValue, options) {
   return stores.get(key);
 }
 
-module.exports = { getStore, JsonStore };
+module.exports = { getStore };

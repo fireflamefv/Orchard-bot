@@ -53,7 +53,7 @@ async function addLiveIdentity(profile, client, guildId, config) {
     }
     if (!member || member.partial) return profile;
     if (member.user?.username) profile.username = member.user.username;
-    try { const avatar = member.user?.displayAvatarURL?.({ extension: 'png', size: 128 }); if (avatar) profile.avatar = avatar; } catch {}
+    try { const avatar = member.user?.displayAvatarURL?.({ extension: 'png', size: 128 }); if (avatar) profile.avatar = avatar; } catch { /* the avatar is cosmetic; keep whatever is stored */ }
     const configured = new Set([config?.staffRoleId, ...(Array.isArray(config?.highStaffRoleIds) ? config.highStaffRoleIds : []), config?.highStaffRoleId].filter(Boolean));
     if (member.roles?.cache && typeof member.roles.cache.values === 'function') {
       profile.currentStaffRoles = [...member.roles.cache.values()].filter(r => configured.has(r.id) || (r.permissions && typeof r.permissions.has === 'function' && r.permissions.has(PermissionFlagsBits.ManageChannels))).map(r => ({ id: r.id, name: r.name || r.id }));

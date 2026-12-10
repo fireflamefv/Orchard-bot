@@ -33,6 +33,7 @@ const NAV = [
   ] },
   { group: 'Staff Management', items: [
     { id: 'staff-profiles', label: 'Staff Profiles', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.6"/></svg>' },
+    { id: 'staff-afk', label: 'Staff AFK', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M20.5 12.5A8.5 8.5 0 1 1 11.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M15 10.5 18.5 13 22 10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4l2.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
   ] },
   { group: 'Applications', items: [
     { id: 'applications', label: 'Configuration', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 9.5h5M9.5 13h5M9.5 16.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' },
@@ -64,7 +65,7 @@ const RANGE_PAGES = new Set(['analytics', 'history', 'categories', 'logs', 'expo
 function $(sel, root) { return (root || document).querySelector(sel); }
 function $$(sel, root) { return [...(root || document).querySelectorAll(sel)]; }
 
-/* ───────── Mapped settings fields (Discord-backed channel/role/category pickers) ───────── */
+// Mapped settings fields (Discord-backed channel/role/category pickers)
 function fillSelect(select, items, currentId, emptyLabel) {
   const opts = [`<option value="">${escapeHtml(emptyLabel || '— Not set —')}</option>`];
   let found = false;
@@ -137,6 +138,15 @@ async function apiPut(path, payload) {
   try { body = await res.json(); } catch { /* empty */ }
   if (res.status === 401) signedOut();
   if (!res.ok) { const err = new Error((body && body.error) || `Save failed (${res.status})`); err.status = res.status; throw err; }
+  return body;
+}
+
+async function apiPost(path, payload) {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload || {}) });
+  let body = null;
+  try { body = await res.json(); } catch { /* empty */ }
+  if (res.status === 401) signedOut();
+  if (!res.ok) { const err = new Error((body && body.error) || `Request failed (${res.status})`); err.status = res.status; throw err; }
   return body;
 }
 
@@ -219,16 +229,12 @@ function rangeQueryString(extra) {
   }
   return p.toString();
 }
-
-/* ───────── Navigation ───────── */
 function renderNav() {
   $('#nav').innerHTML = NAV.map(section => `<div class="nav-section">${section.group ? `<div class="nav-group">${escapeHtml(section.group)}</div>` : ''}${
     section.items.map(item => `<button class="nav-item" data-nav="${item.id}"><span class="nav-icon">${item.icon}</span><span class="nav-label">${escapeHtml(item.label)}</span></button>`).join('')
   }</div>`).join('');
 }
 function setActiveNav(id) { $$('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === id)); }
-
-/* ───────── Sidebar drawer ───────── */
 const narrowSidebar = window.matchMedia('(max-width: 1024px)');
 
 function sidebarOpen() { return !document.body.classList.contains('sidebar-closed'); }
@@ -306,8 +312,6 @@ function showPage(id) {
   if (narrowSidebar.matches) setSidebar(false);
   refreshCurrentPage();
 }
-
-/* ───────── Range bar ───────── */
 function renderRangeButtons() {
   $('#rangeButtons').innerHTML = RANGE_OPTIONS.map(o => `<button class="range-btn" data-range="${o.id}">${escapeHtml(o.label)}</button>`).join('');
 }
@@ -327,8 +331,6 @@ function setRange(preset, from, to) {
   syncRangeUI();
   refreshCurrentPage();
 }
-
-/* ───────── Refresh loop ───────── */
 function refreshCurrentPage() {
   const renderers = {
     dashboard: window.renderDashboard, analytics: window.renderAnalytics,
@@ -336,7 +338,7 @@ function refreshCurrentPage() {
     exports: window.renderExports, settings: window.renderSettings,
     panel: window.renderPanel, 'ticket-settings': window.renderTicketSettings, applications: window.renderApplications,
     'app-panels': window.renderAppPanels, submissions: window.renderSubmissions,
-    'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles,
+    'staff-tracker': window.renderStaffTracker, cooldowns: window.renderCooldowns, 'staff-profiles': window.renderStaffProfiles, 'staff-afk': window.renderAfk,
     'staff-comparisons': window.renderStaffComparisons, 'weekly-reports': window.renderWeeklyReports, 'ticket-heatmap': window.renderTicketHeatmap, 'embed-builder': window.renderEmbedBuilder, 'autoresponder': window.renderAutoresponder,
   };
   const fn = renderers[state.currentPage];
@@ -350,8 +352,6 @@ function restartRefreshTimer() {
   state.refreshTimer = setInterval(() => { if (!document.hidden) refreshCurrentPage(); }, state.refreshMs);
   $('#refreshLabel').textContent = `${Math.round(state.refreshMs / 1000)}s`;
 }
-
-/* ───────── Boot ───────── */
 async function boot() {
   renderNav();
   renderRangeButtons();
@@ -443,4 +443,4 @@ initSidebar();
 document.addEventListener('DOMContentLoaded', boot);
 
 // Expose helpers for page modules
-window.Orchard = { $, $$, api, apiPut, escapeHtml, fmtNumber, fmtDateTime, fmtDateOnly, fmtTimeAgo, fmtDuration, avatarHtml, statusChip, unavailable, skeletonRows, emptyState, destroyChart, state, rangeQueryString, toast, setRange, syncSegmentedTheme, applyTheme, restartRefreshTimer, closeStaffDrawer, closeTicketModal, fillSelect, setMappedField, refreshMappedHint };
+window.Orchard = { $, $$, api, apiPut, apiPost, showPage, escapeHtml, fmtNumber, fmtDateTime, fmtDateOnly, fmtTimeAgo, fmtDuration, avatarHtml, statusChip, unavailable, skeletonRows, emptyState, destroyChart, state, rangeQueryString, toast, setRange, syncSegmentedTheme, applyTheme, restartRefreshTimer, closeStaffDrawer, closeTicketModal, fillSelect, setMappedField, refreshMappedHint };

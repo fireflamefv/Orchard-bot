@@ -159,24 +159,24 @@ async function recordTicketSettingsChanged(user, details) {
 async function recordApplicationPanelCreated(channel, user) {
   try { await activity.logActivity('application_panel_created', { guildId: channel?.guildId || null, actorId: user?.id, actorName: userName(user), details: `Application panel posted in #${channel?.name || 'unknown'}` }); } catch (err) { console.error('[analytics] application panel log failed:', err.message); }
 }
+async function recordApplicationReviewed(application, form, accepted, reviewer, via) {
+  try {
+    await activity.logActivity('application_reviewed', {
+      guildId: application.guildId || null,
+      applicationId: application.id || null,
+      actorId: reviewer?.id || null,
+      actorName: reviewer?.name || null,
+      targetId: application.userId || null,
+      targetName: application.username || null,
+      category: 'Applications',
+      details: `${form.name} application ${accepted ? 'accepted' : 'denied'} for ${application.username || application.userId}${via === 'dashboard' ? ' (dashboard)' : ''}`,
+      dedupe: false,
+    });
+  } catch (err) { console.error('[analytics] application review log failed:', err.message); }
+}
+
 async function recordApplicationsSettingsChanged(user, details) {
   try { await activity.logActivity('applications_settings_changed', { actorId: user?.id, actorName: userName(user), details }); } catch (err) { console.error('[analytics] applications log failed:', err.message); }
 }
 
-module.exports = {
-  isStaffMember,
-  clearConfigCache,
-  recordTicketOpened,
-  recordTicketClosed,
-  recordTranscriptGenerated,
-  recordTranscriptFailed,
-  recordCloseRequestSubmitted,
-  recordCloseRequestAccepted,
-  recordCloseRequestDenied,
-  recordMemberDelta,
-  recordTicketMessage,
-  recordPanelCreated,
-  recordTicketSettingsChanged,
-  recordApplicationPanelCreated,
-  recordApplicationsSettingsChanged,
-};
+module.exports = { isStaffMember, clearConfigCache, recordTicketOpened, recordTicketClosed, recordTranscriptGenerated, recordTranscriptFailed, recordCloseRequestSubmitted, recordCloseRequestAccepted, recordCloseRequestDenied, recordMemberDelta, recordTicketMessage, recordPanelCreated, recordApplicationPanelCreated, recordApplicationsSettingsChanged, recordApplicationReviewed };

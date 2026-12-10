@@ -16,16 +16,10 @@ function parsePage(req, { defaultSize = 20, maxSize = 50 } = {}) {
   return { page, pageSize, offset: (page - 1) * pageSize };
 }
 
-function parseDateOnly(s) {
-  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(String(s))) return null;
-  const d = new Date(`${s}T00:00:00.000Z`);
-  return Number.isNaN(d.getTime()) ? null : d.getTime();
-}
-
 function publicEvent(e) {
   if (!e) return e;
   const { key, ...rest } = e;
   return rest;
 }
 
-module.exports = { asyncHandler, timezone, rangeFromQuery, parsePage, parseDateOnly, publicEvent };
+module.exports = { asyncHandler, timezone, rangeFromQuery, parsePage, publicEvent };

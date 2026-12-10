@@ -31,7 +31,8 @@ const KNOWN_TYPES = new Set([
   'staff_added', 'staff_removed', 'member_added', 'member_removed',
   'ticket_transcript_generated', 'ticket_transcript_failed',
   'ticket_panel_created', 'ticket_settings_changed', 'faq_settings_changed',
-  'application_panel_created', 'applications_settings_changed',
+  'application_panel_created', 'applications_settings_changed', 'application_reviewed',
+  'afk_cleared', 'staff_profile_note_added', 'staff_profile_note_updated', 'staff_profile_note_removed',
   'management_account_updated', 'management_account_disabled',
   'ticket_cooldowns_updated', 'ticket_cooldown_cleared',
   'weekly_report_settings_changed', 'weekly_report_manual',
@@ -56,6 +57,11 @@ const ACTION_LABELS = {
   faq_settings_changed: 'FAQ settings changed',
   application_panel_created: 'Application panel created',
   applications_settings_changed: 'Application settings changed',
+  application_reviewed: 'Application reviewed',
+  afk_cleared: 'AFK status cleared',
+  staff_profile_note_added: 'Management note added',
+  staff_profile_note_updated: 'Management note edited',
+  staff_profile_note_removed: 'Management note deleted',
   management_account_updated: 'Management account created or updated',
   management_account_disabled: 'Management account disabled',
   ticket_cooldowns_updated: 'Ticket cooldown settings changed',
@@ -76,7 +82,7 @@ function fingerprint(type, ticketId, actorId, targetId, details) {
  * Append an activity event (deduplicated). Never throws into ticket flows — callers also wrap.
  * Returns the created event, or null when it was a duplicate.
  */
-async function logActivity(type, { actorId = null, actorName = null, ticket = null, guildId = null, targetId = null, targetName = null, category = null, details = null, dedupe = true } = {}) {
+async function logActivity(type, { actorId = null, actorName = null, ticket = null, guildId = null, applicationId = null, targetId = null, targetName = null, category = null, details = null, dedupe = true } = {}) {
   try {
     if (!KNOWN_TYPES.has(type)) console.warn(`[activity] unknown event type: ${type}`);
     const ticketId = ticket ? String(ticket.channelId || '') : null;
@@ -89,6 +95,7 @@ async function logActivity(type, { actorId = null, actorName = null, ticket = nu
       id: crypto.randomBytes(8).toString('hex'),
       type, action: prettyType(type),
       ticketNumber, ticketId, guildId: ticket?.guildId || guildId || null,
+      applicationId: applicationId ? String(applicationId) : null,
       actorId: actorId || null, actorName: actorName || null,
       targetId: targetId || null, targetName: targetName || null,
       category: category || (ticket ? ticket.category || null : null),

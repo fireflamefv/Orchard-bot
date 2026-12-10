@@ -132,7 +132,7 @@ async function applyRecovery({ guildId, roleId, token, fetchImpl = globalThis.fe
   return { roleName: target.name, previous: current };
 }
 
-module.exports = { fetchRoles, applyRecovery, describe, main };
+module.exports = { describe, main, applyRecovery };
 
 if (require.main === module) {
   main().catch(error => {
