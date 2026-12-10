@@ -211,8 +211,12 @@ module.exports = function applicationsRouter(ctx = {}) {
     const { guildId } = resolved;
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const candidate = body.panel && typeof body.panel === 'object' && !Array.isArray(body.panel) ? body.panel : body;
-    let existing = {};
-    try { existing = (await store.getGuild(guildId)) || {}; } catch (err) { console.error('[applications] panel read before save failed:', err.message); }
+    let existing = null;
+    try { existing = (await store.getGuild(guildId)) || {}; } catch (err) {
+      // Saving a panel built on a failed read would overwrite the rest of the guild config.
+      console.error('[applications] panel read before save failed:', err.message);
+      return res.status(500).json({ error: 'Could not read the saved applications configuration. Try again.' });
+    }
     const result = applicationPanels.validatePanel(candidate, applicationPanelDefaults(existing));
     if (!result.ok) return res.status(422).json({ error: 'Panel failed validation.', errors: result.errors });
 
