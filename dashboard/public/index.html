@@ -309,6 +309,7 @@
               </div>
               <div class="field"><label for="panelImageUrl">Banner image URL <span class="muted-xs">(optional)</span></label><input type="text" id="panelImageUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/banner.png"><p class="field-hint">Must be a public image URL — Discord fetches it when the panel renders. Leave empty for no image.</p></div>
               <div class="field"><label for="panelFooter">Footer text</label><input type="text" id="panelFooter" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="Please open only one ticket at a time."></div>
+              <div class="field"><label for="panelFooterIconUrl">Footer icon URL <span class="muted-xs">(optional)</span></label><input type="text" id="panelFooterIconUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/icon.png"><p class="field-hint">A small round icon shown beside the footer text. Discord fetches the image itself — leave empty for no icon.</p></div>
               <p class="field-hint">Last Discord sync: <span id="panelSyncInfo">not synced this session</span></p>
               <div class="panel-errors" id="panelErrors" hidden><strong>Fix these before saving:</strong><ul id="panelErrorList"></ul></div>
             </div>
@@ -518,6 +519,7 @@
               </div>
               <div class="field"><label for="appPanelImageUrl">Banner image URL <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelImageUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/banner.png"><p class="field-hint">A public image URL — Discord fetches it when the panel renders. Leave empty for no image.</p></div>
               <div class="field"><label for="appPanelFooter">Footer text <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelFooter" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="Orchard Applications"><p class="field-hint">Leave empty to remove the footer.</p></div>
+              <div class="field"><label for="appPanelFooterIconUrl">Footer icon URL <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelFooterIconUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/icon.png"><p class="field-hint">A small round icon shown beside the footer text — Discord only draws it when there is footer text.</p></div>
               <div class="panel-errors" id="appPanelErrors" hidden><strong>Fix these before saving:</strong><ul id="appPanelErrorList"></ul></div>
               <p class="field-hint">Last Discord update: <span id="appPanelSyncInfo">not saved this session</span></p>
             </div>
