@@ -168,6 +168,17 @@ const validPanel = () => ({
     assert.equal(options[0].description, 'Support Staff application');
     assert.deepEqual(options.map(option => option.value), ['staff', 'media']);
 
+    // Footer icon: saved with the panel and written to the live embed's footer.
+    const withIcon = await call('PUT', '/api/applications/panel', { panel: { ...validPanel(), footer: 'Orchard Applications', footerIconUrl: 'https://cdn.example.com/icon.png' } });
+    assert.equal(withIcon.status, 200);
+    const lastEdit = edits[edits.length - 1].embeds[0];
+    assert.equal(lastEdit.footer.icon_url, 'https://cdn.example.com/icon.png');
+    assert.equal(lastEdit.footer.text, 'Orchard Applications');
+
+    const iconWithoutText = await call('PUT', '/api/applications/panel', { panel: { ...validPanel(), footer: '', footerIconUrl: 'https://cdn.example.com/icon.png' } });
+    assert.equal(iconWithoutText.status, 422, 'an icon without footer text is refused');
+    assert.ok(iconWithoutText.body.errors.some(error => /footer text/i.test(error)));
+
     const storedConfig = await store.getGuild(GUILD);
     assert.equal(storedConfig.applicationPanel.title, 'Apply to Orchard', 'edits persist in the guild config');
     assert.equal(storedConfig.applicationPanelMessageId, MESSAGE, 'the posted message record survives a save');

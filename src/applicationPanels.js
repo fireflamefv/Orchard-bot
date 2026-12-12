@@ -11,6 +11,7 @@
  *     color: '#A435FF',
  *     imageUrl: '',
  *     footer: 'Orchard Applications',
+ *     footerIconUrl: '',
  *     options: { staff: { label, description, emoji }, media: { … } },
  *   }
  *
@@ -68,13 +69,17 @@ function resolvePanel(stored, defaults) {
   const base = isPlainObject(defaults) ? defaults : {};
   const source = isPlainObject(stored) ? stored : {};
   const image = str(source.imageUrl);
+  const footerText = typeof source.footer === 'string' ? source.footer.trim().slice(0, FOOTER_MAX) : base.footer === undefined ? DEFAULT_FOOTER : str(base.footer).slice(0, FOOTER_MAX);
+  const footerIcon = str(source.footerIconUrl);
   return {
     title: str(source.title).slice(0, TITLE_MAX) || base.title || DEFAULT_TITLE,
     description: str(source.description).slice(0, DESCRIPTION_MAX) || base.description || '',
     color: COLOR_RE.test(str(source.color)) ? str(source.color) : base.color || DEFAULT_COLOR,
     imageUrl: isHttpUrl(image) ? image : isHttpUrl(base.imageUrl) ? str(base.imageUrl) : '',
     // An explicit empty footer removes it; omitting the field keeps the default one.
-    footer: typeof source.footer === 'string' ? source.footer.trim().slice(0, FOOTER_MAX) : base.footer === undefined ? DEFAULT_FOOTER : str(base.footer).slice(0, FOOTER_MAX),
+    footer: footerText,
+    // Discord renders a footer icon only next to footer text, so it is dropped with the text.
+    footerIconUrl: footerText && isHttpUrl(footerIcon) ? footerIcon : '',
     options: mergeOptions(base.options, source.options),
   };
 }
@@ -93,6 +98,7 @@ function validatePanel(input, defaults) {
   const color = str(input.color);
   const imageUrl = str(input.imageUrl);
   const footer = str(input.footer);
+  const footerIconUrl = str(input.footerIconUrl);
 
   if (!title) errors.push('Panel title is required.');
   else if (title.length > TITLE_MAX) errors.push(`Panel title must be ${TITLE_MAX} characters or fewer.`);
@@ -104,6 +110,11 @@ function validatePanel(input, defaults) {
     else if (!isHttpUrl(imageUrl)) errors.push('Banner image URL must start with http:// or https://.');
   }
   if (footer.length > FOOTER_MAX) errors.push(`Footer text must be ${FOOTER_MAX} characters or fewer.`);
+  if (footerIconUrl) {
+    if (footerIconUrl.length > IMAGE_MAX) errors.push(`Footer icon URL must be ${IMAGE_MAX} characters or fewer.`);
+    else if (!isHttpUrl(footerIconUrl)) errors.push('Footer icon URL must start with http:// or https://.');
+    else if (!footer) errors.push('Add footer text — Discord only shows a footer icon next to footer text.');
+  }
 
   const known = new Map((Array.isArray(defaults && defaults.options) ? defaults.options : []).map(option => [String(option.value), option]));
   const rawOptions = Array.isArray(input.options) ? input.options : [];
@@ -130,7 +141,7 @@ function validatePanel(input, defaults) {
   return {
     ok: true,
     errors: [],
-    value: { title, description, color, imageUrl, footer, options },
+    value: { title, description, color, imageUrl, footer, footerIconUrl, options },
   };
 }
 
@@ -138,7 +149,7 @@ function validatePanel(input, defaults) {
 function buildPanelPayload(panel) {
   const resolved = isPlainObject(panel) ? panel : resolvePanel(null, null);
   const embed = new EmbedBuilder().setColor(colorInt(resolved.color)).setTitle(resolved.title).setDescription(resolved.description);
-  if (resolved.footer) embed.setFooter({ text: resolved.footer });
+  if (resolved.footer) embed.setFooter(resolved.footerIconUrl ? { text: resolved.footer, iconURL: resolved.footerIconUrl } : { text: resolved.footer });
   if (resolved.imageUrl) embed.setImage(resolved.imageUrl);
   const options = (Array.isArray(resolved.options) ? resolved.options : []).filter(option => str(option.label));
   const components = options.length

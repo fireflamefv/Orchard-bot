@@ -52,6 +52,8 @@ function collectErrors(panel) {
   const img = String(panel.imageUrl || '').trim();
   if (img && (!isHttpUrl(img) || img.length > 512)) errors.push('Banner image must be an http(s) URL of at most 512 characters.');
   if (String(panel.footer || '').length > 2048) errors.push('Footer must be 2048 characters or fewer.');
+  const footerIcon = String(panel.footerIconUrl || '').trim();
+  if (footerIcon && (!isHttpUrl(footerIcon) || footerIcon.length > 512)) errors.push('Footer icon must be an http(s) URL of at most 512 characters.');
   const types = Array.isArray(panel.types) ? panel.types : [];
   if (types.length < 1) errors.push('Add at least 1 ticket option.');
   const seen = new Set();
@@ -119,6 +121,7 @@ function renderStaticFields() {
   picker.value = COLOR_RE.test(p.color || '') ? p.color.toLowerCase() : '#a435ff';
   document.getElementById('panelImageUrl').value = p.imageUrl || '';
   document.getElementById('panelFooter').value = p.footer || '';
+  document.getElementById('panelFooterIconUrl').value = p.footerIconUrl || '';
   const sync = document.getElementById('panelSyncInfo');
   if (sync) sync.textContent = state.syncInfo || 'not synced this session';
 }
@@ -206,10 +209,21 @@ function renderPreview() {
   const embed = document.getElementById('discordPanelPreview');
   if (embed) {
     const img = isHttpUrl(p.imageUrl) ? `<img class="de-image" alt="Banner" id="deBanner">` : '';
+    const footerIcon = isHttpUrl(p.footerIconUrl) && String(p.footerIconUrl || '').trim()
+      ? '<img class="de-footer-icon" alt="" id="deFooterIcon">' : '';
     embed.style.borderLeftColor = color;
-    embed.innerHTML = `<div class="de-title">${esc(p.title || 'Untitled panel')}</div><div class="de-desc">${markdownLite(p.description)}</div>${img}<div class="de-footer">${esc(p.footer || '')}</div>`;
+    embed.innerHTML = `<div class="de-title">${esc(p.title || 'Untitled panel')}</div><div class="de-desc">${markdownLite(p.description)}</div>${img}<div class="de-footer${footerIcon ? ' has-icon' : ''}">${footerIcon}${esc(p.footer || '')}</div>`;
     const banner = document.getElementById('deBanner');
     if (banner) { banner.src = p.imageUrl; banner.addEventListener('error', () => banner.remove()); }
+    const footerImage = document.getElementById('deFooterIcon');
+    if (footerImage) {
+      footerImage.src = String(p.footerIconUrl).trim();
+      footerImage.addEventListener('error', () => {
+        const parent = footerImage.parentElement;
+        footerImage.remove();
+        if (parent) parent.classList.remove('has-icon');
+      });
+    }
   }
   renderModalPreview();
   renderPreviewTabs();
@@ -452,6 +466,7 @@ function onInput(event) {
   else if (t.id === 'panelDescription') { state.panel.description = t.value; const c = document.getElementById('panelDescCounter'); if (c) c.textContent = String(t.value.length); }
   else if (t.id === 'panelImageUrl') { state.panel.imageUrl = t.value; }
   else if (t.id === 'panelFooter') { state.panel.footer = t.value; }
+  else if (t.id === 'panelFooterIconUrl') { state.panel.footerIconUrl = t.value; }
   else if (t.id === 'panelColorText') {
     state.panel.color = t.value.trim();
     if (COLOR_RE.test(state.panel.color)) { const picker = document.getElementById('panelColorPicker'); picker.value = state.panel.color.toLowerCase(); }

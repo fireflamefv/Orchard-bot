@@ -139,7 +139,7 @@ The primary JSON stores use atomic temp-file replacement with `.bak` backups. Re
 npm test
 ```
 
-Thirty suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
+Thirty-one suites run in sequence. All of them use a **mocked Discord client/API and a throwaway data directory**; none contacts Discord and none touches the live bot or `data/`:
 
 | Suite | Covers |
 | --- | --- |
@@ -165,6 +165,7 @@ Thirty suites run in sequence. All of them use a **mocked Discord client/API and
 | `test/staff-features-ui.test.js` | Search overlay and Staff AFK page in a DOM (jsdom): shortcut, debounce, grouped results, arrow keys/Enter, Escape/backdrop, clear, manual clear |
 | `test/application-panel-editor.test.js` | Application panel embed: unchanged defaults, saved overrides, Discord limits, validation errors, persistence in the guild config and the posted message being edited in place |
 | `test/application-panel-editor-ui.test.js` | Application panel editor in a DOM (jsdom): form loading, live preview, save payload, revert, reset to defaults, validation block and the posting guard |
+| `test/panel-footer-icon.test.js` | Footer icon on both panels: validation (http(s), length, needs footer text), embed payload, panels saved before the field existed, and the ticket editor's field + preview in a DOM |
 
 **Not covered by the suite:** anything that needs a real Discord connection — the actual OAuth round-trip with Discord, live role/membership changes, `/setupdevrole` in a real server, real ticket creation and real button interactions. Run the live checklist in [REDEPLOYMENT.md](REDEPLOYMENT.md) after deploying.
 
@@ -247,13 +248,15 @@ Use **Clear** next to a member or enter a Discord user ID to clear all of that m
 
 ### Application panels
 
-**Applications → Application Panels** edits the picker embed members see before they start an application: title, description (Discord markdown), accent colour, banner image URL and footer, plus the label, description and emoji of each application in the dropdown. The page shows a live Discord-style preview, a character counter for the description, **Revert** (back to the last saved version) and **Reset to defaults**.
+**Applications → Application Panels** edits the picker embed members see before they start an application: title, description (Discord markdown), accent colour, banner image URL, footer text and an optional footer icon URL, plus the label, description and emoji of each application in the dropdown. The page shows a live Discord-style preview, a character counter for the description, **Revert** (back to the last saved version) and **Reset to defaults**.
 
 **Save & update Discord** writes the edit to the guild config (`data/tickets.json`, key `applicationPanel`) and rewrites the panel message that is already posted in the panel channel — nothing is reposted. If that message was deleted, the channel is missing, or the bot is offline, the save still succeeds and the page says exactly what happened; post a fresh panel when you are ready. Posting stays manual (**Post application panel** or `/application panel`), so pressing it twice leaves two panels.
 
 Untouched fields keep their defaults: a server that never opens the editor renders exactly the panel it had before. The Support Staff and Media panel text on **Applications → Configuration** builds the default description; once you save a description here, that text no longer changes the panel — **Reset to defaults** rebuilds it from the current configuration. The editor changes only what the menu shows; application names inside the DM flow, the questions and the review messages are unaffected.
 
-`GET`/`PUT /api/applications/panel` require the usual management session and are scoped to the signed-in server. Values are validated server-side (title 256, description 4,096, footer 2,048, banner an http(s) URL of at most 512 characters, option label and description 100, emoji 64). Saving is recorded in the activity log as an application settings change.
+`GET`/`PUT /api/applications/panel` require the usual management session and are scoped to the signed-in server. Values are validated server-side (title 256, description 4,096, footer 2,048, banner and footer icon http(s) URLs of at most 512 characters, option label and description 100, emoji 64). Saving is recorded in the activity log as an application settings change.
+
+The **footer icon** is the small round image Discord draws beside the footer text (`footer.iconURL` in the embed), separate from the banner. It is optional and needs footer text to show — the panel refuses an icon without text rather than silently dropping it. **Ticket Panels** has the same field next to its footer text, with the same rules.
 
 ### Staff profiles and private management notes
 
