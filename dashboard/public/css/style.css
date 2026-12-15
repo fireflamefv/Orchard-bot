@@ -973,3 +973,7 @@ body.search-open { overflow: hidden; }
 
 .seg-count { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--text-faint); }
 .seg-btn.active .seg-count { color: inherit; opacity: .8; }
+
+/* Footer icon (small round image beside the footer text) */
+.de-footer.has-icon::before { display: none; }
+.de-footer-icon { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; }

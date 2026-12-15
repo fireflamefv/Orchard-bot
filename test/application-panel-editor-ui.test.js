@@ -18,6 +18,7 @@ const defaults = {
   color: '#A435FF',
   imageUrl: '',
   footer: 'Orchard Applications',
+  footerIconUrl: '',
   options: [
     { value: 'staff', label: 'Support Staff Application', description: 'Apply to join the Orchard staff team.', emoji: '🛡️' },
     { value: 'media', label: 'Media Rank Application', description: 'Apply for the Orchard Media rank.', emoji: '📹' },
@@ -136,6 +137,28 @@ const click = id => $(id).dispatchEvent(new window.MouseEvent('click', { bubbles
   click('appPanelRevertBtn');
   assert.equal($('appPanelTitle').value, 'Apply to Orchard');
   assert.equal($('appPanelDirtyHint').hidden, true);
+
+  // ── Footer icon ─────────────────────────────────────────────────────────
+  assert.equal($('appPanelFooterIconUrl').value, '', 'the editor starts with no footer icon');
+  assert.equal(document.querySelector('#appPickerPreview .de-footer-icon'), null);
+  type('appPanelFooterIconUrl', 'https://cdn.example.com/icon.png');
+  assert.ok(document.querySelector('#appPickerPreview .de-footer-icon'), 'the preview draws the footer icon');
+  assert.equal(document.querySelector('#appPickerPreview .de-footer').classList.contains('has-icon'), true);
+  assert.equal(document.querySelector('#appPickerPreview .de-footer-icon').getAttribute('src'), 'https://cdn.example.com/icon.png');
+
+  type('appPanelFooter', '');
+  const beforeEmptyFooter = window.__calls.puts.length;
+  click('appPanelSaveBtn');
+  await tick(40);
+  assert.equal(window.__calls.puts.length, beforeEmptyFooter, 'an icon without footer text is refused before the request');
+  assert.match($('appPanelErrorList').textContent, /footer text/i);
+
+  type('appPanelFooter', 'Orchard Applications');
+  click('appPanelSaveBtn');
+  await tick(60);
+  const iconSave = window.__calls.puts[window.__calls.puts.length - 1];
+  assert.equal(iconSave.panel.footerIconUrl, 'https://cdn.example.com/icon.png', 'the icon is part of the saved panel');
+  assert.equal(iconSave.panel.footer, 'Orchard Applications');
 
   // ── Validation blocks a bad colour without calling the API ──────────────
   type('appPanelColorText', 'purple');

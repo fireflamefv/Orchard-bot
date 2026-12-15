@@ -72,6 +72,9 @@ function collectErrors(panel) {
   const image = String(panel.imageUrl || '').trim();
   if (image && (!isHttpUrl(image) || image.length > 512)) errors.push('Banner image must be an http(s) URL of at most 512 characters.');
   if (String(panel.footer || '').length > 2048) errors.push('Footer text must be 2048 characters or fewer.');
+  const footerIcon = String(panel.footerIconUrl || '').trim();
+  if (footerIcon && (!isHttpUrl(footerIcon) || footerIcon.length > 512)) errors.push('Footer icon must be an http(s) URL of at most 512 characters.');
+  if (footerIcon && !String(panel.footer || '').trim()) errors.push('Add footer text — Discord only shows a footer icon next to footer text.');
   const options = Array.isArray(panel.options) ? panel.options : [];
   if (!options.length) errors.push('The dropdown needs at least 1 application option.');
   options.forEach(option => {
@@ -94,6 +97,7 @@ function fillForm() {
   if ($('appPanelDescription')) $('appPanelDescription').value = panel.description || '';
   if ($('appPanelImageUrl')) $('appPanelImageUrl').value = panel.imageUrl || '';
   if ($('appPanelFooter')) $('appPanelFooter').value = panel.footer || '';
+  if ($('appPanelFooterIconUrl')) $('appPanelFooterIconUrl').value = panel.footerIconUrl || '';
   const color = COLOR_RE.test(panel.color || '') ? panel.color : '#A435FF';
   if ($('appPanelColorText')) $('appPanelColorText').value = color.toUpperCase();
   if ($('appPanelColorPicker')) $('appPanelColorPicker').value = color.toLowerCase();
@@ -130,13 +134,24 @@ function renderPreview() {
     const image = isHttpUrl(panel.imageUrl) && String(panel.imageUrl || '').trim()
       ? '<img class="de-image" alt="Banner" id="appPickerBanner">'
       : '';
+    const footerIcon = panel.footer && isHttpUrl(panel.footerIconUrl) && String(panel.footerIconUrl || '').trim()
+      ? '<img class="de-footer-icon" alt="" id="appPickerFooterIcon">' : '';
     embedEl.style.borderLeftColor = color;
     embedEl.innerHTML = `<div class="de-title">${esc(panel.title || 'Orchard Applications')}</div>`
       + `<div class="de-desc">${markdownLite(panel.description)}</div>`
       + image
-      + (panel.footer ? `<div class="de-footer">${esc(panel.footer)}</div>` : '');
+      + (panel.footer ? `<div class="de-footer${footerIcon ? ' has-icon' : ''}">${footerIcon}${esc(panel.footer)}</div>` : '');
     const banner = $('appPickerBanner');
     if (banner) { banner.src = String(panel.imageUrl).trim(); banner.addEventListener('error', () => banner.remove()); }
+    const footerImage = $('appPickerFooterIcon');
+    if (footerImage) {
+      footerImage.src = String(panel.footerIconUrl).trim();
+      footerImage.addEventListener('error', () => {
+        const parent = footerImage.parentElement;
+        footerImage.remove();
+        if (parent) parent.classList.remove('has-icon');
+      });
+    }
   }
 
   const choices = $('appPickerChoices');
@@ -369,7 +384,7 @@ function onInput(event) {
     if (COLOR_RE.test(value) && $('appPanelColorPicker')) $('appPanelColorPicker').value = value.toLowerCase();
     return setField('color', value);
   }
-  const field = ({ appPanelTitle: 'title', appPanelImageUrl: 'imageUrl', appPanelFooter: 'footer' })[target.id];
+  const field = ({ appPanelTitle: 'title', appPanelImageUrl: 'imageUrl', appPanelFooter: 'footer', appPanelFooterIconUrl: 'footerIconUrl' })[target.id];
   if (field) return setField(field, target.value);
 
   const optionRow = target.closest('[data-option]');

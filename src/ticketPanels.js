@@ -47,6 +47,7 @@ const LEGACY_DEFAULT_PANEL = {
   color: '#A435FF',
   imageUrl: '',
   footer: 'Please open only one ticket at a time.',
+  footerIconUrl: '',
   types: [
     { id: 'support', label: 'Support Ticket', emoji: '🎫', description: 'General support or server help', modalTitle: 'Support Ticket', panelName: 'Support Panel', enabled: true, questions: [
       { id: 'details', label: 'What can we help you with?', inputType: 'paragraph', placeholder: 'Tell us what you need help with.', required: true, options: [] },
@@ -155,6 +156,7 @@ function validatePanel(input) {
   const color = trim(input.color);
   const imageUrl = trim(input.imageUrl);
   const footer = trim(input.footer);
+  const footerIconUrl = trim(input.footerIconUrl);
   if (!title || title.length > 256) errors.push('Panel title is required and must be 256 characters or fewer.');
   if (!description || description.length > 4096) errors.push('Panel description is required and must be 4096 characters or fewer (Discord embed limit).');
   if (!COLOR_RE.test(color)) errors.push('Panel colour must be a hex value like #A435FF.');
@@ -163,6 +165,10 @@ function validatePanel(input) {
     else { try { const u = new URL(imageUrl); if (!/^https?:$/.test(u.protocol)) errors.push('Image URL must start with http:// or https://.'); } catch { errors.push('Image URL is not a valid URL.'); } }
   }
   if (footer.length > 2048) errors.push('Footer text must be 2048 characters or fewer.');
+  if (footerIconUrl) {
+    if (footerIconUrl.length > 512) errors.push('Footer icon URL must be 512 characters or fewer.');
+    else { try { const u = new URL(footerIconUrl); if (!/^https?:$/.test(u.protocol)) errors.push('Footer icon URL must start with http:// or https://.'); } catch { errors.push('Footer icon URL is not a valid URL.'); } }
+  }
   const rawTypes = Array.isArray(input.types) ? input.types : [];
   if (rawTypes.length < 1) errors.push('Add at least 1 ticket option.');
   if (rawTypes.length > MAX_TYPES) errors.push(`At most ${MAX_TYPES} ticket options (Discord select menu limit).`);
@@ -177,7 +183,7 @@ function validatePanel(input) {
   }
   if (!types.some(t => t.enabled)) errors.push('At least 1 ticket option must be enabled.');
   if (errors.length) return { ok: false, errors, value: null };
-  return { ok: true, errors: [], value: { title, description, color, imageUrl, footer: footer || DEFAULT_FOOTER, types } };
+  return { ok: true, errors: [], value: { title, description, color, imageUrl, footer: footer || DEFAULT_FOOTER, footerIconUrl, types } };
 }
 
 const cache = new Map(); // guildId -> { at, panel }
@@ -269,7 +275,7 @@ function buildPanelPayload(panel) {
     .setColor(colorInt(panel.color))
     .setTitle(panel.title)
     .setDescription(panel.description)
-    .setFooter({ text: panel.footer || DEFAULT_FOOTER });
+    .setFooter(panel.footerIconUrl ? { text: panel.footer || DEFAULT_FOOTER, iconURL: panel.footerIconUrl } : { text: panel.footer || DEFAULT_FOOTER });
   if (panel.imageUrl) embed.setImage(panel.imageUrl);
   const menu = new StringSelectMenuBuilder()
     .setCustomId('ticket:create')
