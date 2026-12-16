@@ -4,69 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Sign in · Orchard Dashboard</title>
-<link rel="icon" type="image/png" sizes="64x64" href="/icons/orchard-64.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/icons/orchard-192.png">
+<title>Sign in · Tiger Market Dashboard</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/tiger-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/tiger-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <style>
   :root{color-scheme:dark}
   *{box-sizing:border-box}
   body{
     margin:0;min-height:100vh;display:grid;place-items:center;padding:28px;
-    background:radial-gradient(1200px 600px at 50% -10%,#1d1724 0%,#121014 55%,#0e0c10 100%);
-    color:#efeaf5;font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 50% -10%,#26180f 0%,#12100e 55%,#0c0a09 100%);
+    color:#f2ede8;font:16px/1.55 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   }
   .card{
-    width:min(820px,100%);background:linear-gradient(180deg,#201d24 0%,#1b181f 100%);
-    border:1px solid #2e2936;border-radius:20px;padding:44px 46px 26px;
+    width:min(820px,100%);background:linear-gradient(180deg,#201a16 0%,#181411 100%);
+    border:1px solid #332720;border-radius:20px;padding:44px 46px 26px;
     box-shadow:0 30px 70px rgba(0,0,0,.55);
   }
   .head{display:flex;align-items:center;gap:26px;margin-bottom:34px}
-  .logo{width:86px;height:86px;flex:0 0 auto;border-radius:16px;background:#241d2d;display:grid;place-items:center;padding:8px;box-sizing:border-box}
+  .logo{width:86px;height:86px;flex:0 0 auto;border-radius:16px;background:#241a13;border:1px solid rgba(240,109,15,.24);display:grid;place-items:center;padding:4px;box-sizing:border-box}
   .logo img{width:100%;height:100%;object-fit:contain;display:block}
-  .divider{width:0;border-left:2px solid #7b2fd0;align-self:stretch;min-height:74px}
+  .divider{width:0;border-left:2px solid #f06d0f;align-self:stretch;min-height:74px}
   h1{margin:0;font-size:clamp(30px,4.4vw,44px);line-height:1.1;font-weight:800;letter-spacing:-.5px}
-  .sub{margin:8px 0 0;font-size:clamp(15px,1.6vw,19px);color:#a89fb6}
-  .label{display:block;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#b7adc4;margin:0 0 10px}
+  .sub{margin:8px 0 0;font-size:clamp(15px,1.6vw,19px);color:#b3a699}
+  .label{display:block;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c4b7ab;margin:0 0 10px}
   .btn{
     width:100%;display:flex;align-items:center;justify-content:center;gap:12px;
     padding:19px 22px;border:0;border-radius:10px;cursor:pointer;
-    background:#a435ff;color:#fff;font:inherit;font-weight:800;font-size:19px;letter-spacing:.01em;
+    background:#f06d0f;color:#14110f;font:inherit;font-weight:800;font-size:19px;letter-spacing:.01em;
     transition:background .15s ease,transform .05s ease;
   }
-  .btn:hover{background:#9333ea}
+  .btn:hover{background:#f8912e}
   .btn:active{transform:translateY(1px)}
-  .btn:focus-visible,.linkish:focus-visible,input:focus-visible{outline:2px solid #c98bff;outline-offset:3px}
+  .btn:focus-visible,.linkish:focus-visible,input:focus-visible{outline:2px solid #fb923c;outline-offset:3px}
   .btn[disabled]{opacity:.7;cursor:progress}
   .btn svg{width:22px;height:22px}
-  .error{display:none;background:#3b1d29;border:1px solid #83304f;color:#ffd9e5;border-radius:10px;padding:12px 14px;font-size:14px;margin:0 0 20px}
+  .error{display:none;background:#3b1d1d;border:1px solid #833830;color:#ffe0dc;border-radius:10px;padding:12px 14px;font-size:14px;margin:0 0 20px}
   .error[data-show]{display:block}
-  details{margin-top:18px;font-size:14px;color:#9d93ac}
-  details summary{cursor:pointer;color:#b9aecb;width:max-content}
+  details{margin-top:18px;font-size:14px;color:#a69a8e}
+  details summary{cursor:pointer;color:#c7b9ab;width:max-content}
   details .field{margin-top:10px}
   input{
-    width:100%;padding:13px 14px;border-radius:10px;border:1px solid #453f52;background:#131117;color:#fff;
+    width:100%;padding:13px 14px;border-radius:10px;border:1px solid #4d3f35;background:#12100e;color:#fff;
     font:inherit;font-size:15px;
   }
-  .foot{display:flex;align-items:center;gap:12px;margin-top:30px;padding-top:22px;border-top:1px solid #2b2633;font-size:15px;color:#a99fb8}
-  .info-icon{width:22px;height:22px;flex:0 0 auto;color:#a435ff}
-  .linkish{background:none;border:0;padding:0;color:#c9a6ff;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .foot{display:flex;align-items:center;gap:12px;margin-top:30px;padding-top:22px;border-top:1px solid #30261f;font-size:15px;color:#b3a699}
+  .info-icon{width:22px;height:22px;flex:0 0 auto;color:#f06d0f}
+  .linkish{background:none;border:0;padding:0;color:#fb923c;font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
   dialog{
-    width:min(560px,calc(100vw - 32px));border:1px solid #3a3245;border-radius:16px;padding:0;
-    background:#1d1a22;color:#efeaf5;box-shadow:0 30px 80px rgba(0,0,0,.6);
+    width:min(560px,calc(100vw - 32px));border:1px solid #3e3026;border-radius:16px;padding:0;
+    background:#1a1614;color:#f2ede8;box-shadow:0 30px 80px rgba(0,0,0,.6);
   }
-  dialog::backdrop{background:rgba(8,6,10,.72)}
-  .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid #2e2936}
+  dialog::backdrop{background:rgba(8,6,4,.72)}
+  .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid #30261f}
   .dlg-head h2{margin:0;font-size:19px}
-  .dlg-body{padding:20px 22px 22px;font-size:14.5px;color:#c3b9d1}
+  .dlg-body{padding:20px 22px 22px;font-size:14.5px;color:#cec3b8}
   .dlg-body p{margin:0 0 12px}
   .dlg-body ol{margin:0 0 16px;padding-left:20px}
   .dlg-body li{margin-bottom:6px}
-  .dlg-body code{background:#241f2b;border:1px solid #352e3f;border-radius:5px;padding:1px 5px;font-size:13px}
-  .close{background:#2a2433;border:1px solid #3d3549;color:#d9d1e4;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:16px;line-height:1}
-  .sect{margin-top:18px;padding-top:16px;border-top:1px solid #2e2936}
-  .sect h3{margin:0 0 6px;font-size:15px;color:#efeaf5}
-  .sect p{margin:0 0 10px;font-size:13.5px;color:#a99fb8}
+  .dlg-body code{background:#241d18;border:1px solid #3a2f27;border-radius:5px;padding:1px 5px;font-size:13px}
+  .close{background:#28201b;border:1px solid #42352c;color:#e2d8ce;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:16px;line-height:1}
+  .sect{margin-top:18px;padding-top:16px;border-top:1px solid #30261f}
+  .sect h3{margin:0 0 6px;font-size:15px;color:#f2ede8}
+  .sect p{margin:0 0 10px;font-size:13.5px;color:#b3a699}
   .row{display:flex;gap:10px;margin-top:10px}
   .row input{flex:1}
   .row .btn{width:auto;padding:12px 18px;font-size:15px;border-radius:9px}
@@ -87,11 +87,11 @@
 <main class="card">
   <div class="head">
     <div class="logo">
-      <img src="/icons/orchard-192.png" alt="Orchard" width="86" height="86">
+      <img src="/icons/tiger-192.png" alt="Tiger Market" width="86" height="86">
     </div>
     <div class="divider" aria-hidden="true"></div>
     <div>
-      <h1>Orchard Dashboard</h1>
+      <h1>Tiger Market Dashboard</h1>
       <p class="sub">This dashboard is protected by Discord sign-in.</p>
     </div>
   </div>

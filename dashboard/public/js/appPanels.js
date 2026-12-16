@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Application Panels: edit the “Select an application” embed (title, text, colour, banner,
+/* Tiger Market — Application Panels: edit the “Select an application” embed (title, text, colour, banner,
  * footer and the dropdown options), preview it live, save it to the guild config and update the
  * panel message that is already in Discord. Nothing here starts an application; the bot does that. */
 const O8 = () => window.Orchard;
@@ -68,7 +68,7 @@ function collectErrors(panel) {
   const description = String(panel.description || '').trim();
   if (!description) errors.push('Panel description is required.');
   else if (description.length > 4096) errors.push('Panel description must be 4096 characters or fewer.');
-  if (!COLOR_RE.test(String(panel.color || '').trim())) errors.push('Accent colour must be a hex value like #A435FF.');
+  if (!COLOR_RE.test(String(panel.color || '').trim())) errors.push('Accent colour must be a hex value like #F06D0F.');
   const image = String(panel.imageUrl || '').trim();
   if (image && (!isHttpUrl(image) || image.length > 512)) errors.push('Banner image must be an http(s) URL of at most 512 characters.');
   if (String(panel.footer || '').length > 2048) errors.push('Footer text must be 2048 characters or fewer.');
@@ -98,7 +98,7 @@ function fillForm() {
   if ($('appPanelImageUrl')) $('appPanelImageUrl').value = panel.imageUrl || '';
   if ($('appPanelFooter')) $('appPanelFooter').value = panel.footer || '';
   if ($('appPanelFooterIconUrl')) $('appPanelFooterIconUrl').value = panel.footerIconUrl || '';
-  const color = COLOR_RE.test(panel.color || '') ? panel.color : '#A435FF';
+  const color = COLOR_RE.test(panel.color || '') ? panel.color : '#F06D0F';
   if ($('appPanelColorText')) $('appPanelColorText').value = color.toUpperCase();
   if ($('appPanelColorPicker')) $('appPanelColorPicker').value = color.toLowerCase();
   const counter = $('appPanelDescCounter');
@@ -130,14 +130,14 @@ function renderPreview() {
   const panel = state.panel || {};
   const embedEl = $('appPickerPreview');
   if (embedEl) {
-    const color = COLOR_RE.test(panel.color || '') ? panel.color : '#A435FF';
+    const color = COLOR_RE.test(panel.color || '') ? panel.color : '#F06D0F';
     const image = isHttpUrl(panel.imageUrl) && String(panel.imageUrl || '').trim()
       ? '<img class="de-image" alt="Banner" id="appPickerBanner">'
       : '';
     const footerIcon = panel.footer && isHttpUrl(panel.footerIconUrl) && String(panel.footerIconUrl || '').trim()
       ? '<img class="de-footer-icon" alt="" id="appPickerFooterIcon">' : '';
     embedEl.style.borderLeftColor = color;
-    embedEl.innerHTML = `<div class="de-title">${esc(panel.title || 'Orchard Applications')}</div>`
+    embedEl.innerHTML = `<div class="de-title">${esc(panel.title || 'Tiger Market Applications')}</div>`
       + `<div class="de-desc">${markdownLite(panel.description)}</div>`
       + image
       + (panel.footer ? `<div class="de-footer${footerIcon ? ' has-icon' : ''}">${footerIcon}${esc(panel.footer)}</div>` : '');
@@ -167,7 +167,7 @@ function renderPreview() {
     const posted = Boolean(state.lastPosted);
     status.textContent = chipForLatency(posted ? state.lastPosted.at : null);
     status.classList.toggle('chip-green', posted);
-    status.classList.toggle('chip-purple', !posted);
+    status.classList.toggle('chip-accent', !posted);
   }
   const meta = $('appPanelsMeta');
   if (meta) {
@@ -288,7 +288,7 @@ function resetToDefaults() {
   state.panel = {
     title: state.defaults.title,
     description: state.defaults.description,
-    color: state.defaults.color || '#A435FF',
+    color: state.defaults.color || '#F06D0F',
     imageUrl: '',
     footer: state.defaults.footer,
     options: clone(state.defaults.options || []).map(option => ({

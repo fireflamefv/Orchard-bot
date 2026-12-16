@@ -1,6 +1,6 @@
 'use strict';
 /**
- * dashboard/server.js — Orchard analytics website.
+ * dashboard/server.js — Tiger Market analytics website.
  *
  * Authorization is Discord OAuth only (dashboard/lib/discordOAuth.js). The dashboard refuses to
  * start when the OAuth environment is incomplete or the proxy configuration is unsafe, so a

@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Activity Logs page */
+/* Tiger Market — Activity Logs page */
 const O6 = () => window.Orchard;
 const logState = { page: 1, search: '', type: 'all', ticket: '' };
 

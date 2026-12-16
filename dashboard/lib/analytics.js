@@ -1,6 +1,6 @@
 'use strict';
 /**
- * dashboard/lib/analytics.js — analytics hooks for the Orchard ticket system.
+ * dashboard/lib/analytics.js — analytics hooks for the Tiger Market ticket system.
  * Adapted to the real store (src/store.js): tickets.json is the source of truth;
  * analytics appends fields onto ticket records and logs events to ticket-activity.json.
  * Every public function is exception-safe (logs to console, never throws into ticket flows).

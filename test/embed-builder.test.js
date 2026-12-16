@@ -3,11 +3,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
 process.env.ORCHARD_DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'orchard-embed-test-'));
 const b=require('../dashboard/lib/embedBuilder');
 const actor={id:'11111111-1111-4111-8111-111111111111',username:'manager.one'};
-const embed={title:'Hello',description:'Content',color:'#a435ff',fields:[{name:'First',value:'One',inline:true},{name:'Second',value:'Two',inline:false}]};
+const embed={title:'Hello',description:'Content',color:'#f06d0f',fields:[{name:'First',value:'One',inline:true},{name:'Second',value:'Two',inline:false}]};
 (async()=>{
  assert.equal(b.validate(embed).errors.length,0);
  for(const x of [{},{title:'x'.repeat(257)},{title:'ok',url:'javascript:alert(1)'},{authorIcon:'https://example.com/a.png'},{title:'ok',color:'#zzzzzz'},{fields:Array.from({length:26},()=>({name:'a',value:'b',inline:false}))},{fields:[{name:'',value:'x',inline:false}]},{title:'x',description:'a'.repeat(4096),footer:'b'.repeat(1904)}]) assert.ok(b.validate(x).errors.length,JSON.stringify(x).slice(0,100));
- const e=b.discordEmbed(b.validate(embed).value); assert.equal(e.color,0xa435ff);assert.equal(e.fields[0].name,'First');
+ const e=b.discordEmbed(b.validate(embed).value); assert.equal(e.color,0xf06d0f);assert.equal(e.fields[0].name,'First');
  const t=await b.mutate('guild-a','create',null,'Greeting',embed,actor);assert.equal(b.list('guild-a').templates.length,1);assert.equal(b.list('guild-b').templates.length,0);
  await b.mutate('guild-a','update',t.id,'Updated',{...embed,fields:[...embed.fields].reverse()},actor);assert.equal(b.list('guild-a').templates[0].embed.fields[0].name,'Second');
  await assert.rejects(b.mutate('guild-b','delete',t.id,null,null,actor),/not found/);

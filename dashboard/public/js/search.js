@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — global search overlay: tickets, staff, applications and dashboard pages.
+/* Tiger Market — global search overlay: tickets, staff, applications and dashboard pages.
  * Everything is searched server-side; this module only renders and navigates. */
 const O = () => window.Orchard;
 const $ = id => document.getElementById(id);
@@ -21,7 +21,7 @@ const state = { open: false, query: '', items: [], active: -1, timer: null, cont
 
 function chip(status) {
   if (!status) return '';
-  return `<span class="chip ${STATUS_CHIP[status] || 'chip-purple'}">${esc(status)}</span>`;
+  return `<span class="chip ${STATUS_CHIP[status] || 'chip-accent'}">${esc(status)}</span>`;
 }
 
 function resultButton(item, index) {

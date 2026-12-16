@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Analytics page: Overview / Team / Operations tabs (real data only) */
+/* Tiger Market — Analytics page: Overview / Team / Operations tabs (real data only) */
 const OA = () => window.Orchard;
 const ANALYTICS_TABS = ['aoverview', 'ateam', 'aops'];
 
@@ -48,10 +48,10 @@ async function renderAnalyticsOverview() {
   const ms = v => (v == null ? '<span class="muted" title="No recorded data yet">N/A</span>' : fmtDuration(v));
   const icon = (cls, svg) => `<div class="kpi-icon ${cls}">${svg}</div>`;
   const ICONS = {
-    tickets: icon('icon-violet', '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'),
+    tickets: icon('icon-orange', '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'),
     check: icon('icon-green', '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M5 13l4.5 4.5L19 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
     clock: icon('icon-amber', '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'),
-    reply: icon('icon-violet', '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M9 17l-4-4 4-4M5 13h9a5 5 0 0 1 5 5v1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
+    reply: icon('icon-orange', '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M9 17l-4-4 4-4M5 13h9a5 5 0 0 1 5 5v1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'),
   };
   kpisEl.innerHTML = [
     { icon: ICONS.tickets, label: 'Total Tickets', value: fmtNumber(t.created), sub: `<b>${fmtNumber(t.allTimeCreated)}</b> all time` },
@@ -72,7 +72,7 @@ async function renderAnalyticsOverview() {
       data: {
         labels: data.perDay.labels,
         datasets: [
-          { label: 'Created', data: data.perDay.created, backgroundColor: '#A435FF', borderRadius: 5, maxBarThickness: 34 },
+          { label: 'Created', data: data.perDay.created, backgroundColor: '#F06D0F', borderRadius: 5, maxBarThickness: 34 },
           { label: 'Closed', data: data.perDay.closed, backgroundColor: '#10B981', borderRadius: 5, maxBarThickness: 34 },
         ],
       },
@@ -84,7 +84,7 @@ async function renderAnalyticsOverview() {
       type: 'doughnut',
       data: {
         labels: data.byCategory.map(c => c.name),
-        datasets: [{ data: data.byCategory.map(c => c.total), backgroundColor: ['#A435FF', '#C084FC', '#F43F5E', '#10B981', '#F59E0B'], borderWidth: 2, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#1b1a22', hoverOffset: 6 }],
+        datasets: [{ data: data.byCategory.map(c => c.total), backgroundColor: ['#F06D0F', '#FB923C', '#F43F5E', '#10B981', '#FBBF24'], borderWidth: 2, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#1a1614', hoverOffset: 6 }],
       },
       options: { cutout: '64%', maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14 } } } },
     });
@@ -92,14 +92,14 @@ async function renderAnalyticsOverview() {
     destroyChart('anWeekly');
     state.charts.anWeekly = new Chart(document.getElementById('anWeeklyChart').getContext('2d'), {
       type: 'bar',
-      data: { labels: data.perWeek.labels, datasets: [{ label: 'Created', data: data.perWeek.counts, backgroundColor: '#8B7CF8', borderRadius: 5 }] },
+      data: { labels: data.perWeek.labels, datasets: [{ label: 'Created', data: data.perWeek.counts, backgroundColor: '#F8912E', borderRadius: 5 }] },
       options: { responsive: true, maintainAspectRatio: false, scales: baseScales, plugins: { legend: { display: false } } },
     });
 
     destroyChart('anMonthly');
     state.charts.anMonthly = new Chart(document.getElementById('anMonthlyChart').getContext('2d'), {
       type: 'bar',
-      data: { labels: data.perMonth.labels, datasets: [{ label: 'Created', data: data.perMonth.counts, backgroundColor: '#6D5CF0', borderRadius: 5 }] },
+      data: { labels: data.perMonth.labels, datasets: [{ label: 'Created', data: data.perMonth.counts, backgroundColor: '#EA580C', borderRadius: 5 }] },
       options: { responsive: true, maintainAspectRatio: false, scales: baseScales, plugins: { legend: { display: false } } },
     });
   }
@@ -205,7 +205,7 @@ async function openStaffDrawer(id) {
 }
 
 // Operations tab (queue snapshot + ticket flow)
-const OP_MARKERS = { open: 'accent-violet', waiting: 'accent-red', unclaimed: 'accent-amber', oldest: 'accent-orange', opened: 'accent-violet', closed: 'accent-green', reply: 'accent-violet', close: 'accent-cyan' };
+const OP_MARKERS = { open: 'accent-orange', waiting: 'accent-red', unclaimed: 'accent-amber', oldest: 'accent-orange', opened: 'accent-orange', closed: 'accent-green', reply: 'accent-orange', close: 'accent-cyan' };
 
 async function renderAnalyticsOperations() {
   const { $, api, rangeQueryString, escapeHtml, fmtNumber, fmtDuration, fmtDateTime, destroyChart, state, toast } = OA();
@@ -254,9 +254,9 @@ async function renderAnalyticsOperations() {
       data: {
         labels: series.labels,
         datasets: [
-          { label: 'Opened', data: series.created, borderColor: '#8B7CF8', backgroundColor: 'rgba(139,124,248,.12)', pointRadius: 3, pointHoverRadius: 5, tension: .3, fill: true },
+          { label: 'Opened', data: series.created, borderColor: '#F06D0F', backgroundColor: 'rgba(240,109,15,.14)', pointRadius: 3, pointHoverRadius: 5, tension: .3, fill: true },
           { label: 'Closed', data: series.closed, borderColor: '#34D399', backgroundColor: 'rgba(52,211,153,.08)', pointRadius: 3, pointHoverRadius: 5, tension: .3, fill: true },
-          { label: 'Expected', data: series.labels.map(() => Number(avgOpened.toFixed(2))), borderColor: '#9E9AA9', borderDash: [6, 5], borderWidth: 1.6, pointRadius: 0, tension: 0, fill: false },
+          { label: 'Expected', data: series.labels.map(() => Number(avgOpened.toFixed(2))), borderColor: '#ACA298', borderDash: [6, 5], borderWidth: 1.6, pointRadius: 0, tension: 0, fill: false },
         ],
       },
       options: {

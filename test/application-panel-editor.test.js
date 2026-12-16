@@ -66,7 +66,7 @@ function buildApp(withSession) {
 }
 
 const validPanel = () => ({
-  title: 'Apply to Orchard',
+  title: 'Apply to Tiger Market',
   description: 'Pick the application you want to send.',
   color: '#00FF88',
   imageUrl: 'https://example.com/banner.png',
@@ -80,14 +80,14 @@ const validPanel = () => ({
 (async () => {
   // ── Payload builder ──────────────────────────────────────────────────────
   const defaults = applicationPanelDefaults({});
-  assert.equal(defaults.title, 'Orchard Applications');
-  assert.equal(defaults.footer, 'Orchard Applications');
+  assert.equal(defaults.title, 'Tiger Market Applications');
+  assert.equal(defaults.footer, 'Tiger Market Applications');
   assert.deepEqual(defaults.options.map(option => option.value), ['staff', 'media'], 'both application types are offered');
 
   const untouched = applicationPanel({}).embeds[0].toJSON();
-  assert.equal(untouched.color, 0xA435FF, 'the default panel keeps the purple accent');
-  assert.equal(untouched.title, 'Orchard Applications');
-  assert.equal(untouched.footer.text, 'Orchard Applications');
+  assert.equal(untouched.color, 0xF06D0F, 'the default panel keeps the orange accent');
+  assert.equal(untouched.title, 'Tiger Market Applications');
+  assert.equal(untouched.footer.text, 'Tiger Market Applications');
   assert.match(untouched.description, /Select Support Staff below/, 'the legacy body is unchanged');
   assert.equal(applicationPanel({}).components[0].toJSON().components[0].custom_id, 'application:create');
 
@@ -106,9 +106,9 @@ const validPanel = () => ({
   assert.equal(overridden.options[1].label, defaults.options[1].label);
 
   const corrupt = applicationPanels.resolvePanel({ color: 'blue', imageUrl: 'javascript:alert(1)', title: 42 }, defaults);
-  assert.equal(corrupt.color, '#A435FF', 'a corrupt colour falls back');
+  assert.equal(corrupt.color, '#F06D0F', 'a corrupt colour falls back');
   assert.equal(corrupt.imageUrl, '', 'a non-http image is dropped');
-  assert.equal(corrupt.title, 'Orchard Applications');
+  assert.equal(corrupt.title, 'Tiger Market Applications');
 
   assert.equal(applicationPanels.validatePanel(validPanel(), defaults).ok, true);
   const rejected = applicationPanels.validatePanel({ title: '', description: '', color: 'purple', imageUrl: 'ftp://x', options: [{ value: 'bogus', label: 'x' }] }, defaults);
@@ -146,7 +146,7 @@ const validPanel = () => ({
 
     const loaded = await call('GET', '/api/applications/panel');
     assert.equal(loaded.status, 200);
-    assert.equal(loaded.body.panel.title, 'Orchard Applications');
+    assert.equal(loaded.body.panel.title, 'Tiger Market Applications');
     assert.equal(loaded.body.stored, null, 'nothing has been overridden yet');
     assert.ok(loaded.body.defaults.description.length > 0, 'the built-in text is shown as the starting point');
     assert.equal(loaded.body.lastPosted.messageId, MESSAGE);
@@ -155,9 +155,9 @@ const validPanel = () => ({
     const saved = await call('PUT', '/api/applications/panel', { panel: validPanel() });
     assert.equal(saved.status, 200);
     assert.equal(saved.body.ok, true);
-    assert.equal(saved.body.panel.title, 'Apply to Orchard');
+    assert.equal(saved.body.panel.title, 'Apply to Tiger Market');
     assert.equal(saved.body.sync.status, 'updated', 'the posted panel is rewritten');
-    assert.equal(edited0(edits), 'Apply to Orchard');
+    assert.equal(edited0(edits), 'Apply to Tiger Market');
     const editedEmbed = edits[0].embeds[0];
     assert.equal(editedEmbed.color, 0x00FF88);
     assert.equal(editedEmbed.description, 'Pick the application you want to send.');
@@ -169,28 +169,28 @@ const validPanel = () => ({
     assert.deepEqual(options.map(option => option.value), ['staff', 'media']);
 
     // Footer icon: saved with the panel and written to the live embed's footer.
-    const withIcon = await call('PUT', '/api/applications/panel', { panel: { ...validPanel(), footer: 'Orchard Applications', footerIconUrl: 'https://cdn.example.com/icon.png' } });
+    const withIcon = await call('PUT', '/api/applications/panel', { panel: { ...validPanel(), footer: 'Tiger Market Applications', footerIconUrl: 'https://cdn.example.com/icon.png' } });
     assert.equal(withIcon.status, 200);
     const lastEdit = edits[edits.length - 1].embeds[0];
     assert.equal(lastEdit.footer.icon_url, 'https://cdn.example.com/icon.png');
-    assert.equal(lastEdit.footer.text, 'Orchard Applications');
+    assert.equal(lastEdit.footer.text, 'Tiger Market Applications');
 
     const iconWithoutText = await call('PUT', '/api/applications/panel', { panel: { ...validPanel(), footer: '', footerIconUrl: 'https://cdn.example.com/icon.png' } });
     assert.equal(iconWithoutText.status, 422, 'an icon without footer text is refused');
     assert.ok(iconWithoutText.body.errors.some(error => /footer text/i.test(error)));
 
     const storedConfig = await store.getGuild(GUILD);
-    assert.equal(storedConfig.applicationPanel.title, 'Apply to Orchard', 'edits persist in the guild config');
+    assert.equal(storedConfig.applicationPanel.title, 'Apply to Tiger Market', 'edits persist in the guild config');
     assert.equal(storedConfig.applicationPanelMessageId, MESSAGE, 'the posted message record survives a save');
 
     const preview = await call('GET', '/api/applications/preview');
-    assert.equal(preview.body.embed.title, 'Apply to Orchard', 'the older preview endpoint sees the edit too');
+    assert.equal(preview.body.embed.title, 'Apply to Tiger Market', 'the older preview endpoint sees the edit too');
     assert.equal(preview.body.select.options[1].label, 'Media rank');
 
     const invalid = await call('PUT', '/api/applications/panel', { panel: { ...validPanel(), title: '', color: 'purple' } });
     assert.equal(invalid.status, 422);
     assert.ok(Array.isArray(invalid.body.errors) && invalid.body.errors.length >= 2);
-    assert.equal((await store.getGuild(GUILD)).applicationPanel.title, 'Apply to Orchard', 'a rejected save changes nothing');
+    assert.equal((await store.getGuild(GUILD)).applicationPanel.title, 'Apply to Tiger Market', 'a rejected save changes nothing');
 
     const foreign = await call('PUT', '/api/applications/panel', { guildId: '880000000000000777', panel: validPanel() });
     assert.equal(foreign.status, 400, 'another server cannot be edited from this session');
@@ -203,8 +203,8 @@ const validPanel = () => ({
     // Saving the defaults back clears the overrides.
     const restored = await call('PUT', '/api/applications/panel', { panel: defaults });
     assert.equal(restored.status, 200);
-    assert.equal(restored.body.panel.title, 'Orchard Applications');
-    assert.equal(restored.body.panel.footer, 'Orchard Applications');
+    assert.equal(restored.body.panel.title, 'Tiger Market Applications');
+    assert.equal(restored.body.panel.footer, 'Tiger Market Applications');
     assert.equal(restored.body.sync.status, 'updated');
 
     console.log('Application panel editor: default payload, overrides, validation, persistence and live message updates passed.');

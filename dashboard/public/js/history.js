@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Ticket Management queue (search, filters, tiles, pagination, detail modal + transcript) */
+/* Tiger Market — Ticket Management queue (search, filters, tiles, pagination, detail modal + transcript) */
 const O4 = () => window.Orchard;
 
 const historyState = { page: 1, search: '', category: 'all', status: 'all', staff: '', creator: '', closer: '' };
@@ -49,8 +49,8 @@ async function renderQueueTiles(force) {
     const data = await api('/api/dashboard?range=all');
     const t = data.totals;
     el.innerHTML = [
-      accentTile('Open queue', fmtNumber(t.currentlyOpen), 'accent-violet', 'Currently open tickets'),
-      accentTile('Created (7d)', fmtNumber(t.createdThisWeek), 'accent-violet', `Today: <b>${fmtNumber(t.createdToday)}</b>`),
+      accentTile('Open queue', fmtNumber(t.currentlyOpen), 'accent-orange', 'Currently open tickets'),
+      accentTile('Created (7d)', fmtNumber(t.createdThisWeek), 'accent-orange', `Today: <b>${fmtNumber(t.createdToday)}</b>`),
       accentTile('Closed (7d)', fmtNumber(t.closedThisWeek), 'accent-green', `Today: <b>${fmtNumber(t.closedToday)}</b>`),
       accentTile('All-time created', fmtNumber(t.allTimeCreated), 'accent-amber', `Closed: <b>${fmtNumber(t.allTimeClosed)}</b> all time`),
     ].join('');

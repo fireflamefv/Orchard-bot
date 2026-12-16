@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="no-referrer">
-<title>Orchard Dashboard</title>
-<link rel="icon" type="image/png" sizes="64x64" href="icons/orchard-64.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/orchard-192.png">
+<title>Tiger Market Dashboard</title>
+<link rel="icon" type="image/png" sizes="64x64" href="icons/tiger-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/tiger-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css">
 <div class="search-overlay" id="searchOverlay" hidden aria-hidden="true">
@@ -56,10 +56,10 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="brand-logo" aria-hidden="true">
-        <img src="icons/orchard-192.png" alt="" width="38" height="38">
+        <img src="icons/tiger-192.png" alt="" width="38" height="38">
       </div>
       <div class="brand-text">
-        <div class="brand-name">Orchard <span>Dashboard</span></div>
+        <div class="brand-name">Tiger Market <span>Dashboard</span></div>
       </div>
       <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close sidebar" title="Close sidebar">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -79,10 +79,10 @@
       <button class="icon-btn hamburger" id="hamburger" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
-      <div class="crumbs"><span class="crumb-root">Orchard Dashboard</span><span class="crumb-sep">›</span><span class="crumb-current" id="breadcrumb">Overview</span></div>
+      <div class="crumbs"><span class="crumb-root">Tiger Market Dashboard</span><span class="crumb-sep">›</span><span class="crumb-current" id="breadcrumb">Overview</span></div>
       <h1 class="page-title sr-only" id="pageTitle">Overview</h1>
       <div class="topbar-spacer"></div>
-      <div class="topbar-logo" title="Orchard"><img src="icons/orchard-192.png" alt="Orchard" width="30" height="30"></div>
+      <div class="topbar-logo" title="Tiger Market"><img src="icons/tiger-192.png" alt="Tiger Market" width="30" height="30"></div>
       <button class="icon-btn" id="searchOpen" aria-label="Search the dashboard (Ctrl+K)" title="Search (Ctrl+K)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
@@ -114,10 +114,10 @@
 
       <div class="config-head"><h2>Configuration</h2><p class="muted">Your bot setup at a glance — click to manage</p></div>
       <div class="config-row">
-        <button class="config-card" data-nav="panel"><span class="config-icon icon-violet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5v2a2 2 0 0 0 0 4v2a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 15.5v-2a2 2 0 0 0 0-4v-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Ticket Panel</b><small>Edit panel, options &amp; questions</small></span><span class="config-arrow">→</span></button>
-        <button class="config-card" data-nav="categories"><span class="config-icon icon-violet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Categories</b><small id="dashConfigCategories">Ticket categories</small></span><span class="config-arrow">→</span></button>
+        <button class="config-card" data-nav="panel"><span class="config-icon icon-orange"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 7.5A2.5 2.5 0 0 1 7.5 5h9A2.5 2.5 0 0 1 19 7.5v2a2 2 0 0 0 0 4v2a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 15.5v-2a2 2 0 0 0 0-4v-2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Ticket Panel</b><small>Edit panel, options &amp; questions</small></span><span class="config-arrow">→</span></button>
+        <button class="config-card" data-nav="categories"><span class="config-icon icon-orange"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Categories</b><small id="dashConfigCategories">Ticket categories</small></span><span class="config-arrow">→</span></button>
         <button class="config-card" data-nav="analytics"><span class="config-icon icon-green"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 19h16M7 16l4-4 4 3 5-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Statistics</b><small>Volume, averages, categories</small></span><span class="config-arrow">→</span></button>
-        <button class="config-card" data-nav="history"><span class="config-icon icon-violet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18" cy="18" r="2.4" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="config-text"><b>Ticket Management</b><small>Browse, search and inspect tickets</small></span><span class="config-arrow">→</span></button>
+        <button class="config-card" data-nav="history"><span class="config-icon icon-orange"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18" cy="18" r="2.4" stroke="currentColor" stroke-width="1.7"/></svg></span><span class="config-text"><b>Ticket Management</b><small>Browse, search and inspect tickets</small></span><span class="config-arrow">→</span></button>
         <button class="config-card" data-nav="settings"><span class="config-icon icon-amber"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19 12a7 7 0 0 0-.14-1.4l2-1.3-2-3.4-2.3.8a7 7 0 0 0-2.4-1.4l-.4-2.4h-4l-.4 2.4a7 7 0 0 0-2.4 1.4l-2.3-.8-2 3.4 2 1.3a7 7 0 0 0 0 2.8l-2 1.3 2 3.4 2.3-.8a7 7 0 0 0 2.4 1.4l.4 2.4h4l.4-2.4a7 7 0 0 0 2.4-1.4l2.3.8 2-3.4-2-1.3c.1-.46.14-.93.14-1.4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span><span class="config-text"><b>Settings</b><small>Theme, refresh, timezone, port</small></span><span class="config-arrow">→</span></button>
       </div>
 
@@ -250,7 +250,7 @@
 
     <!-- Page: Categories -->
     <section class="page" id="page-categories" hidden>
-      <div class="card chart-card"><div class="card-head"><h2>Tickets per category (selected range)</h2><span class="chip chip-purple" id="catPopularChip">—</span></div><div class="chart-wrap"><canvas id="categoriesChart" role="img" aria-label="Bar chart of total tickets per category"></canvas></div></div>
+      <div class="card chart-card"><div class="card-head"><h2>Tickets per category (selected range)</h2><span class="chip chip-accent" id="catPopularChip">—</span></div><div class="chart-wrap"><canvas id="categoriesChart" role="img" aria-label="Bar chart of total tickets per category"></canvas></div></div>
       <div id="categoryCards" class="category-grid"></div>
       <div class="card"><div class="card-head"><h2>Configured channel categories</h2></div><div class="table-wrap"><table class="table" id="categoryConfigTable"><thead><tr><th>Guild</th><th>Support</th><th>Report</th><th>Billing</th><th>Misc</th><th>Bug report</th><th>Panel channel</th><th>Transcript channel</th></tr></thead><tbody></tbody></table></div></div>
     </section>
@@ -299,12 +299,12 @@
               <button class="btn btn-danger btn-sm" id="panelLoadRetryBtn" type="button">Retry</button>
             </div>
             <div class="form-body">
-              <div class="field"><label for="panelTitle">Panel title</label><input type="text" id="panelTitle" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Orchard Client Support"></div>
+              <div class="field"><label for="panelTitle">Panel title</label><input type="text" id="panelTitle" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Tiger Market Client Support"></div>
               <div class="field"><label for="panelDescription">Panel description</label><textarea id="panelDescription" rows="12" maxlength="4096" spellcheck="false" placeholder="Shown inside the panel embed. Discord markdown like **bold** works."></textarea><div class="char-counter"><span id="panelDescCounter">0</span> / 4096</div></div>
               <div class="field"><label for="panelColorText">Accent colour</label>
                 <div class="field-row">
-                  <input type="color" class="color-swatch" id="panelColorPicker" value="#a435ff" aria-label="Pick accent colour">
-                  <input type="text" id="panelColorText" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#A435FF" class="mono">
+                  <input type="color" class="color-swatch" id="panelColorPicker" value="#f06d0f" aria-label="Pick accent colour">
+                  <input type="text" id="panelColorText" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#F06D0F" class="mono">
                 </div>
               </div>
               <div class="field"><label for="panelImageUrl">Banner image URL <span class="muted-xs">(optional)</span></label><input type="text" id="panelImageUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/banner.png"><p class="field-hint">Must be a public image URL — Discord fetches it when the panel renders. Leave empty for no image.</p></div>
@@ -474,14 +474,14 @@
           <div class="card-head"><div><h2>🛡️ Support Staff application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
           <div class="form-body">
             <div class="field ts-field"><label for="appReviewChannel">Review channel</label><select id="appReviewChannel" data-app-review></select><input type="text" id="appReviewChannelInput" class="mono" data-app-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint ts-current" id="appReviewChannelCurrent">Currently: Not set</p><p class="field-hint">Completed staff applications land here with Accept / Deny buttons.</p></div>
-            <div class="field"><label for="appStaffText">Panel text (embed)</label><textarea id="appStaffText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to join the Orchard staff team?…"></textarea><p class="field-hint"><span id="appStaffTextCounter" class="mono">0 / 3500</span> · builds the picker panel description until you edit it on <button class="card-link" data-nav-link="app-panels" type="button">Application Panels</button>. Leave empty to use the built-in default.</p></div>
+            <div class="field"><label for="appStaffText">Panel text (embed)</label><textarea id="appStaffText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to join the Tiger Market staff team?…"></textarea><p class="field-hint"><span id="appStaffTextCounter" class="mono">0 / 3500</span> · builds the picker panel description until you edit it on <button class="card-link" data-nav-link="app-panels" type="button">Application Panels</button>. Leave empty to use the built-in default.</p></div>
           </div>
         </div>
         <div class="card">
           <div class="card-head"><div><h2>📹 Media Rank application</h2><p class="card-sub">Where completed applications are reviewed</p></div></div>
           <div class="form-body">
             <div class="field ts-field"><label for="appMediaReviewChannel">Review channel</label><select id="appMediaReviewChannel" data-app-media-review></select><input type="text" id="appMediaReviewChannelInput" class="mono" data-app-media-review-manual autocomplete="off" spellcheck="false" placeholder="Channel ID"><p class="field-hint ts-current" id="appMediaReviewChannelCurrent">Currently: Not set</p><p class="field-hint">Completed media applications land here with Accept / Deny buttons.</p></div>
-            <div class="field"><label for="appMediaText">Panel text (embed)</label><textarea id="appMediaText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to apply for the Orchard Media rank?…"></textarea><p class="field-hint"><span id="appMediaTextCounter" class="mono">0 / 3500</span> · builds the picker panel description until you edit it on <button class="card-link" data-nav-link="app-panels" type="button">Application Panels</button>. Leave empty to use the built-in default.</p></div>
+            <div class="field"><label for="appMediaText">Panel text (embed)</label><textarea id="appMediaText" rows="4" maxlength="3500" spellcheck="false" placeholder="Want to apply for the Tiger Market Media rank?…"></textarea><p class="field-hint"><span id="appMediaTextCounter" class="mono">0 / 3500</span> · builds the picker panel description until you edit it on <button class="card-link" data-nav-link="app-panels" type="button">Application Panels</button>. Leave empty to use the built-in default.</p></div>
           </div>
         </div>
       </div>
@@ -509,16 +509,16 @@
               </div>
             </div>
             <div class="form-body">
-              <div class="field"><label for="appPanelTitle">Embed title</label><input type="text" id="appPanelTitle" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Orchard Applications"><p class="field-hint">Leave empty to fall back to “Orchard Applications”.</p></div>
+              <div class="field"><label for="appPanelTitle">Embed title</label><input type="text" id="appPanelTitle" maxlength="256" autocomplete="off" spellcheck="false" placeholder="Tiger Market Applications"><p class="field-hint">Leave empty to fall back to “Tiger Market Applications”.</p></div>
               <div class="field"><label for="appPanelDescription">Embed description</label><textarea id="appPanelDescription" rows="12" maxlength="4096" spellcheck="false" placeholder="Shown inside the panel embed. Discord markdown like **bold** works."></textarea><div class="char-counter"><span id="appPanelDescCounter">0</span> / 4096</div><p class="field-hint">The Support Staff and Media panel text on Applications → Configuration builds this description until you edit it here.</p></div>
               <div class="field"><label for="appPanelColorText">Accent colour</label>
                 <div class="field-row">
-                  <input type="color" class="color-swatch" id="appPanelColorPicker" value="#a435ff" aria-label="Pick accent colour">
-                  <input type="text" id="appPanelColorText" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#A435FF" class="mono">
+                  <input type="color" class="color-swatch" id="appPanelColorPicker" value="#f06d0f" aria-label="Pick accent colour">
+                  <input type="text" id="appPanelColorText" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#F06D0F" class="mono">
                 </div>
               </div>
               <div class="field"><label for="appPanelImageUrl">Banner image URL <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelImageUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/banner.png"><p class="field-hint">A public image URL — Discord fetches it when the panel renders. Leave empty for no image.</p></div>
-              <div class="field"><label for="appPanelFooter">Footer text <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelFooter" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="Orchard Applications"><p class="field-hint">Leave empty to remove the footer.</p></div>
+              <div class="field"><label for="appPanelFooter">Footer text <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelFooter" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="Tiger Market Applications"><p class="field-hint">Leave empty to remove the footer.</p></div>
               <div class="field"><label for="appPanelFooterIconUrl">Footer icon URL <span class="muted-xs">(optional)</span></label><input type="text" id="appPanelFooterIconUrl" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://…/icon.png"><p class="field-hint">A small round icon shown beside the footer text — Discord only draws it when there is footer text.</p></div>
               <div class="panel-errors" id="appPanelErrors" hidden><strong>Fix these before saving:</strong><ul id="appPanelErrorList"></ul></div>
               <p class="field-hint">Last Discord update: <span id="appPanelSyncInfo">not saved this session</span></p>
@@ -536,7 +536,7 @@
 
         <div class="panel-preview-col">
           <div class="card">
-            <div class="card-head"><div><h2>Live preview</h2><p class="card-sub">Approximates how Discord renders the application panel</p></div><span class="chip chip-purple" id="appPanelsStatus">Not posted yet</span></div>
+            <div class="card-head"><div><h2>Live preview</h2><p class="card-sub">Approximates how Discord renders the application panel</p></div><span class="chip chip-accent" id="appPanelsStatus">Not posted yet</span></div>
             <div class="form-body">
               <div class="discord-box">
                 <div class="discord-embed" id="appPickerPreview"><p class="muted-xs">Loading preview…</p></div>
@@ -720,9 +720,9 @@
             <div class="ar-color-row">
               <span class="ar-label">Color</span>
               <button type="button" class="btn btn-primary btn-sm" id="arColorBtn">Choose Color</button>
-              <input type="color" id="arColorPick" value="#a435ff" aria-label="Pick embed colour">
+              <input type="color" id="arColorPick" value="#f06d0f" aria-label="Pick embed colour">
               <span class="ar-swatch" id="arColorSwatch"></span>
-              <input id="arColor" class="mono ar-color-hex" maxlength="7" placeholder="#a435ff" aria-label="Embed colour hex">
+              <input id="arColor" class="mono ar-color-hex" maxlength="7" placeholder="#f06d0f" aria-label="Embed colour hex">
             </div>
             <div class="grid-2">
               <div class="field"><label for="arEmbedTitle">Title</label><input id="arEmbedTitle" maxlength="256"></div>
@@ -893,7 +893,7 @@
           <div class="field"><label for="ebTitle">Title</label><input id="ebTitle" maxlength="256"></div>
           <div class="field"><label for="ebUrl">Title URL</label><input id="ebUrl" maxlength="2048" type="url" placeholder="https://…"></div>
           <div class="field"><label for="ebDescription">Description</label><textarea id="ebDescription" maxlength="4096" rows="5"></textarea></div>
-          <div class="grid-2"><div class="field"><label for="ebColor">Color</label><input id="ebColor" maxlength="7" placeholder="#a435ff"></div><div class="field"><label for="ebThumbnail">Thumbnail URL</label><input id="ebThumbnail" maxlength="2048" type="url" placeholder="https://…"></div></div>
+          <div class="grid-2"><div class="field"><label for="ebColor">Color</label><input id="ebColor" maxlength="7" placeholder="#f06d0f"></div><div class="field"><label for="ebThumbnail">Thumbnail URL</label><input id="ebThumbnail" maxlength="2048" type="url" placeholder="https://…"></div></div>
           <div class="grid-2"><div class="field"><label for="ebAuthor">Author name</label><input id="ebAuthor" maxlength="256"></div><div class="field"><label for="ebAuthorUrl">Author URL</label><input id="ebAuthorUrl" maxlength="2048" type="url" placeholder="https://…"></div></div>
           <div class="field"><label for="ebAuthorIcon">Author icon URL</label><input id="ebAuthorIcon" maxlength="2048" type="url" placeholder="https://…"></div>
           <div class="grid-2"><div class="field"><label for="ebFooter">Footer text</label><input id="ebFooter" maxlength="2048"></div><div class="field"><label for="ebFooterIcon">Footer icon URL</label><input id="ebFooterIcon" maxlength="2048" type="url" placeholder="https://…"></div></div>

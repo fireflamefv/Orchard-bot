@@ -34,7 +34,7 @@ const message={guildId:'guild-a',channelId:channel.id,content:'hello',author:{id
   {kind:'text',content:'Hi {username}'},
   {kind:'separator',divider:true},
   {kind:'links',links:[{label:'Docs',url:'https://example.com'}]},
-  {kind:'container',accent:'#a435ff',children:[{kind:'text',content:'inside'},{kind:'media',urls:['https://example.com/a.png']}]},
+  {kind:'container',accent:'#f06d0f',children:[{kind:'text',content:'inside'},{kind:'media',urls:['https://example.com/a.png']}]},
  ]};
  cur=ar.read('guild-a');await ar.save('guild-a',{enabled:true,ignoredChannels:[],rules:[tree]},cur.revision,actor);
  assert.equal((await ar.handle({...message,content:'tree'},96000)).status,'sent');
@@ -42,7 +42,7 @@ const message={guildId:'guild-a',channelId:channel.id,content:'hello',author:{id
  assert.equal(treeSent.flags,32768);assert.deepEqual(treeSent.components.map(c=>c.type),[10,14,1,17]);
  assert.equal(treeSent.components[0].content,'Hi Example');assert.equal(treeSent.components[1].divider,true);
  assert.equal(treeSent.components[2].components[0].url,'https://example.com');
- assert.equal(treeSent.components[3].accent_color,0xa435ff);
+ assert.equal(treeSent.components[3].accent_color,0xf06d0f);
  assert.deepEqual(treeSent.components[3].components.map(c=>c.type),[10,12]);
  assert.equal(treeSent.components[3].components[1].items[0].media.url,'https://example.com/a.png');
  assert.equal(ar.componentTotals(tree.components).count,6);

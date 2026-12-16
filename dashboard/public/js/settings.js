@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Settings page (theme, refresh interval, default range, timezone, storage info) */
+/* Tiger Market — Settings page (theme, refresh interval, default range, timezone, storage info) */
 const O8 = () => window.Orchard;
 
 async function renderSettings() {

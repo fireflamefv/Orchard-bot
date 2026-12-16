@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Applications: the old Discord Control Panel’s applications section, on the web.
+/* Tiger Market — Applications: the old Discord Control Panel’s applications section, on the web.
  * Saves channels/roles/embed text to the shared guild config and can post the picker panel
  * with the connected bot. Channel/role dropdowns list the cached Discord guild (REST fallback
  * server-side); when Discord is unavailable, raw IDs can be typed instead. */

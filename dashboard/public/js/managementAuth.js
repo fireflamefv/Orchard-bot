@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Discord session panel. The dashboard has no other sign-in: identity, guild and role
+/* Tiger Market — Discord session panel. The dashboard has no other sign-in: identity, guild and role
    are decided server-side by /api/management-auth/session, which re-verifies Discord on every call. */
 document.addEventListener('DOMContentLoaded', () => {
   const $ = id => document.getElementById(id);

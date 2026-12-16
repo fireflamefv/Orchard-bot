@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Exports page: real CSV/JSON downloads via /api/export */
+/* Tiger Market — Exports page: real CSV/JSON downloads via /api/export */
 const O7 = () => window.Orchard;
 
 const EXPORT_TYPES = [

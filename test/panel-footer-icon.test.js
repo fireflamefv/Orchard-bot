@@ -39,11 +39,11 @@ assert.equal(legacyTicket.value.footerIconUrl, '', 'and simply has no icon');
 
 // ── Application panels ─────────────────────────────────────────────────────
 const appDefaults = {
-  title: 'Orchard Applications',
+  title: 'Tiger Market Applications',
   description: 'Pick an application.',
-  color: '#A435FF',
+  color: '#F06D0F',
   imageUrl: '',
-  footer: 'Orchard Applications',
+  footer: 'Tiger Market Applications',
   options: [{ value: 'staff', label: 'Support Staff', description: 'Apply', emoji: '🛡️' }],
 };
 

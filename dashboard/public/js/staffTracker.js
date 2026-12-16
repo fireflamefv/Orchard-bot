@@ -1,7 +1,7 @@
 (function () {
 'use strict';
-/* Orchard — Staff Tracker: per-staff Participated / Solo / Shared / Messages / Openers.
- * Sortable table, avatars, purple accents. Respects the global date range filter. */
+/* Tiger Market — Staff Tracker: per-staff Participated / Solo / Shared / Messages / Openers.
+ * Sortable table, avatars, orange accents. Respects the global date range filter. */
 const O8 = () => window.Orchard;
 
 const state = {

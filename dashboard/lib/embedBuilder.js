@@ -30,7 +30,7 @@ function validate(input) {
   if (out.description && !out.description.trim()) errors.push('Description cannot contain only whitespace.');
   out.url = url('url'); if (out.url && !out.title.trim()) errors.push('Title URL requires a title.');
   out.color = input.color == null ? '' : input.color;
-  if (typeof out.color !== 'string' || (out.color && !/^#[0-9a-fA-F]{6}$/.test(out.color))) errors.push('Color must be a six-digit hex color like #a435ff.');
+  if (typeof out.color !== 'string' || (out.color && !/^#[0-9a-fA-F]{6}$/.test(out.color))) errors.push('Color must be a six-digit hex color like #f06d0f.');
   out.author = text('author', 256); if (out.author && !out.author.trim()) errors.push('Author cannot contain only whitespace.'); out.authorUrl = url('authorUrl'); out.authorIcon = url('authorIcon');
   if ((out.authorUrl || out.authorIcon) && !out.author.trim()) errors.push('Author URL and icon require an author name.');
   out.footer = text('footer', 2048); if (out.footer && !out.footer.trim()) errors.push('Footer cannot contain only whitespace.'); out.footerIcon = url('footerIcon');

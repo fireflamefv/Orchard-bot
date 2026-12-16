@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Staff AFK: who is away right now, why, for how long, and the recent history.
+/* Tiger Market — Staff AFK: who is away right now, why, for how long, and the recent history.
  * Management can clear an AFK status by hand; members never set a second kind of status here. */
 const O = () => window.Orchard;
 const $ = id => document.getElementById(id);

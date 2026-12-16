@@ -48,14 +48,14 @@ if (!process.env.DISCORD_TOKEN) {
 const commands = [
   new SlashCommandBuilder()
     .setName('ticket')
-    .setDescription('Manage the Orchard ticket system')
+    .setDescription('Manage the Tiger Market ticket system')
     .setDefaultMemberPermissions(null)
     .addSubcommand(sub => sub.setName('panel').setDescription('Post another ticket panel'))
     .addSubcommand(sub => sub.setName('transcript').setDescription('Download an HTML transcript of this ticket')),
 
   new SlashCommandBuilder()
     .setName('application')
-    .setDescription('Manage Orchard applications')
+    .setDescription('Manage Tiger Market applications')
     .setDefaultMemberPermissions(null)
     .addSubcommand(sub => sub.setName('panel').setDescription('Post the application panel'))
     .addSubcommand(sub => sub.setName('list').setDescription('List configured application types')),
@@ -134,7 +134,7 @@ const ticketCreationLocks = new Set();
 
 function closeRequestMessage(ticket, reason) {
   const embed = new EmbedBuilder()
-    .setColor(0xA435FF)
+    .setColor(0xF06D0F)
     .setTitle('Close Request')
     .setDescription([
       `<@${ticket.closeRequest.requesterId}> has requested to close this ticket.`,
@@ -180,7 +180,7 @@ async function closeTicketChannel(channel, config, closedBy) {
       const ticketName = `closed-${String(ticket.number).padStart(4, "0")}`, owner = `<@${ticket.ownerId}>`;
       const userFields = buildDiscordUserFields(buildTranscriptUserList(transcriptData.messages, ticket, channel.guild));
       const directButton = attachment?.url ? new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Direct Link').setStyle(ButtonStyle.Link).setURL(attachment.url).setEmoji('📎')) : null;
-      const logMessage = await logChannel.send({ embeds: [new EmbedBuilder().setColor(0xA435FF).setAuthor({ name: channel.guild.members.me?.user?.tag || 'Orchard Ticket System', iconURL: channel.guild.members.me?.user?.displayAvatarURL({ extension: 'png' }) }).setTitle('Ticket Closed').addFields(
+      const logMessage = await logChannel.send({ embeds: [new EmbedBuilder().setColor(0xF06D0F).setAuthor({ name: channel.guild.members.me?.user?.tag || 'Tiger Market Ticket System', iconURL: channel.guild.members.me?.user?.displayAvatarURL({ extension: 'png' }) }).setTitle('Ticket Closed').addFields(
         { name: 'Ticket Owner', value: owner, inline: false }, { name: 'Ticket Name', value: ticketName, inline: false }, { name: 'Panel Name', value: panelType.panelName, inline: false }, { name: 'Direct Transcript', value: 'Use Button', inline: false }, ...userFields,
       ).setTimestamp().setFooter({ text: `${panelType.label} • ${ticketName}` })], components: directButton ? [directButton] : [] });
       if (attachment && !directButton) await logMessage.edit({ components: [] }).catch(() => {});
@@ -229,7 +229,7 @@ async function retireLegacyControlPanel(readyClient) {
           const message = channel && channel.isTextBased() ? await channel.messages.fetch(config.controlPanelMessageId).catch(() => null) : null;
           if (message) {
             await message.edit({
-              content: '🗄️ **The Orchard Control Panel has moved to the web Dashboard.** Applications and ticket settings are managed there now — this message is inert and can be deleted.',
+              content: '🗄️ **The Tiger Market Control Panel has moved to the web Dashboard.** Applications and ticket settings are managed there now — this message is inert and can be deleted.',
               embeds: [], components: [],
             }).catch(() => {});
           }
@@ -393,8 +393,8 @@ client.on(Events.InteractionCreate, async interaction => {
         try { await analytics.recordTicketOpened(ticket, interaction.user); } catch (error) { console.error('[analytics] recordTicketOpened failed:', error); }
         if (panelMessageId && interaction.channel?.isTextBased()) { const panelMessage = await interaction.channel.messages.fetch(panelMessageId).catch(() => null); if (panelMessage) { await panelMessage.edit(await panel(interaction.guildId, config)).catch(() => {}); await recordPanelMessage(interaction.guildId, interaction.channel.id, panelMessageId).catch(() => {}); } }
         const openingMessage = await channel.send({ content: `<@${interaction.user.id}> ${config.staffRoleId ? `<@&${config.staffRoleId}>` : ""}`, embeds: [
-          new EmbedBuilder().setColor(0xA435FF).setTitle(`Ticket ${number} - ${type.label}`).setDescription(`Thanks for opening a **${type.label}** ticket. A staff member will be with you as soon as possible.`),
-          new EmbedBuilder().setColor(0xA435FF).setTitle('Submitted ticket details').addFields(answers).setFooter({ text: 'Pinned for staff.' }),
+          new EmbedBuilder().setColor(0xF06D0F).setTitle(`Ticket ${number} - ${type.label}`).setDescription(`Thanks for opening a **${type.label}** ticket. A staff member will be with you as soon as possible.`),
+          new EmbedBuilder().setColor(0xF06D0F).setTitle('Submitted ticket details').addFields(answers).setFooter({ text: 'Pinned for staff.' }),
         ], components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ticket:close').setLabel('Close ticket').setStyle(ButtonStyle.Danger).setEmoji('🔒'))] });
         await openingMessage.pin().catch(() => {});
         return interaction.editReply({ content: `Your ticket is ready: ${channel}` });
@@ -459,7 +459,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const subcommand = interaction.options.getSubcommand();
       const config = await getGuild(interaction.guildId);
       if (!config?.applicationReviewChannelId || !config.mediaApplicationReviewChannelId || !config.mediaApplicationRoleId)
-        return interaction.reply({ content: 'Finish setup in the Orchard Dashboard first.', ephemeral: true });
+        return interaction.reply({ content: 'Finish setup in the Tiger Market Dashboard first.', ephemeral: true });
       if (subcommand === 'panel') {
         if (!isHighStaff(interaction.member, config) && !(await hasManagementRole(interaction))) return interaction.reply({ content: 'Only members with the configured High Staff Role or a management role can post the application panel.', ephemeral: true });
         const panelChannel = await interaction.guild.channels.fetch(config.applicationPanelChannelId).catch(() => null);
@@ -475,7 +475,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
 
     const subcommand = interaction.commandName === 'ticket' ? interaction.options.getSubcommand() : interaction.commandName;
-    const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: 'Finish setup in the Orchard Dashboard first.', ephemeral: true });
+    const config = await getGuild(interaction.guildId); if (!config) return interaction.reply({ content: 'Finish setup in the Tiger Market Dashboard first.', ephemeral: true });
     if (subcommand === 'panel') {
       if (!isHighStaff(interaction.member, config) && !(await hasManagementRole(interaction))) return interaction.reply({ content: 'Only members with the configured High Staff Role or a management role can post the ticket panel.', ephemeral: true });
       const panelChannel = await interaction.guild.channels.fetch(config.panelChannelId).catch(() => null);

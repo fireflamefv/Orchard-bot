@@ -1,4 +1,4 @@
-# Orchard ticket bot
+# Tiger Market ticket bot
 
 A self-hosted Discord ticket and application bot with private ticket channels, staff access, member controls, close confirmation, transcripts, and application reviews. Its analytics dashboard is protected by Discord OAuth and governed by a per-server Developer Role and Management Roles.
 
