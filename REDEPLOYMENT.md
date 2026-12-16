@@ -1,7 +1,7 @@
 # Redeployment and live verification
 
-Deployment target: `https://orchardbot.apps.bot-hosting.cloud/`
-Registered OAuth redirect: `https://orchardbot.apps.bot-hosting.cloud/api/management-auth/callback`
+Deployment target: `https://tigermarket.apps.bot-hosting.cloud/`
+Registered OAuth redirect: `https://tigermarket.apps.bot-hosting.cloud/api/management-auth/callback`
 Branch: `arena/3c43c416-orchard-bot` (based on `feat/ticket-analytics` @ `9a9c038`)
 
 Nothing here has been executed against the live host from this workspace. The steps below are the sequence the operator must run; section 4 is the pass/fail checklist.
@@ -34,7 +34,7 @@ Nothing here has been executed against the live host from this workspace. The st
    | `DISCORD_TOKEN` | unchanged |
    | `DISCORD_CLIENT_ID` | the bot application ID (`DISCORD_APPLICATION_ID` is accepted too) |
    | `DISCORD_CLIENT_SECRET` | the OAuth2 client secret — **already stored as a host secret; do not paste it into chat, logs or files** |
-   | `DASHBOARD_PUBLIC_URL` | `https://orchardbot.apps.bot-hosting.cloud` |
+   | `DASHBOARD_PUBLIC_URL` | `https://tigermarket.apps.bot-hosting.cloud` |
    | `DASHBOARD_BIND` | `0.0.0.0` (the host exposes a single port) |
    | `DASHBOARD_TRUST_PROXY` | `private` for a container/bridge proxy (covers loopback + RFC1918), `loopback` only if the proxy is the same process host, or the proxy's IP/CIDR list; `false` if reached directly over HTTPS |
    | `DASHBOARD_ASSUME_HTTPS` | *optional last resort* — `true` only if the proxy cannot send `X-Forwarded-Proto` and the port is firewalled from everything else |
@@ -47,12 +47,12 @@ Nothing here has been executed against the live host from this workspace. The st
 3. Restart the server/process from the panel.
 4. Watch the startup log. Expected: the bot logs in and the dashboard reports its port. **Failure mode to expect if something is wrong:** `[dashboard] ... DISCORD_CLIENT_SECRET is not set` (or a similar configuration message) and no dashboard. That is the intended fail-closed behaviour — fix the environment, do not work around it. The bot itself keeps running.
 5. In the Discord Developer Portal → your application → **OAuth2**, confirm the redirect URL is exactly
-   `https://orchardbot.apps.bot-hosting.cloud/api/management-auth/callback`
+   `https://tigermarket.apps.bot-hosting.cloud/api/management-auth/callback`
    (same application as the bot, client secret copied from this page).
 
 ## 3. First sign-in (bootstrap)
 
-1. Open `https://orchardbot.apps.bot-hosting.cloud/`. You should be redirected to `/login` and see the orange sign-in card.
+1. Open `https://tigermarket.apps.bot-hosting.cloud/`. You should be redirected to `/login` and see the orange sign-in card.
 2. Click **Sign in with Discord** and approve. You land back on the dashboard.
 3. If you are the **server owner** and no Developer Role exists yet, run `/setupdevrole` in Discord, pick the role, and confirm. Then reload the dashboard. (Not the owner and no Developer Role yet? The owner must run it, or the host operator runs the recovery command in section 4.1.)
 4. Anyone without the Developer Role or a Management Role is sent back to `/login` with a refusal notice (HTTP `403` for API clients) — test this with a second account or by removing your own Developer Role temporarily.
@@ -68,7 +68,7 @@ If you set `DASHBOARD_DEV_ACCESS_CODE`: open the info button on `/login`, enter 
 Open this in the browser (no sign-in needed, it contains no secrets):
 
 ```
-https://orchardbot.apps.bot-hosting.cloud/api/management-auth/health
+https://tigermarket.apps.bot-hosting.cloud/api/management-auth/health
 ```
 
 | Field | Meaning | Fix |
@@ -86,7 +86,7 @@ Mark each as you go. Use two Discord accounts: **A** = owner/developer, **B** = 
 
 | # | Check | Expected |
 | --- | --- | --- |
-| 1 | `curl -i https://orchardbot.apps.bot-hosting.cloud/api/status` with no cookie | `401`, JSON, no data |
+| 1 | `curl -i https://tigermarket.apps.bot-hosting.cloud/api/status` with no cookie | `401`, JSON, no data |
 | 2 | Open `/` logged out | redirected to `/login` |
 | 3 | Sign in as A | dashboard loads over HTTPS; session cookie is `HttpOnly`, `Secure`, `SameSite=Lax` |
 | 4 | Sign in as B (no roles) | sent back to `/login` with the refusal notice; API returns `403`; no dashboard data |

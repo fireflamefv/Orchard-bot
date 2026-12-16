@@ -100,7 +100,7 @@ Deployment and live-verification steps live in [REDEPLOYMENT.md](REDEPLOYMENT.md
 - `DISCORD_TOKEN` — bot token (unchanged).
 - `DISCORD_CLIENT_ID` — the Discord application ID (the same application as the bot).
 - `DISCORD_CLIENT_SECRET` — the application's OAuth2 client secret. **Read-only from the environment; never printed or sent to the browser.** Missing ⇒ dashboard refuses to start.
-- `DASHBOARD_PUBLIC_URL` — public base URL, e.g. `https://orchardbot.apps.bot-hosting.cloud`. The redirect URI is `DASHBOARD_PUBLIC_URL + /api/management-auth/callback`.
+- `DASHBOARD_PUBLIC_URL` — public base URL, e.g. `https://tigermarket.apps.bot-hosting.cloud`. The redirect URI is `DASHBOARD_PUBLIC_URL + /api/management-auth/callback`.
 - `DISCORD_OAUTH_REDIRECT_URI` — alternative to `DASHBOARD_PUBLIC_URL`; must be the exact registered callback URL.
 - `DASHBOARD_BIND` — bind address (default `127.0.0.1`, e.g. `0.0.0.0` on shared hosting).
 - `DASHBOARD_TRUST_PROXY` — `false` (default), `loopback`, `private` (loopback + RFC1918/ULA, for TLS proxies on a container bridge network), `linklocal`, `uniquelocal`, or a comma-separated list of proxy IPs/CIDRs. `true` is refused because it would trust spoofable headers.
@@ -114,13 +114,13 @@ Deployment and live-verification steps live in [REDEPLOYMENT.md](REDEPLOYMENT.md
 ```dotenv
 DISCORD_CLIENT_ID=123456789012345678
 DISCORD_CLIENT_SECRET=...            # secret environment variable on the host
-DASHBOARD_PUBLIC_URL=https://orchardbot.apps.bot-hosting.cloud
+DASHBOARD_PUBLIC_URL=https://tigermarket.apps.bot-hosting.cloud
 DASHBOARD_BIND=0.0.0.0
 DASHBOARD_TRUST_PROXY=loopback
 ```
 
 Register exactly this redirect URL in the Discord Developer Portal → OAuth2 → Redirects:
-`https://orchardbot.apps.bot-hosting.cloud/api/management-auth/callback`
+`https://tigermarket.apps.bot-hosting.cloud/api/management-auth/callback`
 
 **Files**
 

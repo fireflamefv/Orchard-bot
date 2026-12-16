@@ -52,7 +52,7 @@ function resolveOAuthConfig({ env = process.env, redirectUri } = {}) {
   const uri = String(redirectUri || explicitRedirect || (publicUrl ? publicUrl + CALLBACK_PATH : '')).trim();
   if (!/^\d{5,25}$/.test(clientId)) throw new OAuthConfigurationError('DISCORD_CLIENT_ID must be the numeric Discord application ID.');
   if (!clientSecret) throw new OAuthConfigurationError('DISCORD_CLIENT_SECRET is not set. Discord sign-in cannot work without it.');
-  if (!uri) throw new OAuthConfigurationError('Set DASHBOARD_PUBLIC_URL (e.g. https://orchardbot.apps.bot-hosting.cloud) or DISCORD_OAUTH_REDIRECT_URI.');
+  if (!uri) throw new OAuthConfigurationError('Set DASHBOARD_PUBLIC_URL (e.g. https://tigermarket.apps.bot-hosting.cloud) or DISCORD_OAUTH_REDIRECT_URI.');
   let parsed;
   try { parsed = new URL(uri); } catch { throw new OAuthConfigurationError('The OAuth redirect URI is not a valid absolute URL.'); }
   if (!['https:', 'http:'].includes(parsed.protocol)) throw new OAuthConfigurationError('The OAuth redirect URI must use https:// (http:// is allowed only for localhost testing).');
