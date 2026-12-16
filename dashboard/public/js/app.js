@@ -1,5 +1,5 @@
 'use strict';
-/* Orchard Dashboard — core app: navigation, range filter, API client, helpers, refresh loop */
+/* Tiger Market Dashboard — core app: navigation, range filter, API client, helpers, refresh loop */
 
 const ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ESCAPE_MAP[ch]); }
@@ -213,7 +213,7 @@ function destroyChart(key) {
 }
 function chartDefaults() {
   if (window.Chart) {
-    Chart.defaults.color = getComputedStyle(document.documentElement).getPropertyValue('--text-dim').trim() || '#a99cc8';
+    Chart.defaults.color = getComputedStyle(document.documentElement).getPropertyValue('--text-dim').trim() || '#aca298';
     Chart.defaults.font.family = "'Inter', -apple-system, 'Segoe UI', sans-serif";
   }
 }
@@ -304,7 +304,7 @@ function showPage(id) {
   $$('.page').forEach(p => { p.hidden = p.id !== `page-${id}`; });
   const allItems = NAV.flatMap(s => s.items);
   const found = allItems.find(n => n.id === id);
-  const label = found ? found.label : 'Orchard';
+  const label = found ? found.label : 'Tiger Market';
   $('#pageTitle').textContent = label;
   const crumb = $('#breadcrumb'); if (crumb) crumb.textContent = label;
   $('#rangeBar').hidden = !RANGE_PAGES.has(id);

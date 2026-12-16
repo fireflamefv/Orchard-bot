@@ -6,11 +6,11 @@
  * embed per server, so its overrides live on the guild config as `applicationPanel`:
  *
  *   applicationPanel: {
- *     title: 'Orchard Applications',
+ *     title: 'Tiger Market Applications',
  *     description: '**Want to join…**',
- *     color: '#A435FF',
+ *     color: '#F06D0F',
  *     imageUrl: '',
- *     footer: 'Orchard Applications',
+ *     footer: 'Tiger Market Applications',
  *     footerIconUrl: '',
  *     options: { staff: { label, description, emoji }, media: { … } },
  *   }
@@ -30,9 +30,9 @@ const EMOJI_MAX = 64;
 const MAX_OPTIONS = 25;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-const DEFAULT_TITLE = 'Orchard Applications';
-const DEFAULT_COLOR = '#A435FF';
-const DEFAULT_FOOTER = 'Orchard Applications';
+const DEFAULT_TITLE = 'Tiger Market Applications';
+const DEFAULT_COLOR = '#F06D0F';
+const DEFAULT_FOOTER = 'Tiger Market Applications';
 
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 /** Only real strings are accepted: a number or object in the config is treated as "not set". */
@@ -104,7 +104,7 @@ function validatePanel(input, defaults) {
   else if (title.length > TITLE_MAX) errors.push(`Panel title must be ${TITLE_MAX} characters or fewer.`);
   if (!description) errors.push('Panel description is required.');
   else if (description.length > DESCRIPTION_MAX) errors.push(`Panel description must be ${DESCRIPTION_MAX} characters or fewer (Discord embed limit).`);
-  if (!COLOR_RE.test(color)) errors.push('Panel colour must be a hex value like #A435FF.');
+  if (!COLOR_RE.test(color)) errors.push('Panel colour must be a hex value like #F06D0F.');
   if (imageUrl) {
     if (imageUrl.length > IMAGE_MAX) errors.push(`Banner image URL must be ${IMAGE_MAX} characters or fewer.`);
     else if (!isHttpUrl(imageUrl)) errors.push('Banner image URL must start with http:// or https://.');

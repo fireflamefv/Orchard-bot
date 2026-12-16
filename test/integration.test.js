@@ -221,11 +221,11 @@ async function seed() {
     assert.equal(loginPage.status, 200);
     const loginHtml = loginPage.body.toString('utf8');
     assert.match(loginHtml, /Sign in with Discord/);
-    assert.match(loginHtml, /Orchard Dashboard/);
+    assert.match(loginHtml, /Tiger Market Dashboard/);
     assert.match(loginHtml, /Open sign-in help/);
     assert.doesNotMatch(loginHtml, /ACCESS TOKEN|Access token|accessToken/, 'no shared-token field');
     assert.doesNotMatch(loginHtml, /name="username"|name="password"/, 'no local account form');
-    assert.match(loginHtml, /\/icons\/orchard-192\.png/, 'the real Orchard logo is used, not a placeholder');
+    assert.match(loginHtml, /\/icons\/tiger-192\.png/, 'the real Tiger Market logo is used, not a placeholder');
     // The sign-in flow ends on discord.com. form-action applies to redirect targets too, so a
     // 'self'-only policy silently blocks the whole sign-in — the browser never leaves the page.
     assert.match(String(loginPage.headers['content-security-policy'] || ''), /form-action 'self' https:\/\/discord\.com/);
@@ -234,7 +234,7 @@ async function seed() {
     assert.equal(loginJs.status, 200);
     assert.match(String(loginJs.headers['cache-control'] || ''), /no-store/, 'the sign-in script is never cached');
     assert.match(loginJs.body.toString('utf8'), /location\.assign/, 'the build navigates instead of posting the form');
-    const logo = await rawGet('/icons/orchard-192.png');
+    const logo = await rawGet('/icons/tiger-192.png');
     assert.equal(logo.status, 200, 'the logo asset is served');
     assert.match(String(logo.headers['content-type'] || ''), /image\/png/);
     assert.equal((await rawGet('/index.html')).status, 302);
@@ -611,7 +611,7 @@ async function seed() {
     const r = await fetch(`${BASE}/`);
     const body = await r.text();
     assert.equal(r.status, 200);
-    assert.match(body, /Orchard/i);
+    assert.match(body, /Tiger Market/i);
   });
 
   await step('GET /api/status reports bot + storage', async () => {
@@ -818,8 +818,8 @@ async function seed() {
     assert.equal(status, 200);
     assert.equal(body.guildId, GUILD_ID);
     const panel = body.panel;
-    assert.equal(panel.title, 'Orchard Client Support');
-    assert.equal(panel.color, '#A435FF');
+    assert.equal(panel.title, 'Tiger Market Client Support');
+    assert.equal(panel.color, '#F06D0F');
     assert.equal(panel.footer, 'Please open only one ticket at a time.');
     assert.ok(Array.isArray(panel.types) && panel.types.length === 5);
     assert.deepEqual(panel.types.map(t => t.id), ['support', 'report', 'billing', 'miscellaneous', 'bug_report']);
@@ -1078,7 +1078,7 @@ async function seed() {
     const cookie = await loginAs(users.developer, 3739);
     const home = await rawPub('/', { headers: { cookie } });
     assert.equal(home.status, 200);
-    assert.match(home.body.toString('utf8'), /Orchard/i);
+    assert.match(home.body.toString('utf8'), /Tiger Market/i);
     const api = await rawPub('/api/status', { headers: { cookie } });
     assert.equal(api.status, 200);
     const dash = JSON.parse(api.body.toString('utf8'));

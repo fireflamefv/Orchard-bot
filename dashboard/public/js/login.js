@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard sign-in page: Discord sign-in, optional operator access code, and failure explanations.
+/* Tiger Market sign-in page: Discord sign-in, optional operator access code, and failure explanations.
    No secret is ever echoed back or stored in the page. */
 
 document.addEventListener('DOMContentLoaded', () => {

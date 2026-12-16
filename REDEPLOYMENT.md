@@ -52,14 +52,14 @@ Nothing here has been executed against the live host from this workspace. The st
 
 ## 3. First sign-in (bootstrap)
 
-1. Open `https://orchardbot.apps.bot-hosting.cloud/`. You should be redirected to `/login` and see the purple sign-in card.
+1. Open `https://orchardbot.apps.bot-hosting.cloud/`. You should be redirected to `/login` and see the orange sign-in card.
 2. Click **Sign in with Discord** and approve. You land back on the dashboard.
 3. If you are the **server owner** and no Developer Role exists yet, run `/setupdevrole` in Discord, pick the role, and confirm. Then reload the dashboard. (Not the owner and no Developer Role yet? The owner must run it, or the host operator runs the recovery command in section 4.1.)
 4. Anyone without the Developer Role or a Management Role is sent back to `/login` with a refusal notice (HTTP `403` for API clients) — test this with a second account or by removing your own Developer Role temporarily.
 
 ### 3.1 The page you see tells you which build is running
 
-The old build shows **"This dashboard is protected by an access token"** with an `ACCESS TOKEN` field, or a **"Management sign-in"** username/password card. Those screens do not exist in this branch. If you still see them after restarting, the host is running old code (check the deployed commit and that the process actually restarted). The new build shows **"Orchard Dashboard — This dashboard is protected by Discord sign-in."** with a **Sign in with Discord** button and an info button for sign-in help.
+The old build shows **"This dashboard is protected by an access token"** with an `ACCESS TOKEN` field, or a **"Management sign-in"** username/password card. Those screens do not exist in this branch. If you still see them after restarting, the host is running old code (check the deployed commit and that the process actually restarted). The new build shows **"Tiger Market Dashboard — This dashboard is protected by Discord sign-in."** with a **Sign in with Discord** button and an info button for sign-in help.
 
 If you set `DASHBOARD_DEV_ACCESS_CODE`: open the info button on `/login`, enter the code, and you are in. It cannot change role settings. Remove the variable and restart once normal Discord sign-in works.
 
@@ -103,7 +103,7 @@ Mark each as you go. Use two Discord accounts: **A** = owner/developer, **B** = 
 | 15 | Application review: staff with only the configured staff role clicks Accept/Deny | still works (traditional flow preserved) |
 | 16 | Application review as a Management Role holder without the staff role | works |
 | 17 | Remove B's Management Role mid-session, click a review button | refused |
-| 18 | Responsive pass: dashboard, Settings, Staff Profiles, Heatmap, and the `/login` card at ~390 px and ~1440 px | purple theme intact, no horizontal scroll, nav usable |
+| 18 | Responsive pass: dashboard, Settings, Staff Profiles, Heatmap, and the `/login` card at ~390 px and ~1440 px | orange theme intact, no horizontal scroll, nav usable |
 | 18b | If a developer access code is configured: use it from `/login`, then try to save Management Roles | signed in as "Developer access code"; role save refused; an activity-log entry "Developer access code sign-in" appears |
 | 19 | Host-console recovery (optional, on a staging server): delete a throwaway Developer Role, then `node scripts/recover-developer-role.js --status`, then `node scripts/recover-developer-role.js <SERVER_ID> <ROLE_ID> --confirm` | status prints the current config; recovery verifies with Discord and audits `host-console`; no owner/staff bypass appears |
 

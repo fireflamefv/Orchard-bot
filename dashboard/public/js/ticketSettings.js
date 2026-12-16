@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Ticket Settings: web editor for the ticket system configuration.
+/* Tiger Market — Ticket Settings: web editor for the ticket system configuration.
  * Channels/roles/categories are picked from live Discord lists when the bot client is reachable;
  * otherwise raw IDs can be typed in. Saves straight to the shared guild config (applies immediately). */
 const O8 = () => window.Orchard;

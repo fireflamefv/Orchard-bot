@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Categories page */
+/* Tiger Market — Categories page */
 const O5 = () => window.Orchard;
 
 async function renderCategories() {
@@ -25,12 +25,12 @@ async function renderCategories() {
       data: {
         labels: data.categories.map(c => c.name),
         datasets: [
-          { label: 'Total (range)', data: data.categories.map(c => c.total), backgroundColor: '#A435FF', borderRadius: 7 },
+          { label: 'Total (range)', data: data.categories.map(c => c.total), backgroundColor: '#F06D0F', borderRadius: 7 },
         ],
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: 'rgba(164,53,255,.12)' }, ticks: { precision: 0 } } },
+        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: 'rgba(240,109,15,.12)' }, ticks: { precision: 0 } } },
         plugins: { legend: { display: false } },
       },
     });
@@ -39,7 +39,7 @@ async function renderCategories() {
   $('#categoryCards').innerHTML = data.categories.map(c => {
     const isTop = data.mostPopularCategory && data.mostPopularCategory.id === c.id;
     return `<div class="category-card${isTop ? ' top' : ''}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="category-emoji">${escapeHtml(c.emoji)}</div>${isTop ? '<span class="chip chip-purple">Most popular</span>' : ''}</div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="category-emoji">${escapeHtml(c.emoji)}</div>${isTop ? '<span class="chip chip-accent">Most popular</span>' : ''}</div>
       <div class="category-name">${escapeHtml(c.name)}</div>
       <div class="category-stats">
         <div><b>${fmtNumber(c.total)}</b>Total (range)</div>

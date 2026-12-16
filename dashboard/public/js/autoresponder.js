@@ -1,4 +1,4 @@
-/* Orchard — Auto Responder module (Dyno-style flow, dashboard styling) */
+/* Tiger Market — Auto Responder module (Dyno-style flow, dashboard styling) */
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -138,7 +138,7 @@ function renderList() {
     return `<div class="ar-card ${r.enabled ? '' : 'off'}">
       <div class="ar-card-top">
         <span class="ar-card-trigger">${esc(r.trigger)}</span>
-        <span class="chip chip-purple">${esc(TYPE_LABEL[r.type] || r.type)}</span>
+        <span class="chip chip-accent">${esc(TYPE_LABEL[r.type] || r.type)}</span>
       </div>
       <div class="ar-card-meta">${scope.join('')}</div>
       <div class="ar-card-preview">${esc(summary(r))}</div>
@@ -331,7 +331,7 @@ function fillEmbedInputs(embed) {
   $('arEmbedUrl').value = e.url || '';
   $('arEmbedDescription').value = e.description || '';
   $('arColor').value = e.color || '';
-  $('arColorPick').value = /^#[0-9a-fA-F]{6}$/.test(e.color || '') ? e.color : '#a435ff';
+  $('arColorPick').value = /^#[0-9a-fA-F]{6}$/.test(e.color || '') ? e.color : '#f06d0f';
   $('arAuthor').value = e.author || '';
   $('arAuthorUrl').value = e.authorUrl || '';
   $('arAuthorIcon').value = e.authorIcon || '';
@@ -390,7 +390,7 @@ function sampleText(value) {
 }
 
 function dcHead() {
-  return `<div class="ar-dc-head"><span class="ar-dc-avatar">🍊</span><span class="ar-dc-name">Orchard</span><span class="ar-dc-bot">BOT</span><span class="ar-dc-time">Today</span></div>`;
+  return `<div class="ar-dc-head"><span class="ar-dc-avatar"><img src="icons/tiger-192.png" alt="Tiger Market"></span><span class="ar-dc-name">Tiger Market</span><span class="ar-dc-bot">BOT</span><span class="ar-dc-time">Today</span></div>`;
 }
 
 function renderEmbedPreview() {
@@ -405,7 +405,7 @@ function renderEmbedPreview() {
   if (e.image) parts.push(`<img class="ar-dc-embed-img" src="${esc(e.image)}" alt="">`);
   if (e.thumbnail) parts.push(`<img class="ar-dc-embed-thumb" src="${esc(e.thumbnail)}" alt="">`);
   if (e.footer) parts.push(`<div class="ar-dc-embed-footer">${esc(sampleText(e.footer))}</div>`);
-  const color = /^#[0-9a-fA-F]{6}$/.test(e.color) ? e.color : '#a435ff';
+  const color = /^#[0-9a-fA-F]{6}$/.test(e.color) ? e.color : '#f06d0f';
   $('arEmbedPreview').innerHTML = dcHead() + (parts.length
     ? `<div class="ar-dc-embed" style="border-left-color:${color}">${parts.join('')}</div>`
     : '<p class="ar-dc-empty">Add a title, description or other content to preview the embed.</p>');
@@ -416,7 +416,7 @@ function blankNode(kind) {
   if (kind === 'media') return { kind, urls: [''] };
   if (kind === 'section') return { kind, content: '', thumbnail: '' };
   if (kind === 'links') return { kind, links: [{ label: '', url: '' }] };
-  return { kind: 'container', accent: '#a435ff', children: [{ kind: 'text', content: '' }] };
+  return { kind: 'container', accent: '#f06d0f', children: [{ kind: 'text', content: '' }] };
 }
 
 function locate(path) {
@@ -480,8 +480,8 @@ function compNodeHTML(node, path, isChild) {
   }
   return `<div class="ar-node">${head('Container')}<div class="ar-node-body">
     <div class="ar-color-row"><span class="ar-label">Accent</span>
-      <input type="color" data-comp-field="accent" data-path="${path}" value="${/^#[0-9a-fA-F]{6}$/.test(node.accent) ? node.accent : '#a435ff'}">
-      <span class="ar-swatch" style="background:${esc(node.accent || '#a435ff')}"></span>
+      <input type="color" data-comp-field="accent" data-path="${path}" value="${/^#[0-9a-fA-F]{6}$/.test(node.accent) ? node.accent : '#f06d0f'}">
+      <span class="ar-swatch" style="background:${esc(node.accent || '#f06d0f')}"></span>
       <span class="field-hint">Groups the components below in a coloured card.</span>
     </div>
     <div class="ar-child-list">
@@ -525,7 +525,7 @@ function previewNode(node) {
   if (node.kind === 'media') return `<div class="ar-dc-media">${(node.urls || []).filter(Boolean).map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>`;
   if (node.kind === 'section') return `${node.thumbnail ? `<img class="ar-dc-embed-thumb" src="${esc(node.thumbnail)}" alt="">` : ''}<div class="ar-dc-text">${esc(sampleText(node.content))}</div>`;
   if (node.kind === 'links') return `<div class="ar-dc-links">${(node.links || []).filter(l => l.label).map(l => `<span class="ar-dc-link">${esc(l.label)}</span>`).join('')}</div>`;
-  const color = /^#[0-9a-fA-F]{6}$/.test(node.accent || '') ? node.accent : '#a435ff';
+  const color = /^#[0-9a-fA-F]{6}$/.test(node.accent || '') ? node.accent : '#f06d0f';
   return `<div class="ar-dc-container" style="border-left-color:${color}">${(node.children || []).map(previewNode).join('') || '<span class="ar-dc-empty">Empty container</span>'}</div>`;
 }
 
@@ -609,7 +609,7 @@ function collect() {
       try { const u = new URL(value); if (!['http:', 'https:'].includes(u.protocol)) throw Error(); }
       catch { errors.push(`${key} must be a valid http(s) URL.`); }
     }
-    if (embed.color && !/^#[0-9a-fA-F]{6}$/.test(embed.color)) errors.push('Colour must be a six-digit hex value like #a435ff.');
+    if (embed.color && !/^#[0-9a-fA-F]{6}$/.test(embed.color)) errors.push('Colour must be a six-digit hex value like #f06d0f.');
     if (embed.url && !embed.title.trim()) errors.push('A title URL needs a title.');
     if (!embed.title.trim() && !embed.description.trim() && !embed.author.trim() && !embed.footer.trim() && !embed.image && !embed.thumbnail && !embed.fields.length) {
       errors.push('Add some embed content first.');

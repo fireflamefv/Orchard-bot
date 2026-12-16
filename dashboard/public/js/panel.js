@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Ticket Panel editor (edit panel embed, ticket options, questions; live Discord-style preview; save → validate → persist → resync) */
+/* Tiger Market — Ticket Panel editor (edit panel embed, ticket options, questions; live Discord-style preview; save → validate → persist → resync) */
 const O8 = () => window.Orchard;
 
 const QUESTION_TYPES = [
@@ -48,7 +48,7 @@ function collectErrors(panel) {
   const desc = String(panel.description || '').trim();
   if (!desc) errors.push('Panel description is required.');
   if (desc.length > 4096) errors.push('Panel description must be 4096 characters or fewer.');
-  if (!COLOR_RE.test(String(panel.color || '').trim())) errors.push('Accent colour must be a hex value like #A435FF.');
+  if (!COLOR_RE.test(String(panel.color || '').trim())) errors.push('Accent colour must be a hex value like #F06D0F.');
   const img = String(panel.imageUrl || '').trim();
   if (img && (!isHttpUrl(img) || img.length > 512)) errors.push('Banner image must be an http(s) URL of at most 512 characters.');
   if (String(panel.footer || '').length > 2048) errors.push('Footer must be 2048 characters or fewer.');
@@ -116,9 +116,9 @@ function renderStaticFields() {
   document.getElementById('panelTitle').value = p.title || '';
   document.getElementById('panelDescription').value = p.description || '';
   document.getElementById('panelDescCounter').textContent = String((p.description || '').length);
-  document.getElementById('panelColorText').value = p.color || '#A435FF';
+  document.getElementById('panelColorText').value = p.color || '#F06D0F';
   const picker = document.getElementById('panelColorPicker');
-  picker.value = COLOR_RE.test(p.color || '') ? p.color.toLowerCase() : '#a435ff';
+  picker.value = COLOR_RE.test(p.color || '') ? p.color.toLowerCase() : '#f06d0f';
   document.getElementById('panelImageUrl').value = p.imageUrl || '';
   document.getElementById('panelFooter').value = p.footer || '';
   document.getElementById('panelFooterIconUrl').value = p.footerIconUrl || '';
@@ -205,7 +205,7 @@ function renderPreview() {
     if (tabs) tabs.innerHTML = '';
     return;
   }
-  const color = COLOR_RE.test(p.color || '') ? p.color : '#A435FF';
+  const color = COLOR_RE.test(p.color || '') ? p.color : '#F06D0F';
   const embed = document.getElementById('discordPanelPreview');
   if (embed) {
     const img = isHttpUrl(p.imageUrl) ? `<img class="de-image" alt="Banner" id="deBanner">` : '';

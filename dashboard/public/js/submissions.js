@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Submissions: every application members have submitted, with the same
+/* Tiger Market — Submissions: every application members have submitted, with the same
  * Accept / Deny (and optional reason) the review-channel buttons offer. */
 const O8 = () => window.Orchard;
 
@@ -25,7 +25,7 @@ const STATUS_CHIP = {
   denied: '<span class="chip chip-red">Denied</span>',
   cancelled: '<span class="chip chip-red">Cancelled</span>',
 };
-const statusChip = s => STATUS_CHIP[s] || `<span class="chip chip-purple">${esc(String(s || 'Unknown'))}</span>`;
+const statusChip = s => STATUS_CHIP[s] || `<span class="chip chip-accent">${esc(String(s || 'Unknown'))}</span>`;
 const typeLabel = t => (t === 'media' ? 'Media Rank' : t === 'staff' ? 'Support Staff' : esc(String(t || '?')));
 
 function accentTile(label, value, accent, sub) {

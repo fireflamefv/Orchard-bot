@@ -11,17 +11,17 @@ const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'dashboard/public/index.html'), 'utf8');
 const js = fs.readFileSync(path.join(root, 'dashboard/public/js/appPanels.js'), 'utf8');
 
-const DEFAULT_DESCRIPTION = '**Want to join the Orchard staff team?**\n\nSelect Support Staff below.';
+const DEFAULT_DESCRIPTION = '**Want to join the Tiger Market staff team?**\n\nSelect Support Staff below.';
 const defaults = {
-  title: 'Orchard Applications',
+  title: 'Tiger Market Applications',
   description: DEFAULT_DESCRIPTION,
-  color: '#A435FF',
+  color: '#F06D0F',
   imageUrl: '',
-  footer: 'Orchard Applications',
+  footer: 'Tiger Market Applications',
   footerIconUrl: '',
   options: [
-    { value: 'staff', label: 'Support Staff Application', description: 'Apply to join the Orchard staff team.', emoji: '🛡️' },
-    { value: 'media', label: 'Media Rank Application', description: 'Apply for the Orchard Media rank.', emoji: '📹' },
+    { value: 'staff', label: 'Support Staff Application', description: 'Apply to join the Tiger Market staff team.', emoji: '🛡️' },
+    { value: 'media', label: 'Media Rank Application', description: 'Apply for the Tiger Market Media rank.', emoji: '📹' },
   ],
 };
 
@@ -87,21 +87,21 @@ const click = id => $(id).dispatchEvent(new window.MouseEvent('click', { bubbles
   await tick(20);
 
   // ── Loaded into the form and the preview ────────────────────────────────
-  assert.equal($('appPanelTitle').value, 'Orchard Applications');
+  assert.equal($('appPanelTitle').value, 'Tiger Market Applications');
   assert.equal($('appPanelDescription').value, DEFAULT_DESCRIPTION);
-  assert.equal($('appPanelColorText').value, '#A435FF');
-  assert.equal($('appPanelFooter').value, 'Orchard Applications');
+  assert.equal($('appPanelColorText').value, '#F06D0F');
+  assert.equal($('appPanelFooter').value, 'Tiger Market Applications');
   assert.equal(document.querySelectorAll('#appPanelOptions [data-option]').length, 2, 'both application types are editable');
-  assert.match($('appPickerPreview').textContent, /Orchard Applications/);
-  assert.match($('appPickerPreview').textContent, /Want to join the Orchard staff team/);
+  assert.match($('appPickerPreview').textContent, /Tiger Market Applications/);
+  assert.match($('appPickerPreview').textContent, /Want to join the Tiger Market staff team/);
   assert.match($('appPickerPreview').innerHTML, /<strong>/, 'Discord markdown is previewed');
   assert.match($('appPickerChoices').textContent, /Support Staff Application/);
   assert.equal($('appPanelsDeleteBtn').disabled, true, 'nothing is posted yet');
   assert.equal($('appPanelDirtyHint').hidden, true);
 
   // ── Editing updates the preview and marks the form dirty ────────────────
-  type('appPanelTitle', 'Apply to Orchard');
-  assert.match($('appPickerPreview').textContent, /Apply to Orchard/);
+  type('appPanelTitle', 'Apply to Tiger Market');
+  assert.match($('appPickerPreview').textContent, /Apply to Tiger Market/);
   assert.equal($('appPanelDirtyHint').hidden, false, 'unsaved changes are flagged');
 
   type('appPanelColorText', '#00FF88');
@@ -122,7 +122,7 @@ const click = id => $(id).dispatchEvent(new window.MouseEvent('click', { bubbles
   assert.equal(window.__calls.puts.length, 1);
   const sent = window.__calls.puts[0];
   assert.equal(sent.guildId, 'g1');
-  assert.equal(sent.panel.title, 'Apply to Orchard');
+  assert.equal(sent.panel.title, 'Apply to Tiger Market');
   assert.equal(sent.panel.color, '#00FF88');
   assert.equal(sent.panel.description, 'Pick the application you want.');
   assert.equal(sent.panel.options[0].label, 'Join the team');
@@ -135,7 +135,7 @@ const click = id => $(id).dispatchEvent(new window.MouseEvent('click', { bubbles
   // ── Revert restores the last saved panel ────────────────────────────────
   type('appPanelTitle', 'Scratch that');
   click('appPanelRevertBtn');
-  assert.equal($('appPanelTitle').value, 'Apply to Orchard');
+  assert.equal($('appPanelTitle').value, 'Apply to Tiger Market');
   assert.equal($('appPanelDirtyHint').hidden, true);
 
   // ── Footer icon ─────────────────────────────────────────────────────────
@@ -153,12 +153,12 @@ const click = id => $(id).dispatchEvent(new window.MouseEvent('click', { bubbles
   assert.equal(window.__calls.puts.length, beforeEmptyFooter, 'an icon without footer text is refused before the request');
   assert.match($('appPanelErrorList').textContent, /footer text/i);
 
-  type('appPanelFooter', 'Orchard Applications');
+  type('appPanelFooter', 'Tiger Market Applications');
   click('appPanelSaveBtn');
   await tick(60);
   const iconSave = window.__calls.puts[window.__calls.puts.length - 1];
   assert.equal(iconSave.panel.footerIconUrl, 'https://cdn.example.com/icon.png', 'the icon is part of the saved panel');
-  assert.equal(iconSave.panel.footer, 'Orchard Applications');
+  assert.equal(iconSave.panel.footer, 'Tiger Market Applications');
 
   // ── Validation blocks a bad colour without calling the API ──────────────
   type('appPanelColorText', 'purple');
@@ -171,8 +171,8 @@ const click = id => $(id).dispatchEvent(new window.MouseEvent('click', { bubbles
 
   // ── Reset to defaults fills the built-in panel (still unsaved) ──────────
   click('appPanelResetBtn');
-  assert.equal($('appPanelTitle').value, 'Orchard Applications');
-  assert.equal($('appPanelFooter').value, 'Orchard Applications');
+  assert.equal($('appPanelTitle').value, 'Tiger Market Applications');
+  assert.equal($('appPanelFooter').value, 'Tiger Market Applications');
   assert.equal(document.querySelector('#appPanelOptions [data-option="staff"] [data-ofield="label"]').value, 'Support Staff Application');
   assert.equal($('appPanelErrors').hidden, true);
   assert.equal($('appPanelDirtyHint').hidden, false, 'resetting is an unsaved change');

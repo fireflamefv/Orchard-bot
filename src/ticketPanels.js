@@ -29,11 +29,11 @@ const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 /** Legacy hardcoded configuration, copied verbatim as the migration default. */
 const LEGACY_DEFAULT_PANEL = {
-  title: 'Orchard Client Support',
+  title: 'Tiger Market Client Support',
   description: [
     '**🎫 Support Ticket**', '', '**Need help? Select the ticket type that best matches your request.**', '',
     '**💰 Billing Ticket**', 'For billing, purchases, payments, or other payment-related questions.', '',
-    '**🚨 Report Ticket**', 'Use this to report:', '• Users claiming Orchard is malware', '• Unofficial YouTube videos promoting fake Orchard clients containing malware', '• Users asking to receive Orchard+, Booster Orchard, or other paid perks for free', '',
+    '**🚨 Report Ticket**', 'Use this to report:', '• Users claiming Tiger Market is malware', '• Unofficial YouTube videos promoting fake Tiger Market clients containing malware', '• Users asking to receive Tiger Market+, Booster Tiger Market, or other paid perks for free', '',
     '**❓ Miscellaneous Ticket**', "For questions or issues that don't fit into the other ticket categories.", '',
     '**🛠️ Support Ticket**', 'For general support, server help, or questions that require assistance.', '', '---', '',
     '### ⚠️ Before Opening a Ticket', '', '**Please choose the appropriate ticket type and TELL US WHY you are making the ticket.**', '',
@@ -44,7 +44,7 @@ const LEGACY_DEFAULT_PANEL = {
     'Please **do not open a ticket asking for configs** if they are already available there.', '',
     '**Please select the appropriate ticket type below to get started!**',
   ].join('\n'),
-  color: '#A435FF',
+  color: '#F06D0F',
   imageUrl: '',
   footer: 'Please open only one ticket at a time.',
   footerIconUrl: '',
@@ -56,14 +56,14 @@ const LEGACY_DEFAULT_PANEL = {
       { id: 'reported_username', label: "Username of the person you're reporting", inputType: 'short', placeholder: 'Username', required: true, options: [] },
       { id: 'reported_reason', label: 'What did they do?', inputType: 'paragraph', placeholder: 'Describe what happened.', required: true, options: [] },
     ] },
-    { id: 'billing', label: 'Billing Ticket', emoji: '💵', description: 'Billing for Orchard Nitro and Orchard+', modalTitle: 'Billing Ticket', panelName: 'Billing Panel', enabled: true, questions: [
+    { id: 'billing', label: 'Billing Ticket', emoji: '💵', description: 'Billing for Tiger Market Nitro and Tiger Market+', modalTitle: 'Billing Ticket', panelName: 'Billing Panel', enabled: true, questions: [
       { id: 'billing_issue', label: "What's your Billing issue?", inputType: 'paragraph', placeholder: 'Describe your billing issue.', required: true, options: [] },
     ] },
     { id: 'miscellaneous', label: 'Miscellaneous Ticket', emoji: '❓', description: "Questions that don't fit another category", modalTitle: 'Miscellaneous Ticket', panelName: 'Miscellaneous Panel', enabled: true, questions: [
       { id: 'details', label: 'What can we help you with?', inputType: 'paragraph', placeholder: 'Tell us what you need help with.', required: true, options: [] },
     ] },
-    { id: 'bug_report', label: 'Bug Report', emoji: '🐛', description: 'Report an Orchard bug with proof', modalTitle: 'Bug Report', panelName: 'Bug Report Panel', enabled: true, questions: [
-      { id: 'bug_details', label: 'Describe the bug and provide proof', inputType: 'paragraph', placeholder: 'Include your Orchard version, steps to reproduce, and proof.', required: true, options: [] },
+    { id: 'bug_report', label: 'Bug Report', emoji: '🐛', description: 'Report a Tiger Market bug with proof', modalTitle: 'Bug Report', panelName: 'Bug Report Panel', enabled: true, questions: [
+      { id: 'bug_details', label: 'Describe the bug and provide proof', inputType: 'paragraph', placeholder: 'Include your Tiger Market version, steps to reproduce, and proof.', required: true, options: [] },
     ] },
   ],
 };
@@ -159,7 +159,7 @@ function validatePanel(input) {
   const footerIconUrl = trim(input.footerIconUrl);
   if (!title || title.length > 256) errors.push('Panel title is required and must be 256 characters or fewer.');
   if (!description || description.length > 4096) errors.push('Panel description is required and must be 4096 characters or fewer (Discord embed limit).');
-  if (!COLOR_RE.test(color)) errors.push('Panel colour must be a hex value like #A435FF.');
+  if (!COLOR_RE.test(color)) errors.push('Panel colour must be a hex value like #F06D0F.');
   if (imageUrl) {
     if (imageUrl.length > 512) errors.push('Image URL must be 512 characters or fewer.');
     else { try { const u = new URL(imageUrl); if (!/^https?:$/.test(u.protocol)) errors.push('Image URL must start with http:// or https://.'); } catch { errors.push('Image URL is not a valid URL.'); } }
@@ -266,7 +266,7 @@ async function recordPanelMessage(guildId, channelId, messageId) {
   } catch (err) { console.error('[ticketPanels] recordPanelMessage failed:', err.message); return false; }
 }
 
-function colorInt(hex) { return Number.parseInt(String(hex || '#A435FF').replace('#', ''), 16); }
+function colorInt(hex) { return Number.parseInt(String(hex || '#F06D0F').replace('#', ''), 16); }
 
 /** The ticket panel message payload (embed + one String select menu). */
 function buildPanelPayload(panel) {

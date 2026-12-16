@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-/* Orchard — Management Roles multi-select (Settings page).
+/* Tiger Market — Management Roles multi-select (Settings page).
  *
  * The server stores one revision number per guild. This module:
  *   • keeps the user's unsaved selection when the page re-renders,

@@ -216,11 +216,11 @@ function createDiscordOAuth({
     const displayName = (user && (user.global_name || user.display_name || user.username)) || 'Unknown';
     const username = (user && user.username) || displayName;
     const payload = {
-      username: 'Orchard Dashboard',
+      username: 'Tiger Market Dashboard',
       allowed_mentions: { parse: [] },
       embeds: [{
         title: via === 'code' ? 'Dashboard sign-in (access code)' : 'Dashboard sign-in',
-        color: 0xA435FF,
+        color: 0xF06D0F,
         description: `**${username}**${displayName !== username ? ` (${displayName})` : ''}`,
         thumbnail: user && user.id ? { url: avatarFor(user) } : undefined,
         fields: [
@@ -228,7 +228,7 @@ function createDiscordOAuth({
           ...(guildName ? [{ name: 'Server', value: String(guildName).slice(0, 100), inline: true }] : []),
         ],
         timestamp: new Date(now()).toISOString(),
-        footer: { text: 'Orchard dashboard' },
+        footer: { text: 'Tiger Market dashboard' },
       }],
     };
     // Fire and forget: sign-in must not depend on Discord accepting the webhook.

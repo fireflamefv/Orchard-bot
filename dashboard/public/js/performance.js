@@ -46,7 +46,7 @@ async function compare() {
     $('cmpTrend').innerHTML = data.trend.map(t => `<tr><td>${esc(t.from)}–${esc(t.to)}</td>${t.staff.map(s => `<td>${s.recordedActivity == null ? 'No data' : esc(number(s.recordedActivity))}</td>`).join('')}</tr>`).join('');
     if (state.chart) state.chart.destroy();
     if (typeof Chart !== 'undefined') {
-      const colors = ['#a855f7','#43c3c1','#f8b84e','#ef6f91','#7297ff','#dba5ff','#60be85','#ef995e','#d274a4','#96bc54'];
+      const colors = ['#F06D0F','#43c3c1','#f8b84e','#ef6f91','#fb923c','#ea580c','#60be85','#fdba74','#d97706','#96bc54'];
       state.chart = new Chart($('cmpChart'), { type: 'line', data: { labels: data.trend.map(t => t.from), datasets: data.rows.map((r,i) => ({ label: r.name || r.id, data: data.trend.map(t => t.staff[i].recordedActivity), borderColor: colors[i], tension: .2, spanGaps: false })) }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
     }
     $('cmpResults').hidden = false;

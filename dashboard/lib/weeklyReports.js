@@ -77,7 +77,7 @@ async function generate(guild, cfg, now = new Date()) {
 }
 function embed(report, cfg) {
   const { period, rows } = report;
-  const e = new EmbedBuilder().setColor(0xA435FF).setTitle('Weekly staff performance — recorded evidence').setDescription(`Full local days ${period.from} through ${period.to} (${period.timezone}). Ticket volume is not a measure of staff quality.\nData can be incomplete; No data is not zero. Showing up to 8 staff with recorded evidence, sorted by ID.`);
+  const e = new EmbedBuilder().setColor(0xF06D0F).setTitle('Weekly staff performance — recorded evidence').setDescription(`Full local days ${period.from} through ${period.to} (${period.timezone}). Ticket volume is not a measure of staff quality.\nData can be incomplete; No data is not zero. Showing up to 8 staff with recorded evidence, sorted by ID.`);
   const active = rows.filter(r => r.recordedActivity != null).sort((a, b) => a.id.localeCompare(b.id));
   if (cfg.sections.includes('statistics')) {
     const lines = active.slice(0, 8).map(r => `**${safeName(r.name || r.id)}** · participated ${count(r.participated)}, handled ${count(r.handled)}, closed ${count(r.closed)}, recorded solo ${count(r.solo)}, messages ${count(r.messages)}\nResponse ${duration(r.avgFirstResponseMs)} (n=${r.responseSamples}) · handling ${duration(r.avgHandlingMs)} (n=${r.handlingSamples})`);

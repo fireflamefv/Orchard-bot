@@ -42,7 +42,7 @@ async function seed() {
     for (const s of assigned) { const m = 1 + Math.floor(rand() * 6); msgs[s.id] = m; staffMessages += m; }
     const reasons = [
       'how to download the mod', 'how to download the mod', 'how to download the mod',
-      'Orchard is crashing on launch', 'Orchard is crashing on launch',
+      'Tiger Market is crashing on launch', 'Tiger Market is crashing on launch',
       'I lost my config file', 'how do I install Fabric', 'payment not received',
     ];
     const reasonText = i % 9 !== 4 ? reasons[i % reasons.length] : null; // every 9th stays unrecorded (pre-feature)
@@ -113,7 +113,7 @@ async function seed() {
   const { startDashboard } = require('../dashboard/server');
   const fakeClient = {
     isReady: () => true,
-    user: { tag: 'Orchard Preview#0001', username: 'Orchard Preview' },
+    user: { tag: 'Tiger Market Preview#0001', username: 'Tiger Market Preview' },
     guilds: { cache: new Map([['preview-guild', {}]]) },
     uptime: 1000,
   };

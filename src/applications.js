@@ -44,29 +44,29 @@ let timeoutRecoveryStarted = false;
 
 const DEFAULT_APPLICATIONS = {
   staff: {
-    name: 'Support Staff Application', description: 'Apply to join the Orchard staff team.', emoji: '🛡️',
+    name: 'Support Staff Application', description: 'Apply to join the Tiger Market staff team.', emoji: '🛡️',
     questions: [
       { id: 'q1', label: 'How old are you? Do not lie.', type: 'choice', options: [{ label: '10-12', value: '10-12' }, { label: '13-14', value: '13-14' }, { label: '15-16', value: '15-16' }, { label: '17-18', value: '17-18' }, { label: '19+', value: '19+' }] },
       { id: 'q2', label: 'Do you, at the time of applying, have a functioning microphone?', type: 'choice', options: ['Yes', 'No'] },
       { id: 'q3', label: 'Will you be able to speak using that microphone to verify your age?', type: 'choice', options: ['Yes', 'No'] },
-      { id: 'q4', label: 'How much experience do you have with Orchard Client?', type: 'text', placeholder: 'Describe your experience with Orchard Client.' },
-      { id: 'q5', label: 'Are you doing or have you done anything for us before (e.g. Media, Tester, Orchard+)?', type: 'text', placeholder: 'Tell us what you have done for Orchard.' },
+      { id: 'q4', label: 'How much experience do you have with Tiger Market Client?', type: 'text', placeholder: 'Describe your experience with Tiger Market Client.' },
+      { id: 'q5', label: 'Are you doing or have you done anything for us before (e.g. Media, Tester, Tiger Market+)?', type: 'text', placeholder: 'Tell us what you have done for Tiger Market.' },
       { id: 'q6', label: 'Why should we make you support staff?', type: 'text', placeholder: 'Explain why you should be support staff.' },
       { id: 'q7', label: 'What skills would you say make you a good support staff?', type: 'text', placeholder: 'Tell us about your relevant skills.' },
       { id: 'q8', label: 'What is your greatest strength?', type: 'text', placeholder: 'Describe your greatest strength.' },
       { id: 'q9', label: 'What is your greatest weakness?', type: 'text', placeholder: 'Describe your greatest weakness.' },
       { id: 'q10', label: 'Can you promise to be active and handle all tickets professionally and with composure?', type: 'choice', options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
-      { id: 'q11', label: 'Did you use AI? AI is strictly prohibited and will result in an blacklist from all Orchard products.', type: 'choice', options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
+      { id: 'q11', label: 'Did you use AI? AI is strictly prohibited and will result in an blacklist from all Tiger Market products.', type: 'choice', options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
       { id: 'q12', label: 'Did you lie in this application?', type: 'choice', options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
       { id: 'q13', label: 'Would you also like to be a chat moderator?', type: 'choice', options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
     ],
   },
   media: {
-    name: 'Media Rank Application', description: 'Apply for the Orchard Media rank.', emoji: '📹',
+    name: 'Media Rank Application', description: 'Apply for the Tiger Market Media rank.', emoji: '📹',
     questions: [
       { id: 'q1', label: 'What is your channel link?', type: 'text', placeholder: 'YouTube or TikTok channel link.' },
       { id: 'q2', label: 'How many subscribers / followers do you have?', type: 'text', placeholder: 'Enter your current subscriber / follower count.' },
-      { id: 'q3', label: 'How many videos do you plan on making for Orchard?', type: 'text', placeholder: 'Tell us how many videos you plan to make.' },
+      { id: 'q3', label: 'How many videos do you plan on making for Tiger Market?', type: 'text', placeholder: 'Tell us how many videos you plan to make.' },
       { id: 'q4', label: 'How frequently can you make videos?', type: 'text', placeholder: 'Tell us how frequently you can upload.' },
       { id: 'q5', label: 'How experienced are you at making videos?', type: 'text', placeholder: 'Describe your video-making experience.' },
       { id: 'q6', label: "Do you have anything else you'd like to add?", type: 'text', placeholder: "Anything else you'd like staff to know." },
@@ -97,13 +97,13 @@ function getApplications(config) {
 function getApplicationForm(config, type) { return getApplications(config)[type] || null; }
 
 /**
- * The built-in application panel, before any dashboard edits: one purple embed listing the
+ * The built-in application panel, before any dashboard edits: one orange embed listing the
  * configured applications and a select menu that starts one.
  */
 function applicationPanelDefaults(config) {
   const applications = getApplications(config);
-  const staffText = applications.staff?.panelDescription || '**Want to join the Orchard staff team?**\n\nSelect Support Staff below and complete the application honestly.';
-  const mediaText = applications.media?.panelDescription || '**Want to apply for the Orchard Media rank?**\n\nSelect Media below and complete the application honestly.';
+  const staffText = applications.staff?.panelDescription || '**Want to join the Tiger Market staff team?**\n\nSelect Support Staff below and complete the application honestly.';
+  const mediaText = applications.media?.panelDescription || '**Want to apply for the Tiger Market Media rank?**\n\nSelect Media below and complete the application honestly.';
   return {
     title: applicationPanels.DEFAULT_TITLE,
     description: [staffText, '', mediaText, '', '**Select an application below to get started.**'].join('\n'),
@@ -129,7 +129,7 @@ function applicationPanel(config) {
 }
 
 function applicationStartMessage(application, form) {
-  const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription([
+  const embed = new EmbedBuilder().setColor(0xF06D0F).setTitle(form.name).setDescription([
     'Are you sure you want to apply?', '',
     'Once you start the application I will send you a series of questions. You will have 3 hours to complete the application. If you do not complete the application in time, you will have to restart. If you wish to stop the application feel free to click the cancel button at any time.',
   ].join('\n'));
@@ -141,7 +141,7 @@ function applicationStartMessage(application, form) {
 
 function applicationQuestionMessage(application, form, index) {
   const question = form.questions[index];
-  const embed = new EmbedBuilder().setColor(0xA435FF).setTitle(form.name).setDescription([
+  const embed = new EmbedBuilder().setColor(0xF06D0F).setTitle(form.name).setDescription([
     `${index + 1}/${form.questions.length}. ${question.label}`, '',
     question.type === 'choice' ? 'To answer this question please select an option from the dropdown below.' : 'To answer this question please reply to this DM with your answer.',
   ].join('\n'));
@@ -164,7 +164,7 @@ async function timeoutApplication(client, applicationId) {
   const remaining = startedAt + APPLICATION_TIMEOUT_MS - Date.now(); if (remaining > 0) { scheduleApplicationTimeout(client, application); return; }
   const latestApplication = await getApplication(applicationId); if (!latestApplication || latestApplication.status !== 'pending' || latestApplication.completedAt) return;
   await updateApplication(latestApplication.id, { status: 'cancelled', timedOutAt: new Date().toISOString(), currentQuestionIndex: null });
-  const timeoutEmbed = new EmbedBuilder().setColor(0xA435FF).setTitle('Application Timed Out').setDescription('Your application timed out because it was not submitted within 3 hours. Your application has been automatically cancelled. You can start a new application from the application panel when you are ready.');
+  const timeoutEmbed = new EmbedBuilder().setColor(0xF06D0F).setTitle('Application Timed Out').setDescription('Your application timed out because it was not submitted within 3 hours. Your application has been automatically cancelled. You can start a new application from the application panel when you are ready.');
   try {
     const channel = latestApplication.dmChannelId ? await client.channels.fetch(latestApplication.dmChannelId) : null;
     if (channel?.isTextBased()) {
@@ -195,16 +195,16 @@ function applicationReviewMessage(application, form) {
   let fields = [], length = 0;
   for (const [index, answer] of application.answers.entries()) {
     const field = { name: `${index + 1}. ${answer.question}`, value: answer.value?.slice(0, 1024) || 'No answer provided', inline: false }, fieldLength = field.name.length + field.value.length;
-    if (fields.length && length + fieldLength > 5000) { embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields)); fields = []; length = 0; }
+    if (fields.length && length + fieldLength > 5000) { embeds.push(new EmbedBuilder().setColor(0xF06D0F).setTitle(title).addFields(fields)); fields = []; length = 0; }
     fields.push(field); length += fieldLength;
   }
   const submittedAt = new Date(application.completedAt || application.createdAt), joinedAt = application.joinedAt ? new Date(application.joinedAt) : null;
   const joinedText = joinedAt && !Number.isNaN(joinedAt.getTime()) ? `<t:${Math.floor(joinedAt.getTime() / 1000)}:R>` : 'Unknown';
   const details = [`User ID: ${application.userId}`, `Username: ${application.username || `<@${application.userId}>`}`, `Duration: ${application.duration || "0s"}`, `Joined guild: ${joinedText}`, `Submitted: <t:${Math.floor(submittedAt.getTime() / 1000)}:R>`].join('\n');
-  if (length + details.length + 20 > 5000 && fields.length) { embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields)); fields = []; }
+  if (length + details.length + 20 > 5000 && fields.length) { embeds.push(new EmbedBuilder().setColor(0xF06D0F).setTitle(title).addFields(fields)); fields = []; }
   fields.push({ name: 'Submission Details', value: details, inline: false });
-  if (fields.length) embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title).addFields(fields));
-  if (!embeds.length) embeds.push(new EmbedBuilder().setColor(0xA435FF).setTitle(title));
+  if (fields.length) embeds.push(new EmbedBuilder().setColor(0xF06D0F).setTitle(title).addFields(fields));
+  if (!embeds.length) embeds.push(new EmbedBuilder().setColor(0xF06D0F).setTitle(title));
   embeds[embeds.length - 1].setFooter({ text: 'Application Review' }); if (application.avatarUrl) embeds[0].setThumbnail(application.avatarUrl);
   return { embeds, components: [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`application:accept:${application.id}`).setLabel('Accept').setStyle(ButtonStyle.Success),
@@ -333,7 +333,7 @@ async function notifyApplicant(client, application, form, accepted, reviewerId, 
     `Application ID: **${application.id}**`,
   ].filter(Boolean).join('\n\n');
   const embed = new EmbedBuilder()
-    .setColor(0xA435FF)
+    .setColor(0xF06D0F)
     .setTitle(`Application ${accepted ? 'Accepted' : 'Denied'}`)
     .setDescription(description)
     .setTimestamp();
@@ -390,7 +390,7 @@ function buildCancellationConfirmation(applicationId) { return { content: 'Are y
 )], ephemeral: true }; }
 async function cancelApplicationFromMessage(interaction, application) {
   clearApplicationTimeout(application.id); await updateApplication(application.id, { status: 'cancelled', cancelledAt: new Date().toISOString(), currentQuestionIndex: null });
-  const cancelledEmbed = new EmbedBuilder().setColor(0xA435FF).setTitle('Application Cancelled').setDescription('Your application has been cancelled. You can start a new application from the application panel when you are ready.');
+  const cancelledEmbed = new EmbedBuilder().setColor(0xF06D0F).setTitle('Application Cancelled').setDescription('Your application has been cancelled. You can start a new application from the application panel when you are ready.');
   try { const channel = await interaction.client.channels.fetch(application.dmChannelId); const message = await channel?.messages?.fetch(application.dmMessageId); await message?.edit({ embeds: [cancelledEmbed], components: [] }); }
   catch (error) { console.error('Unable to update cancelled application message:', error); }
   if (interaction.deferred || interaction.replied) await interaction.editReply({ content: 'Your application has been cancelled.', embeds: [], components: [] }).catch(() => {}); else await interaction.update({ content: 'Your application has been cancelled.', components: [] }).catch(() => {});

@@ -1,8 +1,8 @@
 {
-  "name": "orchard-ticket-bot",
+  "name": "tiger-market-ticket-bot",
   "version": "1.0.0",
   "private": true,
-  "description": "A production-ready Discord ticket bot for Orchard, with a local ticket analytics website.",
+  "description": "A production-ready Discord ticket bot for Tiger Market, with a local ticket analytics website.",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {
