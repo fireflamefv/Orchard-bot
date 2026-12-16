@@ -108,7 +108,7 @@ Deployment and live-verification steps live in [REDEPLOYMENT.md](REDEPLOYMENT.md
 - `DASHBOARD_PORT` — website port (default `3000`, or the host-provided `SERVER_PORT`).
 - `DASHBOARD_NO_OPEN` — `true` on a server to stop the browser opening automatically.
 - `DASHBOARD_DEV_ACCESS_CODE` — optional emergency code for the sign-in page, minimum 32 characters. Unset means the page has no code path at all.
-- `DASHBOARD_LOGIN_WEBHOOK_URL` — optional Discord webhook. When set, each successful sign-in posts one embed with the Discord username, display name, avatar, authorizing role and the server name. Unset means no notifications.
+- `DASHBOARD_LOGIN_WEBHOOK_URL` — optional Discord webhook. When set, each successful sign-in posts one embed with the Discord display name and profile picture (author line and thumbnail), the `@username`, the authorizing role and the server name. Unset means no notifications. It is a credential: keep it in the host environment, never in the repository.
 - `ORCHARD_DATA_DIR` — override the `data/` directory.
 
 ```dotenv
@@ -214,7 +214,7 @@ The dashboard is built for one Discord server: there is no server picker, no "Se
 
 **Sign-in notifications (optional)**
 
-Set `DASHBOARD_LOGIN_WEBHOOK_URL` to a Discord webhook to get one embed per successful sign-in: Discord username, display name, avatar thumbnail, whether it was a Developer Role / Management Role / access-code sign-in, and the server name. Mentions are disabled in the payload. Delivery is best-effort — a failing or slow webhook never blocks or fails sign-in, and nothing secret (client secret, session cookies, access code) is ever sent. Treat the webhook URL as a credential: anyone holding it can post to that channel.
+Set `DASHBOARD_LOGIN_WEBHOOK_URL` to a Discord webhook to get one embed per successful sign-in: the display name and profile picture in the author line, the same picture as the thumbnail, an `@username` field, a display-name field when the two differ, whether it was a Developer Role / Management Role / access-code sign-in, and the server name. Access-code sign-ins show none of the account fields, because there is no Discord account behind them. Mentions are disabled in the payload. Delivery is best-effort — a failing or slow webhook never blocks or fails sign-in, and nothing secret (client secret, session cookies, access code) is ever sent. Treat the webhook URL as a credential: anyone holding it can post to that channel.
 
 **Management Roles (Settings page)**
 

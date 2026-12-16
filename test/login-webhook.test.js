@@ -100,12 +100,16 @@ function recorder(behaviour = async () => ({ ok: true, status: 204 })) {
       assert.equal(call.options.method, 'POST');
       const payload = JSON.parse(call.options.body);
       const embed = payload.embeds[0];
+      const field = name => (embed.fields.find(entry => entry.name === name) || {}).value;
       assert.equal(embed.title, 'Dashboard sign-in');
-      assert.match(embed.description, /alice/, 'username');
-      assert.match(embed.description, /Alice A/, 'display name');
-      assert.match(embed.thumbnail.url, /avatars\/870000000000000003\/abc123hash\.png/, 'avatar');
-      assert.equal(embed.fields[0].value, 'Developer');
-      assert.equal(embed.fields[1].value, 'Orchard Test');
+      assert.match(embed.description, /Alice A/, 'the embed names the person who signed in');
+      assert.equal(field('Username'), '@alice', 'username');
+      assert.equal(field('Display name'), 'Alice A', 'display name');
+      assert.equal(field('Role'), 'Developer');
+      assert.equal(field('Server'), 'Orchard Test');
+      assert.match(embed.thumbnail.url, /avatars\/870000000000000003\/abc123hash\.png/, 'profile picture');
+      assert.equal(embed.author.name, 'Alice A', 'the author line carries the display name');
+      assert.equal(embed.author.icon_url, embed.thumbnail.url, 'and the same profile picture');
       assert.deepEqual(payload.allowed_mentions, { parse: [] }, 'never pings');
       assert.ok(!call.options.body.includes('webhook-test-secret'), 'no client secret');
       assert.ok(!call.options.body.includes('mock-token'), 'no access token');
@@ -138,12 +142,14 @@ function recorder(behaviour = async () => ({ ok: true, status: 204 })) {
       assert.equal(rec.calls.length, 1);
       const embed = JSON.parse(rec.calls[0].options.body).embeds[0];
       assert.equal(embed.title, 'Dashboard sign-in (access code)');
-      assert.equal(embed.fields[0].value, 'Developer access code');
+      assert.equal(embed.fields.find(entry => entry.name === 'Role').value, 'Developer access code');
+      assert.equal(embed.fields.some(entry => entry.name === 'Username'), false, 'a code session has no Discord account');
       assert.equal(embed.thumbnail, undefined, 'no Discord avatar for a code session');
+      assert.equal(embed.author, undefined, 'no author line either');
       assert.ok(!rec.calls[0].options.body.includes(CODE), 'the code is never sent to Discord');
     } finally { await app.close(); }
   }
 
-  console.log('Login webhook: embed payload, avatar/display name, code sign-ins, secret-free and failure-tolerant.');
+  console.log('Login webhook: username, display name and profile picture in every sign-in embed, code sign-ins, secret-free and failure-tolerant.');
 })().catch(error => { console.error(error); process.exitCode = 1; })
   .finally(() => { try { fs.rmSync(process.env.ORCHARD_DATA_DIR, { recursive: true, force: true }); } catch { /* ignore */ } });

@@ -215,18 +215,29 @@ function createDiscordOAuth({
     if (!loginWebhookUrl) return;
     const displayName = (user && (user.global_name || user.display_name || user.username)) || 'Unknown';
     const username = (user && user.username) || displayName;
+    const avatar = user && user.id ? avatarFor(user) : null;
+    const isCode = via === 'code';
+    const fields = [];
+    if (!isCode) {
+      fields.push({ name: 'Username', value: `@${username}`.slice(0, 1024), inline: true });
+      if (displayName && displayName !== username) fields.push({ name: 'Display name', value: String(displayName).slice(0, 1024), inline: true });
+    }
+    fields.push({ name: 'Role', value: level === 'developer' ? 'Developer' : level === 'manager' ? 'Management' : 'Developer access code', inline: true });
+    if (guildName) fields.push({ name: 'Server', value: String(guildName).slice(0, 100), inline: true });
     const payload = {
       username: 'Tiger Market Dashboard',
       allowed_mentions: { parse: [] },
       embeds: [{
-        title: via === 'code' ? 'Dashboard sign-in (access code)' : 'Dashboard sign-in',
+        title: isCode ? 'Dashboard sign-in (access code)' : 'Dashboard sign-in',
         color: 0xF06D0F,
-        description: `**${username}**${displayName !== username ? ` (${displayName})` : ''}`,
-        thumbnail: user && user.id ? { url: avatarFor(user) } : undefined,
-        fields: [
-          { name: 'Role', value: level === 'developer' ? 'Developer' : level === 'manager' ? 'Management' : 'Developer access code', inline: true },
-          ...(guildName ? [{ name: 'Server', value: String(guildName).slice(0, 100), inline: true }] : []),
-        ],
+        // The display name and profile picture sit in the author line, so the embed reads like the
+        // person who just signed in; the fields below spell out both names.
+        ...(avatar ? { author: { name: String(displayName).slice(0, 256), icon_url: avatar } } : {}),
+        description: isCode
+          ? 'Developer access code used to open a dashboard session.'
+          : `**${displayName}** signed in to the Tiger Market dashboard.`.slice(0, 4096),
+        thumbnail: avatar ? { url: avatar } : undefined,
+        fields,
         timestamp: new Date(now()).toISOString(),
         footer: { text: 'Tiger Market dashboard' },
       }],
