@@ -100,7 +100,7 @@ Deployment and live-verification steps live in [REDEPLOYMENT.md](REDEPLOYMENT.md
 - `DISCORD_TOKEN` — bot token (unchanged).
 - `DISCORD_CLIENT_ID` — the Discord application ID (the same application as the bot).
 - `DISCORD_CLIENT_SECRET` — the application's OAuth2 client secret. **Read-only from the environment; never printed or sent to the browser.** Missing ⇒ dashboard refuses to start.
-- `DASHBOARD_PUBLIC_URL` — public base URL, e.g. `https://orchardbot.apps.bot-hosting.cloud`. The redirect URI is `DASHBOARD_PUBLIC_URL + /api/management-auth/callback`.
+- `DASHBOARD_PUBLIC_URL` — public base URL, e.g. `https://tigermarket.apps.bot-hosting.cloud`. The redirect URI is `DASHBOARD_PUBLIC_URL + /api/management-auth/callback`.
 - `DISCORD_OAUTH_REDIRECT_URI` — alternative to `DASHBOARD_PUBLIC_URL`; must be the exact registered callback URL.
 - `DASHBOARD_BIND` — bind address (default `127.0.0.1`, e.g. `0.0.0.0` on shared hosting).
 - `DASHBOARD_TRUST_PROXY` — `false` (default), `loopback`, `private` (loopback + RFC1918/ULA, for TLS proxies on a container bridge network), `linklocal`, `uniquelocal`, or a comma-separated list of proxy IPs/CIDRs. `true` is refused because it would trust spoofable headers.
@@ -108,19 +108,19 @@ Deployment and live-verification steps live in [REDEPLOYMENT.md](REDEPLOYMENT.md
 - `DASHBOARD_PORT` — website port (default `3000`, or the host-provided `SERVER_PORT`).
 - `DASHBOARD_NO_OPEN` — `true` on a server to stop the browser opening automatically.
 - `DASHBOARD_DEV_ACCESS_CODE` — optional emergency code for the sign-in page, minimum 32 characters. Unset means the page has no code path at all.
-- `DASHBOARD_LOGIN_WEBHOOK_URL` — optional Discord webhook. When set, each successful sign-in posts one embed with the Discord username, display name, avatar, authorizing role and the server name. Unset means no notifications.
+- `DASHBOARD_LOGIN_WEBHOOK_URL` — optional Discord webhook. When set, each successful sign-in posts one embed with the Discord display name and profile picture (author line and thumbnail), the `@username`, the authorizing role and the server name. Unset means no notifications. It is a credential: keep it in the host environment, never in the repository.
 - `ORCHARD_DATA_DIR` — override the `data/` directory.
 
 ```dotenv
 DISCORD_CLIENT_ID=123456789012345678
 DISCORD_CLIENT_SECRET=...            # secret environment variable on the host
-DASHBOARD_PUBLIC_URL=https://orchardbot.apps.bot-hosting.cloud
+DASHBOARD_PUBLIC_URL=https://tigermarket.apps.bot-hosting.cloud
 DASHBOARD_BIND=0.0.0.0
 DASHBOARD_TRUST_PROXY=loopback
 ```
 
 Register exactly this redirect URL in the Discord Developer Portal → OAuth2 → Redirects:
-`https://orchardbot.apps.bot-hosting.cloud/api/management-auth/callback`
+`https://tigermarket.apps.bot-hosting.cloud/api/management-auth/callback`
 
 **Files**
 
@@ -214,7 +214,7 @@ The dashboard is built for one Discord server: there is no server picker, no "Se
 
 **Sign-in notifications (optional)**
 
-Set `DASHBOARD_LOGIN_WEBHOOK_URL` to a Discord webhook to get one embed per successful sign-in: Discord username, display name, avatar thumbnail, whether it was a Developer Role / Management Role / access-code sign-in, and the server name. Mentions are disabled in the payload. Delivery is best-effort — a failing or slow webhook never blocks or fails sign-in, and nothing secret (client secret, session cookies, access code) is ever sent. Treat the webhook URL as a credential: anyone holding it can post to that channel.
+Set `DASHBOARD_LOGIN_WEBHOOK_URL` to a Discord webhook to get one embed per successful sign-in: the display name and profile picture in the author line, the same picture as the thumbnail, an `@username` field, a display-name field when the two differ, whether it was a Developer Role / Management Role / access-code sign-in, and the server name. Access-code sign-ins show none of the account fields, because there is no Discord account behind them. Mentions are disabled in the payload. Delivery is best-effort — a failing or slow webhook never blocks or fails sign-in, and nothing secret (client secret, session cookies, access code) is ever sent. Treat the webhook URL as a credential: anyone holding it can post to that channel.
 
 **Management Roles (Settings page)**
 

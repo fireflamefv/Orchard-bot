@@ -144,5 +144,5 @@ document.addEventListener('DOMContentLoaded', () => {
       codeSubmit.disabled = false;
     }
   });
-})();
+});
 })();

@@ -83,6 +83,9 @@ async function startDashboard({ client, port, oauthFetch } = {}) {
     return { started: false, error: reason };
   }
   activeOAuth = oauth;
+  if (oauthConfig.loginWebhookUrl) {
+    console.log('[dashboard] sign-in notifications are enabled: every successful sign-in posts an embed to DASHBOARD_LOGIN_WEBHOOK_URL.');
+  }
   if (oauthConfig.loginWebhookRejected) {
     console.warn('[dashboard] DASHBOARD_LOGIN_WEBHOOK_URL is not a Discord webhook URL (https://discord.com/api/webhooks/<id>/<token>); sign-in notifications are disabled.');
   }
